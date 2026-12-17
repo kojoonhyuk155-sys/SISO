@@ -19,6 +19,33 @@ EVENT = dict(
     radius_m=1000,
 )
 
+# 시연용 팜플렛(서울_야간행사_3종) 가상 행사. QR에는 코드 글자(EVENT_0x)만 들어 있다.
+# 좌표는 가안: 01은 가상 제휴점이 모인 DDP 서쪽, 02는 여의도 한강공원, 03은 경복궁.
+DEMO_EVENTS = {
+    "EVENT_01": dict(name="야간경제 해커톤 박람회", en="SEOUL NIGHT ECONOMY", venue="서울 도심 전시장 (가상)",
+                     tagline="도시의 밤을 바꾸는 아이디어와 기술", lat=37.5668, lng=127.0050,
+                     program=[("18:00", "박람회 오픈"), ("19:00", "프로젝트 쇼케이스"), ("20:00", "AI·ICT 체험")]),
+    "EVENT_02": dict(name="서울한강 불꽃놀이", en="SEOUL HAN RIVER FIREWORKS", venue="한강공원 일대 (가상)",
+                     tagline="한강의 밤하늘을 수놓는 빛의 축제", lat=37.5284, lng=126.9327,
+                     program=[("19:00", "한강 야간마켓"), ("20:00", "라이브 스테이지"), ("20:30", "불꽃 연출")]),
+    "EVENT_03": dict(name="야간 경복궁 축제", en="NIGHT GYEONGBOKGUNG", venue="경복궁 일대 (가상)",
+                     tagline="달빛 아래 만나는 궁궐의 아름다움", lat=37.5796, lng=126.9770,
+                     program=[("18:30", "야간 궁궐 산책"), ("19:30", "전통음악 공연"), ("20:30", "빛의 포토존")]),
+}
+
+
+def ensure_demo_events(session: Session) -> None:
+    """팜플렛 행사 3개가 DB에 없으면 넣는다(기존 시연 DB에도 서버를 켤 때 더해진다)."""
+    have = {e.qr_code for e in session.exec(select(Event)).all()}
+    added = False
+    for code, d in DEMO_EVENTS.items():
+        if code not in have:
+            session.add(Event(name=d["name"], venue=d["venue"], lat=d["lat"], lng=d["lng"], qr_code=code,
+                              end_at=default_event_end(), radius_m=1000, demo=True))
+            added = True
+    if added:
+        session.commit()
+
 # 점포당 연 야간 매출(원): 기획안 3-1 그래프 값 기반 예시.
 # 상위 상권 약 1억 3,887만, 중간 약 1억 1,149만, 하위 골목·시장 약 6,159만 원.
 # 매출 원자료가 이 노트북에 없어 그래프 값 근처에서 점포마다 조금씩 다르게 만든다. 분기 값 = 연 ÷ 4.
@@ -77,9 +104,11 @@ def default_event_end() -> datetime:
 
 def seed(session: Session) -> None:
     if session.exec(select(Event)).first():
+        ensure_demo_events(session)
         return
     # 이용자는 시드하지 않는다. 처음 접속한 기기마다 새 이용자가 만들어진다.
     session.add(Event(end_at=default_event_end(), **EVENT))
+    session.flush()  # 대표 행사(DDP)가 id 1이 되도록 먼저 넣는다
     rng = random.Random(42)
     areas = load_areas()
     for (name, alley, cat, lat, lng, seats, fr, tier, o_res, o_crew, o_rev, res, vac) in STORES:
@@ -100,6 +129,7 @@ def seed(session: Session) -> None:
     for k, v in DEFAULT_SETTINGS.items():
         session.add(Setting(key=k, value=v))
     session.commit()
+    ensure_demo_events(session)
 
 
 def reset(engine) -> None:

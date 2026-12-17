@@ -24,6 +24,7 @@ class Event(SQLModel, table=True):
     qr_code: str
     end_at: NaiveDatetime
     radius_m: int = 1000
+    demo: bool = False  # 시연용 가상 행사(팜플렛 QR): 관람 인증 때 위치·시간 검사를 하지 않는다
 
 
 class Store(SQLModel, table=True):

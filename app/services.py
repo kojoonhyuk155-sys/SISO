@@ -38,7 +38,49 @@ def log_step(session: Session, user_id: int, step: str, detail: str | None = Non
 
 
 def get_event(session: Session) -> Event:
-    return session.exec(select(Event)).first()
+    """대표 행사(서울라이트 DDP). 운영 지표·사장님 화면의 기준."""
+    return session.exec(select(Event).where(Event.demo == False).order_by(Event.id)).first() \
+        or session.exec(select(Event).order_by(Event.id)).first()  # noqa: E712
+
+
+def demo_events(session: Session) -> list[Event]:
+    return list(session.exec(select(Event).where(Event.demo == True).order_by(Event.qr_code)).all())  # noqa: E712
+
+
+def demo_info(code: str) -> dict:
+    from app.seed import DEMO_EVENTS
+    return DEMO_EVENTS.get(code, {})
+
+
+def checkin_event(session: Session, qr: str) -> Optional[Event]:
+    """관람 QR 값에 맞는 행사. 대표 행사 QR은 그대로, 시연 행사 코드(EVENT_0x)는 대소문자·앞뒤 공백 무시."""
+    qr = (qr or "").strip()
+    if not qr:
+        return None
+    main = get_event(session)
+    if main and qr == main.qr_code:
+        return main
+    return session.exec(select(Event).where(Event.demo == True, Event.qr_code == qr.upper())).first()  # noqa: E712
+
+
+def event_of(session: Session, checkin: Optional[Checkin]) -> Event:
+    """인증한 행사(인증이 없으면 대표 행사)."""
+    ev = session.get(Event, checkin.event_id) if checkin else None
+    return ev or get_event(session)
+
+
+NEAREST_FALLBACK = 5  # 시연 행사 반경 안에 제휴점이 없으면 가장 가까운 제휴점 몇 곳을 애프터 대상으로
+
+
+def venue_stores(session: Session, event: Event) -> tuple[set[int], bool]:
+    """애프터 대상 제휴점 id. 반경 안 제휴점, 시연 행사인데 반경 안에 하나도 없으면 가장 가까운 곳들.
+    (id 집합, 가까운 곳으로 대신했는지)"""
+    stores = session.exec(select(Store)).all()
+    dist = {s.id: pb.haversine_m(s.lat, s.lng, event.lat, event.lng) for s in stores}
+    inside = {i for i, d in dist.items() if d <= event.radius_m}
+    if inside or not event.demo:
+        return inside, False
+    return set(sorted(dist, key=dist.get)[:NEAREST_FALLBACK]), True
 
 
 def user_for_token(session: Session, token: str) -> User:
@@ -109,16 +151,22 @@ def enabled_actions(store: Store) -> set[str]:
 
 # ── 점수와 페이백률 ─────────────────────────────────────────
 def store_scores(session: Session, store: Store, at: datetime, level: str | None = None,
-                 all_sales: list[int] | None = None) -> dict:
-    event = get_event(session)
+                 all_sales: list[int] | None = None, event: Event | None = None) -> dict:
+    """event: 기준 행사(관람 인증한 행사). 없으면 대표 행사(DDP)."""
+    main = get_event(session)
+    event = event or main
     if level is None:
         level, _ = congestion(session)
     if all_sales is None:
         all_sales = [s.quarterly_night_sales for s in session.exec(select(Store)).all()]
     a, pct = pb.score_a(store.quarterly_night_sales, all_sales)
     dist = pb.haversine_m(store.lat, store.lng, event.lat, event.lng)
-    in_venue = dist <= event.radius_m
-    in_live = dist <= pb.LIVE_PLACE_RADIUS_M
+    if event.demo:
+        in_venue = store.id in venue_stores(session, event)[0]
+    else:
+        in_venue = dist <= event.radius_m
+    # 실시간 혼잡도는 DDP 자료라 실시간 장소 반경은 늘 대표 행사 기준
+    in_live = pb.haversine_m(store.lat, store.lng, main.lat, main.lng) <= pb.LIVE_PLACE_RADIUS_M
     post = in_venue and in_post_event_window(event, at)
     b, b_reason = pb.score_b(level, in_live, post)
     c, c_reason = pb.score_c(store.reservations, store.seats, store.vacancy)
@@ -136,8 +184,8 @@ def store_scores(session: Session, store: Store, at: datetime, level: str | None
 def rate_for_store(session: Session, store: Store, user_id: int, at: datetime,
                    actions_used: set[str] | None = None, level: str | None = None,
                    all_sales: list[int] | None = None):
-    scores = store_scores(session, store, at, level, all_sales)
     checkin = active_checkin(session, user_id, at)
+    scores = store_scores(session, store, at, level, all_sales, event_of(session, checkin))
     after = bool(checkin) and scores["in_venue"]
     rate = pb.compute_rate(is_franchise=store.is_franchise, s=scores["s"], actions_used=actions_used,
                            actions_enabled=enabled_actions(store), after=after, promo_bp=promo_for(store, at))

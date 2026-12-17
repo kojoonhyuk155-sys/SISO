@@ -62,6 +62,18 @@
         <button class="btn secondary" name="action" value="checkin">관람 QR 인증 완료로</button>
         <button class="btn secondary" name="action" value="approve_all">점주 승인 모두 ({{ pending }})</button>
       </div>
+      {% if demo_events %}
+      <div style="margin-top:10px">
+        <label>팜플렛 관람 QR (가상 행사 · 시연용)</label>
+        <div class="muted" style="font-size:13px">규칙: 시연 행사는 관람 인증 때 위치·시간 검사를 생략해요(낮이든 본선장이든 인증). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
+        {% for e in demo_events %}
+        <div class="row" style="gap:8px;margin-top:6px;align-items:center">
+          <b style="min-width:84px">{{ e.code }}</b><span style="flex:1">{{ e.name }} <span class="muted">· {{ e.venue }} · {{ '애프터 진행 중' if e.after else e.end|hm ~ ' 종료' }}</span></span>
+          <button class="btn secondary small" name="action" value="end_event:{{ e.code }}">이 행사 종료를 지금으로</button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
       <div class="grid2" style="grid-template-columns:2fr 1fr auto;margin-top:10px;align-items:end">
         <div><label for="ss">영수증 대기 만들기</label><select name="store_id" id="ss">{% for s in stores %}<option value="{{ s.id }}">{{ s.name }} · {{ s.category }}</option>{% endfor %}</select></div>
         <div><label for="sa">금액</label><input name="amount" id="sa" value="40000" inputmode="numeric"></div>

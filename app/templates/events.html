@@ -8,7 +8,9 @@
   <div class="row"><h2 style="margin:0">애프터 이벤트 · {{ event.name }}</h2>
     {% if progress.active %}<span class="pill ok">진행 중</span>{% elif event_ended %}<span class="pill warn">인증하면 시작</span>{% else %}<span class="pill gray">{{ event.end_at|hm }} 종료 후</span>{% endif %}</div>
   <div class="kv">
-    <dt>조건</dt><dd>관람 QR 인증 후 {{ (pb.AFTER_WINDOW.total_seconds() // 3600)|int }}시간 · 행사장 {{ pb.EVENT_RADIUS_M // 1000 }}km 안 제휴점</dd>
+    {% if event.demo %}<dt>행사</dt><dd>{{ event.venue }} · 행사 ID {{ event.qr_code }} <span class="tag">가상 행사 · 시연용</span></dd>{% endif %}
+    <dt>조건</dt><dd>관람 QR 인증 후 {{ (pb.AFTER_WINDOW.total_seconds() // 3600)|int }}시간 · {% if after.nearest %}행사장에서 가까운 제휴점 {{ after.stores|length }}곳{% else %}행사장 {{ pb.EVENT_RADIUS_M // 1000 }}km 안 제휴점{% endif %}</dd>
+    <dt>추천</dt><dd>{% for s in after.stores %}<a href="/store/{{ s.id }}">{{ s.name }}</a> <span class="muted">{{ '%.1fkm'|format(s.dist_m / 1000) if s.dist_m >= 1000 else s.dist_m ~ 'm' }}</span>{{ ' · ' if not loop.last }}{% else %}<span class="muted">가까운 제휴점이 없어요</span>{% endfor %}</dd>
     <dt>혜택</dt><dd>페이백 +{{ pb.AFTER_BP|pct }}p <span class="tag">가안</span></dd>
     <dt>보너스</dt><dd>2곳 이상 결제 시 {{ pb.MULTI_STORE_BONUS|won }}시소 <span class="tag">가안</span></dd>
   </div>
@@ -16,7 +18,7 @@
     <div class="steps"><i class="{{ 'on' if progress.paid >= 1 }}"></i><i class="{{ 'on' if progress.paid >= 2 }}"></i></div>
     <div class="row"><b>내 진행: 2곳 중 {{ progress.paid }}곳 완료</b><span class="muted">{{ progress.left|remain }} 남음</span></div>
     {% if progress.bonus_done %}<div class="alert ok" style="margin:0">보너스 {{ pb.MULTI_STORE_BONUS|won }}시소를 받았어요.</div>{% endif %}
-    <a class="btn" href="/#now">1km 안 제휴점 보기</a>
+    <a class="btn" href="/#now">{{ '가까운 제휴점 보기' if after.nearest else '1km 안 제휴점 보기' }}</a>
   {% else %}
     <a class="btn accent-btn" href="/verify">관람 QR 인증하기</a>
   {% endif %}

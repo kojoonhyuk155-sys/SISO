@@ -107,7 +107,7 @@ def test_duplicate_approval_number_rejected(session):
 
 def test_after_event_flow_and_refund(session):
     now = datetime.now()
-    event = session.exec(select(Event)).one()
+    event = session.exec(select(Event).where(Event.demo == False)).one()
     session.add(Checkin(user_id=1, event_id=event.id, qr_code=event.qr_code, lat=event.lat, lng=event.lng,
                         at=now - timedelta(minutes=10)))
     session.commit()

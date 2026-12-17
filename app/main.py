@@ -243,8 +243,10 @@ def home_guide(session: Session, user: User) -> dict:
 @app.get("/customer", response_class=HTMLResponse)
 def home(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     now = datetime.now()
-    event = sv.get_event(session)
     checkin = sv.active_checkin(session, user.id, now)
+    event = sv.event_of(session, checkin)  # 관람 인증한 행사(없으면 DDP)
+    # 제휴점이 반경 안에 없는 시연 행사(한강·경복궁)는 지도를 제휴점이 있는 DDP 쪽에 둔다
+    map_event = event if not (event.demo and sv.venue_stores(session, event)[1]) else sv.get_event(session)
     level, source = sv.congestion(session)
     recent = session.exec(select(Ledger).where(Ledger.user_id == user.id).order_by(Ledger.at.desc()).limit(3)).all()
     ev = _live(seoul.events)
@@ -255,7 +257,7 @@ def home(request: Request, session: Session = Depends(get_session), user: User =
     rows = _store_rows(session, user, now)
     sv.log_step(session, user.id, "map_view")
     bike, sub = _live(seoul.bikes), _live(seoul.subway)
-    return render(request, "home.html", user=user, event=event, now=now, checkin=checkin,
+    return render(request, "home.html", user=user, event=event, map_event=map_event, now=now, checkin=checkin,
                   top3=ua.top_alleys(rows), progress=ua.after_progress(session, user, now),
                   ddp_today=ddp_today, ddp_next=ddp_next, ev_at=ev["at"], ev_src=ev["source"],
                   after_left=sv.after_remaining(checkin, now), event_ended=now >= event.end_at,
@@ -271,32 +273,51 @@ def home(request: Request, session: Session = Depends(get_session), user: User =
 # ── 2. 관람 QR 인증 ──────────────────────────────────────
 @app.get("/verify", response_class=HTMLResponse)
 def verify(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
-    event = sv.get_event(session)
     checkin = sv.active_checkin(session, user.id, datetime.now())
-    return render(request, "verify.html", user=user, event=event, checkin=checkin)
+    event = sv.event_of(session, checkin)
+    done = _checkin_result(session, event, checkin.qr_code) if checkin else None
+    return render(request, "verify.html", user=user, event=event, checkin=checkin, done=done,
+                  demo_events=[dict(code=e.qr_code, name=e.name) for e in sv.demo_events(session)])
+
+
+def _checkin_result(session: Session, event, code: str) -> dict:
+    """인증 완료 화면에 보일 것: 행사 이름·행사 ID·장소·시연 표시·애프터 대상 제휴점."""
+    ids, nearest = sv.venue_stores(session, event)
+    stores = sorted(((s, pb.haversine_m(s.lat, s.lng, event.lat, event.lng)) for s in session.exec(select(Store)).all()
+                     if s.id in ids), key=lambda x: x[1])
+    info = sv.demo_info(event.qr_code) if event.demo else {}
+    return dict(event=event.name, code=code, venue=event.venue, demo=event.demo, tagline=info.get("tagline", ""),
+                end=event.end_at.strftime("%H:%M"), nearest=nearest,
+                stores=[dict(id=s.id, name=s.name, alley=s.alley, dist_m=round(d)) for s, d in stores[:5]])
 
 
 @app.post("/api/checkin")
 async def api_checkin(request: Request, session: Session = Depends(get_session),
                       user: User = Depends(current_user)):
     body = await request.json()
-    event = sv.get_event(session)
     qr = str(body.get("qr", "")).strip()
-    if qr != event.qr_code:
+    event = sv.checkin_event(session, qr)
+    if not event:
         sv.log_step(session, user.id, "fraud", f"잘못된 관람 QR: {qr[:30]}")
         return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
-    demo = bool(body.get("demo_location"))
-    lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
-    dist = pb.haversine_m(lat, lng, event.lat, event.lng)
-    if dist > event.radius_m:
-        sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
-        return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
-                                                     "행사장 1km 안에서 인증해 주세요(시연은 '데모 위치' 사용)."}, 400)
-    c = Checkin(user_id=user.id, event_id=event.id, qr_code=qr, lat=lat, lng=lng, demo_location=demo)
+    if event.demo:
+        # 시연용 가상 행사: 낮이든 본선장이든 인증되게 위치·시간 검사를 하지 않고 행사 좌표로 기록
+        demo, lat, lng, how = True, event.lat, event.lng, "시연 행사(위치 검사 생략)"
+    else:
+        demo = bool(body.get("demo_location"))
+        lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
+        dist = pb.haversine_m(lat, lng, event.lat, event.lng)
+        if dist > event.radius_m:
+            sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
+            return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
+                                                         "행사장 1km 안에서 인증해 주세요(시연은 '데모 위치' 사용)."}, 400)
+        how = "데모 위치" if demo else f"{dist:.0f}m"
+    c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
     session.add(c)
     session.commit()
-    sv.log_step(session, user.id, "checkin", f"{'데모 위치' if demo else f'{dist:.0f}m'}")
-    return {"ok": True, "message": "관람 인증 완료! 지금부터 2시간 동안 애프터 이벤트 +2%p가 적용돼요."}
+    sv.log_step(session, user.id, "checkin", f"{event.name}({event.qr_code}) · {how}")
+    return {"ok": True, **_checkin_result(session, event, event.qr_code),
+            "message": f"{event.name} 관람 인증 완료! 지금부터 2시간 동안 애프터 이벤트 +2%p가 적용돼요."}
 
 
 # ── 3. 페이백률 지도 ─────────────────────────────────────
@@ -526,8 +547,11 @@ def app_events(request: Request, session: Session = Depends(get_session), user: 
     ddp = seoul.with_details(list((ev["data"] or {}).get("events", [])) if ev["data"] else [])
     near = seoul.with_details([e for e in ua.events_near(event.lat, event.lng, 1500, today, 40)
                                if not any(k in e["place"] + e["title"] for k in ("DDP", "동대문디자인플라자"))])
-    return render(request, "events.html", user=user, event=event, now=now, today=today,
-                  progress=ua.after_progress(session, user, now), event_ended=now >= event.end_at,
+    progress = ua.after_progress(session, user, now)
+    my_event = sv.event_of(session, progress.get("checkin"))  # 애프터 카드는 인증한 행사 기준
+    after = _checkin_result(session, my_event, my_event.qr_code)
+    return render(request, "events.html", user=user, event=my_event, now=now, today=today, after=after,
+                  progress=progress, event_ended=now >= my_event.end_at,
                   spots_today=ua.spot_visits_today(session, user.id, now), ddp=ddp, near=near[:15],
                   ev_src=ev["source"], ev_at=ev["at"], pb=pb)
 
@@ -904,9 +928,9 @@ def admin_end_event(session: Session = Depends(get_session)):
 
 @app.post("/admin/restore-event", dependencies=[Depends(require_ops)])
 def admin_restore_event(session: Session = Depends(get_session)):
-    event = sv.get_event(session)
-    event.end_at = default_event_end()
-    session.add(event)
+    for event in [sv.get_event(session)] + sv.demo_events(session):
+        event.end_at = default_event_end()
+        session.add(event)
     session.commit()
     return _admin("행사 종료 시각을 오늘 21:00으로 되돌렸어요", tab="demo")
 
@@ -937,6 +961,8 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
                   logs=session.exec(select(OpsLog).order_by(OpsLog.id.desc()).limit(15)).all(),
                   stores=session.exec(select(Store).order_by(Store.id)).all(), levels=pb.CONGESTION_LEVELS,
                   level=level, source=source, event=event, post_event=sv.in_post_event_window(event, now),
+                  demo_events=[dict(code=e.qr_code, name=e.name, venue=e.venue, end=e.end_at,
+                                    after=sv.in_post_event_window(e, now)) for e in sv.demo_events(session)],
                   pending=len(session.exec(select(Receipt.id).where(Receipt.status == "pending")).all()),
                   msg=request.query_params.get("msg", ""), err=request.query_params.get("err", ""),
                   tab=tab, tabs=OPS_TABS, **(_ops_data(request, session) if tab != "demo" else {}))
@@ -1050,12 +1076,21 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
         if action == "checkin":
             ops.demo_checkin(session, u)
             return _ops(msg=f"{u.name}: 관람 QR 인증 완료(데모 위치). 2시간 동안 애프터 +2%p")
+        if action.startswith("end_event:"):  # 시연 행사 하나만 종료를 지금으로
+            ev = sv.checkin_event(session, action.split(":", 1)[1])
+            if not ev:
+                return _ops(err="행사를 찾을 수 없어요.")
+            ev.end_at = datetime.now().replace(microsecond=0); session.add(ev); session.commit()
+            ops.record(session, "행사 종료를 지금으로", f"{ev.name} ({ev.qr_code})")
+            return _ops(msg=f"{ev.name}({ev.qr_code}) 종료를 지금으로 바꿨어요. 애프터 2시간 시작")
         if action == "end_event":
             ev = sv.get_event(session); ev.end_at = datetime.now().replace(microsecond=0); session.add(ev); session.commit()
             ops.record(session, "행사 종료를 지금으로")
             return _ops(msg="행사 종료를 지금으로 바꿨어요. 애프터 2시간 시작")
-        if action == "restore_event":
-            ev = sv.get_event(session); ev.end_at = default_event_end(); session.add(ev); session.commit()
+        if action == "restore_event":  # 대표 행사와 시연 행사 모두 오늘 21:00로
+            for ev in [sv.get_event(session)] + sv.demo_events(session):
+                ev.end_at = default_event_end(); session.add(ev)
+            session.commit()
             ops.record(session, "행사 종료 21:00로 되돌리기")
             return _ops(msg="행사 종료를 오늘 21:00으로 되돌렸어요")
         if action == "receipt":

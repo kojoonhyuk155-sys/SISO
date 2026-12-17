@@ -153,7 +153,7 @@ if (el) {
 }
 
 const rows = {{ rows_json|safe }};
-const ev = { lat: {{ event.lat }}, lng: {{ event.lng }}, r: {{ event.radius_m }}, name: {{ event.name|tojson }} };
+const ev = { lat: {{ map_event.lat }}, lng: {{ map_event.lng }}, r: {{ map_event.radius_m }}, name: {{ map_event.name|tojson }} };
 // 페이백률 4단계: 한 가지 색(주황)의 옅은→진한 단계
 const RAMP = ['#F9C9A9', '#F39A61', '#E8590C', '#A93D06'];
 const color = (bp) => bp >= 600 ? RAMP[3] : bp >= 450 ? RAMP[2] : bp >= 300 ? RAMP[1] : RAMP[0];

@@ -23,7 +23,7 @@ def test_admin_moved_to_ops(local):  # noqa: F811
 
     client.post("/admin/end-event-now")
     with Session(client.engine) as s:
-        ev = s.exec(select(Event)).one()
+        ev = s.exec(select(Event).where(Event.demo == False)).one()
         assert abs((datetime.now() - ev.end_at).total_seconds()) < 5
     assert "애프터 진행 중" in client.get("/ops").text
 
