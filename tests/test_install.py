@@ -46,6 +46,14 @@ def test_install_page_deep_link_follows_request_host(client, apks):  # noqa: F81
     assert "siso-owner://setup?server=10.0.0.5:8443" in t
 
 
+def test_port_pair_from_env(client, apks, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("SISO_HTTP_PORT", "8003")
+    monkeypatch.setenv("SISO_HTTPS_PORT", "8445")
+    t = client.get("http://localhost:8003/install", headers={"user-agent": ANDROID}).text
+    assert "siso-customer://setup?server=localhost:8445" in t
+    assert inst.http_port(8445, "https") == 8003
+
+
 def test_apk_download_headers(client, apks):  # noqa: F811
     r = client.get("/install/customer.apk")
     assert r.status_code == 200

@@ -6,6 +6,7 @@ APK는 git에 올리지 않고 data/apk/ 에 둔다(scripts/copy_apks.py 로 SIS
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
 
@@ -22,7 +23,6 @@ FLAVORS: dict[str, tuple[str, str]] = {
 
 # 같은 서버의 http ↔ https 포트 짝. 시연(8000·8443)과 확인용(8002·8444).
 HTTP_FOR_HTTPS = {8443: 8000, 8444: 8002}
-HTTPS_FOR_HTTP = {v: k for k, v in HTTP_FOR_HTTPS.items()}
 
 _IPV4 = re.compile(r"^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$")
 
@@ -75,16 +75,25 @@ def valid_server(value: str) -> str | None:
     return f"{host}:{int(port)}"
 
 
+def _pairs() -> dict[int, int]:
+    """https→http 포트 짝. 다른 포트로 켤 때는 환경변수 SISO_HTTP_PORT·SISO_HTTPS_PORT 로 짝을 더한다."""
+    pairs = dict(HTTP_FOR_HTTPS)
+    h, s = os.getenv("SISO_HTTP_PORT", ""), os.getenv("SISO_HTTPS_PORT", "")
+    if h.isdigit() and s.isdigit():
+        pairs[int(s)] = int(h)
+    return pairs
+
+
 def https_port(request_port: int | None, scheme: str) -> int:
     if scheme == "https":
         return request_port or 8443
-    return HTTPS_FOR_HTTP.get(request_port or 8000, 8443)
+    return {v: k for k, v in _pairs().items()}.get(request_port or 8000, 8443)
 
 
 def http_port(request_port: int | None, scheme: str) -> int:
     if scheme == "http":
         return request_port or 8000
-    return HTTP_FOR_HTTPS.get(request_port or 8443, 8000)
+    return _pairs().get(request_port or 8443, 8000)
 
 
 def deep_link(flavor: str, server: str) -> str:
