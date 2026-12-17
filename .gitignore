@@ -14,3 +14,4 @@ certs/
 data/backup_*/
 *.log
 .idea/
+*.err

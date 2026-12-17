@@ -98,7 +98,7 @@ h2 { font-size: 18px; line-height: 1.3; letter-spacing: -.02em; }
 .btn:disabled { cursor: not-allowed; }
 input, select, textarea { min-height: 44px; padding: 9px 12px; border-radius: 8px; color: var(--ink); }
 input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--navy); }
-#now, #spend, #reserve, #transit { scroll-margin-top: 14px; }
+#now, #coupons, #reserve, #transit { scroll-margin-top: 14px; }
 .balance-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .balance-card h2 { margin: 0 0 5px; }
 .balance-amount { font-weight: 800; font-size: clamp(30px, 4vw, 40px); letter-spacing: -.035em; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -175,3 +175,45 @@ input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--nav
 .tier-line { white-space: nowrap; }
 .rate-col { text-align: right; }
 .tier-note { font-size: 12px; margin: 10px 0 0; }
+
+/* 시소 페이 · 쿠폰 (시연용 모의 결제) */
+.demo-pay { margin: 6px 0 12px; padding: 8px 12px; border-radius: 10px; background: #FFF4E6; color: #8A4B08; font-weight: 800; font-size: 13px; border: 1px dashed #F0A24B; }
+.wallet-actions { display: flex; flex-direction: column; gap: 8px; }
+.pay-hero { text-align: center; }
+.pay-open { width: 100%; min-height: 56px; font-size: 18px; }
+.pay-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.switch { width: 54px; height: 30px; border-radius: 999px; border: 0; background: #CBD2DC; position: relative; flex: none; cursor: pointer; padding: 0; }
+.switch i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.switch.on { background: #137A3E; }
+.switch.on i { left: 27px; }
+.coupon-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.coupon { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, #1E2A4A, #33407A); color: #fff; position: relative; }
+.coupon::before, .coupon::after { content: ""; position: absolute; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%; background: var(--bg, #F5F7FB); }
+.coupon::before { left: -8px; } .coupon::after { right: -8px; }
+.coupon .muted { color: rgba(255,255,255,.7); font-size: 12px; }
+.coupon-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.coupon-store { font-weight: 800; font-size: 15px; }
+.coupon-amt { font-size: 26px; font-weight: 900; letter-spacing: -.5px; }
+.coupon-amt small { font-size: 14px; margin-left: 3px; font-weight: 700; }
+.coupon-btns { display: flex; flex-direction: column; gap: 6px; }
+.coupon-btns .btn.ghost { color: #fff; border-color: rgba(255,255,255,.4); background: transparent; }
+.coupon-new .fchip input { margin-right: 3px; }
+.paycode-head { display: flex; flex-direction: column; gap: 2px; padding: 14px; border-radius: 14px; background: linear-gradient(135deg, #1E2A4A, #33407A); color: #fff; margin-bottom: 14px; }
+.paycode-head .muted { color: rgba(255,255,255,.75); font-size: 13px; }
+.paycode-body { text-align: center; }
+.barcode-box { background: #fff; padding: 10px 0; border-radius: 10px; border: 1px solid var(--line); }
+.barcode-box svg { display: block; width: 100%; height: 96px; }
+.paycode-digits { font: 800 24px/1.4 ui-monospace, Consolas, monospace; letter-spacing: 2px; margin: 8px 0; }
+.qr-box { width: 168px; margin: 6px auto; background: #fff; }
+.qr-box svg { width: 100%; height: auto; display: block; }
+.paycode-timer { font-weight: 800; color: var(--navy, #1E2A4A); margin: 6px 0 2px; }
+.paycode-expired { text-align: center; padding: 26px 0; color: var(--muted); font-weight: 700; }
+.paycode-ok { font-size: 22px; font-weight: 900; color: var(--ok, #2F9E5B); margin-bottom: 8px; }
+.amt-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.amt-chips label { position: relative; margin: 0; }
+.amt-chips input[type=radio] { position: absolute; opacity: 0; left: 0; top: 0; width: 1px; height: 1px; }
+.amt-chips span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font-weight: 800; cursor: pointer; }
+.amt-chips input:checked + span { background: var(--navy, #1E2A4A); border-color: var(--navy, #1E2A4A); color: #fff; }
+.amt-chips input:disabled + span { opacity: .4; cursor: not-allowed; }
+.amt-chips input:focus-visible + span { outline: 2px solid var(--siso); outline-offset: 2px; }
+.amt-chips > input[name=custom] { width: 120px; min-height: 44px; padding: 0 12px; }

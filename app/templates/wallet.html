@@ -8,10 +8,13 @@
 <div class="card balance-card">
   <div>
     <h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2>
-    <div class="balance-amount">{{ user.balance|won }} <span>시소</span></div>
-    <div class="muted">누적 적립 {{ earned|won }} · 사용 {{ used|won }} · 환불로 회수 {{ clawed|won }}</div>
+    <div class="balance-amount">{{ avail|won }} <span>시소</span></div>
+    <div class="muted">{% if held %}쿠폰에 예약 {{ held|won }} · {% endif %}누적 적립 {{ earned|won }} · 사용 {{ used|won }} · 환불로 회수 {{ clawed|won }}</div>
   </div>
-  <a class="btn accent-btn" href="#spend">시소 사용 {{ icon("arrow", 17) }}</a>
+  <div class="wallet-actions">
+    <a class="btn accent-btn" href="/pay">{{ icon("scan", 17) }} 시소 페이</a>
+    <a class="btn secondary" href="#coupons">내 쿠폰</a>
+  </div>
 </div>
 
 <div class="card">
@@ -24,19 +27,42 @@
     <dt>가장 빠른 만료</dt><dd>{{ summary.next_expiry.strftime('%Y.%m.%d') if summary.next_expiry else '-' }}</dd>
     <dt>30일 안 만료 예정</dt><dd>{% if summary.expiring_soon %}<span class="minus">{{ summary.expiring_soon|won }}시소</span>{% else %}없음{% endif %}</dd>
   </div>
-  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 제휴점 할인권과 교통(모의)에 쓸 수 있어요.</div>
+  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 시소 페이·가게 쿠폰과 교통(모의)에 쓸 수 있어요.</div>
 </div>
 
-<form class="card" id="spend" action="/wallet/use" method="post">
-  <h2>제휴점 할인권으로 쓰기 (모의)</h2>
-  <label for="ws">사용할 점포</label>
-  <select name="store_id" id="ws">{% for s in stores %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
-  <label for="wa">할인권 금액</label>
-  <select name="amount" id="wa">{% for a in (1000, 2000, 3000, 5000) %}<option value="{{ a }}" {{ 'disabled' if a > user.balance }}>{{ a|won }}원{{ ' (잔액 부족)' if a > user.balance }}</option>{% endfor %}</select>
-  <div style="height:12px"></div>
-  <button class="btn accent-btn" {{ 'disabled' if user.balance < 1000 }}>할인권 사용</button>
-  <div class="muted" style="margin-top:8px">A점포에서 받은 시소를 B점포에서 써도, 할인분은 SISO 정산 계정이 B점포에 보전해요(시범은 모의 정산).</div>
-</form>
+<section class="card" id="coupons">
+  <div class="row"><h2 style="margin:0">내 쿠폰</h2><span class="tag">{{ demo_note }}</span></div>
+  <div class="muted" style="margin:4px 0 10px">가게 이름이 적힌 시소 쿠폰이에요. 가게 카운터에서 쿠폰을 열어 바코드를 보여 주거나 숫자 코드를 불러 주면, 그때 시소가 빠져요. 만들 때는 잔액에서 예약만 해 둬요.</div>
+  <div class="coupon-list">
+  {% for c in coupons if c.status == 'active' %}
+    <div class="coupon">
+      <div class="coupon-main"><span class="coupon-store">{{ store_names.get(c.store_id, '') }}</span><b class="coupon-amt">{{ c.amount|won }}<small>시소</small></b><span class="muted">이 가게에서만 · {{ c.created_at|mdhm }} 만듦</span></div>
+      <div class="coupon-btns">
+        <form method="post" action="/wallet/coupon/{{ c.id }}/open"><button class="btn accent-btn small">쿠폰 열기</button></form>
+        <form method="post" action="/wallet/coupon/{{ c.id }}/cancel" onsubmit="return confirm('쿠폰을 취소할까요? 예약한 시소는 다시 쓸 수 있어요.')"><button class="btn ghost small">취소</button></form>
+      </div>
+    </div>
+  {% else %}
+    <div class="empty muted">아직 쿠폰이 없어요. 아래에서 만들어 보세요.</div>
+  {% endfor %}
+  </div>
+  <form method="post" action="/wallet/coupon" class="coupon-new">
+    <label for="cs">쿠폰 쓸 가게</label>
+    <select name="store_id" id="cs">{% for s in stores %}<option value="{{ s.id }}">{{ s.name }} · {{ s.alley }}</option>{% endfor %}</select>
+    <label>금액 <span class="muted">(쓸 수 있는 시소 {{ avail|won }})</span></label>
+    <div class="amt-chips">
+      {% for a in coupon_amounts %}<label><input type="radio" name="amount" value="{{ a }}" {{ 'checked' if loop.first }} {{ 'disabled' if a > avail }}><span>{{ a|won }}</span></label>{% endfor %}
+      <label><input type="radio" name="amount" value="custom"><span>직접</span></label>
+      <input name="custom" inputmode="numeric" placeholder="예: 2500" aria-label="직접 입력 금액" onfocus="this.previousElementSibling.querySelector('input').checked=true">
+    </div>
+    <button class="btn accent-btn" style="margin-top:10px" {{ 'disabled' if avail < 100 }}>쿠폰 만들기</button>
+  </form>
+  {% set past = coupons|rejectattr('status', 'equalto', 'active')|list %}
+  {% if past %}<details style="margin-top:8px"><summary class="muted">지난 쿠폰 {{ past|length }}장</summary>
+    {% for c in past[:10] %}<div class="tr-row"><span>{{ store_names.get(c.store_id, '') }} {{ c.amount|won }}시소</span><span class="pill {{ 'ok' if c.status == 'used' else 'gray' }}">{{ '사용' if c.status == 'used' else '취소' }}{% if c.used_at %} {{ c.used_at|hm }}{% endif %}</span></div>{% endfor %}
+  </details>{% endif %}
+  <div class="muted" style="margin-top:8px;font-size:12px">A점포에서 받은 시소를 B점포 쿠폰으로 써도, 할인분은 SISO 정산 계정이 B점포에 보전해요(시범은 모의 정산).</div>
+</section>
 
 <section class="card" id="transit">
   <div class="row"><h2 style="margin:0">교통에 쓰기</h2><span class="tag">시연용 모의 결제</span></div>
@@ -89,7 +115,7 @@
   <div class="tr-block">
     <b>시소 쓰는 곳</b>
     <div class="chips" style="flex-wrap:wrap;padding:6px 0 0">
-      <span class="chip">제휴점 할인권</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip" style="opacity:.6">제휴 택시 · 준비 중</span>
+      <span class="chip">가게 쿠폰 · 시소 페이</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip" style="opacity:.6">제휴 택시 · 준비 중</span>
     </div>
     <div class="muted" style="font-size:12px;margin-top:4px">1시소 = 1원 · 현금 환급 불가</div>
   </div>

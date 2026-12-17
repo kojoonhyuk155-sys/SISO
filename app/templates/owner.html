@@ -9,6 +9,7 @@
 {% from "components/_rate_badge.html" import rate_badge %}
 <div class="own-head">
   <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
+  {% if current %}<a class="btn accent-btn own-counter" href="/owner/counter?store={{ current.id }}">{{ icon("receipt", 18) }} 카운터 열기</a>{% endif %}
   <form method="get" action="/owner" class="own-pick">
     <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
     <select name="store" id="st" onchange="this.form.submit()">
@@ -46,7 +47,7 @@
     {% else %}<b><em class="kpi-pre">낼 돈(부담)</em>{{ (-month.net)|won }}<em>원</em></b>{% endif %}
     <small>비용 대비 이익 {{ '%.1f'|format(month.roi) ~ '배' if month.roi else '-' }} · 목표 {{ pb.ROI_TARGET }}배</small>
     <details class="kpi-calc"><summary>계산 보기</summary>
-      <div>할인권 사용 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
+      <div>시소 결제 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
       <div>이 가게 지급 부담(기본·행동·직접 가산) <b>−{{ month.burden|won }}</b></div>
       <div>SISO 수수료 1.5%{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
       <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산(가안)</div>
@@ -164,7 +165,7 @@
   <section class="card own-sec">
     <div class="sec-h"><h2>예약 · 좌석</h2><span class="muted">좌석 {{ current.seats }}석 · 오늘 {{ reservations|length }}건 {{ reservations|sum(attribute='party_size') }}명</span></div>
     <table class="own-tbl">
-      {% for r in reservations %}<tr><td>{{ r.visit_at|hm }}</td><td>{{ users_all.get(r.user_id, '') }}</td><td class="num">{{ r.party_size }}명{{ ' · 크루' if r.party_size >= pb.CREW_MIN }}</td><td class="num"><span class="pill {{ 'ok' if r.status == 'visited' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약','visited':'방문','cancelled':'취소'}[r.status] }}</span></td></tr>
+      {% for r in reservations %}<tr><td>{{ r.visit_at|hm }}</td><td>{{ users_all.get(r.user_id, '') }}</td><td class="num">{{ r.party_size }}명{{ ' · 크루' if r.party_size >= pb.CREW_MIN }}</td><td class="num"><span class="pill {{ 'ok' if r.status == 'visited' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약','visited':'방문','cancelled':'취소','noshow':'노쇼'}.get(r.status, r.status) }}</span></td></tr>
       {% else %}<tr><td class="empty">이용자 앱에서 들어온 예약이 없어요.</td></tr>{% endfor %}
     </table>
     <form method="post" action="/owner/store/{{ current.id }}" class="own-form">
@@ -206,7 +207,7 @@
       <tr><td class="sub">공공·스폰서 (저수요 가산)</td><td class="num">{{ month.split.public|won }}</td></tr>
       <tr><td class="sub">행사 주최·자치구 (애프터·보너스)</td><td class="num">{{ month.split.event|won }}</td></tr>
       <tr><td>SISO 수수료 1.5%{{ ' (시범 4주 면제)' if month.fee_waived }}</td><td class="num">{{ month.fee|won }}</td></tr>
-      <tr><td>할인권 사용 보전 예정</td><td class="num plus">+{{ month.redeemed|won }}</td></tr>
+      <tr><td>시소 결제 보전 예정</td><td class="num plus">+{{ month.redeemed|won }}</td></tr>
       <tr class="total"><td>월 정산 차액</td><td class="num">{{ month.net|won }}</td></tr>
     </table>
     <div style="margin-top:12px"><div class="row muted"><span>월 가산 상한 사용</span><span>{{ month.cap_used|won }} / {{ month.cap|won }}시소</span></div>

@@ -30,6 +30,8 @@ from app import userapp as ua
 from app import ops
 from app import transit as tr
 from app import sample
+from app import pay as sp
+from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
@@ -458,7 +460,9 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
                   card=tr.card_of(session, user.id), fares=tr.FARES, card_types=tr.CARD_TYPES, bike_site=tr.BIKE_SITE, fare_ok=tr.CONFIRMED,
                   drank=tr.drank_today(session, user.id, now), code=request.query_params.get("code", ""),
                   near_bikes=seoul.nearest_bikes(*seoul.DDP, 3), bike_src=bike["source"], bike_at=bike["at"],
-                  transit_used=-sum(l.amount for l in ledger if l.memo.startswith(tr.MEMO_PREFIX)))
+                  transit_used=-sum(l.amount for l in ledger if l.memo.startswith(tr.MEMO_PREFIX)),
+                  coupons=sp.coupons(session, user.id), avail=sp.available(session, user), held=sp.held(session, user.id),
+                  store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE)
 
 
 @app.post("/wallet/transit/card")
@@ -1061,3 +1065,268 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
     except sv.SisoError as e:
         return _ops(err=str(e))
     return _ops(err="알 수 없는 동작이에요.")
+
+
+# ── 10. 시소 페이 · 가게 쿠폰 (고객 앱, 모두 시연용 모의 결제) ─────────────────
+def _back_pay(msg: str = "", err: str = "", to: str = "/pay") -> RedirectResponse:
+    q = "&".join(f"{k}={quote(v)}" for k, v in (("msg", msg), ("err", err)) if v)
+    path, _, frag = to.partition("#")
+    return RedirectResponse(f"{path}{'?' + q if q else ''}{'#' + frag if frag else ''}", status_code=303)
+
+
+@app.get("/pay", response_class=HTMLResponse)
+def pay_home(request: Request, msg: str = "", err: str = "", session: Session = Depends(get_session),
+             user: User = Depends(current_user)):
+    return render(request, "pay.html", user=user, msg=msg, err=err, cards=sp.cards(session, user.id),
+                  companies=sp.CARD_COMPANIES, avail=sp.available(session, user), held=sp.held(session, user.id),
+                  siso_first=sp.siso_first(session, user.id), demo_note=sp.DEMO_NOTE)
+
+
+@app.post("/pay/card")
+def pay_card_add(company: str = Form(...), nickname: str = Form(""), last4: str = Form(...),
+                 session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        c = sp.add_card(session, user, company, nickname, last4)
+    except sv.SisoError as e:
+        return _back_pay(err=str(e), to="/pay#cards")
+    return _back_pay(msg=f"{sp.card_label(c)}를 등록했어요(모의).", to="/pay#cards")
+
+
+@app.post("/pay/card/{card_id}/{action}")
+def pay_card_action(card_id: int, action: str, session: Session = Depends(get_session),
+                    user: User = Depends(current_user)):
+    try:
+        if action == "default":
+            sp.set_default_card(session, user, card_id)
+            return _back_pay(msg="대표 카드를 바꿨어요.", to="/pay#cards")
+        if action == "delete":
+            sp.delete_card(session, user, card_id)
+            return _back_pay(msg="카드를 지웠어요.", to="/pay#cards")
+    except sv.SisoError as e:
+        return _back_pay(err=str(e), to="/pay#cards")
+    raise HTTPException(400)
+
+
+@app.post("/pay/siso-first")
+def pay_siso_first(on: str = Form("0"), session: Session = Depends(get_session), user: User = Depends(current_user)):
+    sp.set_siso_first(session, user.id, on == "1")
+    return _back_pay(msg="시소를 먼저 써요." if on == "1" else "시소는 쓰지 않고 카드(모의)로만 내요.")
+
+
+@app.post("/pay/code")
+def pay_code_open(session: Session = Depends(get_session), user: User = Depends(current_user)):
+    pc = sp.open_code(session, user, "pay")
+    return RedirectResponse(f"/pay/show/{pc.code}", status_code=303)
+
+
+@app.get("/pay/show/{code}", response_class=HTMLResponse)
+def pay_code_show(code: str, request: Request, session: Session = Depends(get_session),
+                  user: User = Depends(current_user)):
+    pc = session.exec(select(sp.PayCode).where(sp.PayCode.code == code, sp.PayCode.user_id == user.id)).first()
+    if not pc:
+        return RedirectResponse("/pay", status_code=303)
+    coupon = session.get(sp.Coupon, pc.coupon_id) if pc.coupon_id else None
+    store = session.get(Store, coupon.store_id) if coupon else None
+    card = sp.default_card(session, user.id)
+    return render(request, "pay_show.html", user=user, pc=pc, coupon=coupon, store=store, card=card,
+                  barcode=Markup(code128_svg(pc.code)), qr=Markup(ops.qr_svg(pc.code)),
+                  status=sp.code_status(session, user, pc.code), avail=sp.available(session, user),
+                  siso_first=sp.siso_first(session, user.id), demo_note=sp.DEMO_NOTE,
+                  left=max(0, int((pc.expires_at - datetime.now()).total_seconds())))
+
+
+@app.get("/api/pay/code/{code}")
+def pay_code_status(code: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    return sp.code_status(session, user, code)
+
+
+@app.post("/wallet/coupon")
+def wallet_coupon_create(store_id: int = Form(...), amount: str = Form(...), custom: str = Form(""),
+                         session: Session = Depends(get_session), user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    raw = custom if amount == "custom" else amount
+    n = int("".join(ch for ch in raw if ch.isdigit()) or 0)
+    if not store:
+        raise HTTPException(404)
+    try:
+        c = sp.create_coupon(session, user, store, n)
+    except sv.SisoError as e:
+        return _back_pay(err=str(e), to="/wallet#coupons")
+    return _back_pay(msg=f"{store.name} {c.amount:,}시소 쿠폰을 만들었어요. 가게에서 쿠폰을 열어 보여 주세요.",
+                     to="/wallet#coupons")
+
+
+@app.post("/wallet/coupon/{coupon_id}/{action}")
+def wallet_coupon_action(coupon_id: int, action: str, session: Session = Depends(get_session),
+                         user: User = Depends(current_user)):
+    try:
+        if action == "open":
+            pc = sp.open_code(session, user, "coupon", coupon_id)
+            return RedirectResponse(f"/pay/show/{pc.code}", status_code=303)
+        if action == "cancel":
+            sp.cancel_coupon(session, user, coupon_id)
+            return _back_pay(msg="쿠폰을 취소했어요. 예약해 둔 시소가 다시 쓸 수 있게 됐어요.", to="/wallet#coupons")
+    except sv.SisoError as e:
+        return _back_pay(err=str(e), to="/wallet#coupons")
+    raise HTTPException(400)
+
+
+# ── 11. 사장님 카운터 (태블릿, 시연용 모의 결제) ───────────────────────
+def _counter_url(store_id: int, tab: str = "order", **q) -> str:
+    extra = "".join(f"&{k}={quote(str(v))}" for k, v in q.items() if v not in (None, ""))
+    return f"/owner/counter?store={store_id}&tab={tab}{extra}"
+
+
+def _store_or_404(session: Session, store_id: int) -> Store:
+    st = session.get(Store, store_id)
+    if not st:
+        raise HTTPException(404, "점포를 찾을 수 없어요.")
+    return st
+
+
+COUNTER_TABS = {"order": "주문", "pay": "결제", "resv": "예약", "wait": "웨이팅"}
+
+
+@app.get("/owner/counter", response_class=HTMLResponse, dependencies=[Depends(require_staff)])
+def counter(request: Request, store: int = 1, tab: str = "order", order: int = 0, paid: int = 0, msg: str = "",
+            err: str = "", session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    tab = tab if tab in COUNTER_TABS else "order"
+    now = datetime.now()
+    orders = sp.today_orders(session, st.id, now)
+    resv = ua.store_reservations(session, st.id, now)
+    cur = session.get(sp.CounterOrder, order) if order else None
+    if cur and cur.store_id != st.id:
+        cur = None
+    payments = sp.today_payments(session, st.id, now)
+    paid_p = session.get(sp.Payment, paid) if paid else None
+    paid_r = session.get(Receipt, paid_p.receipt_id) if paid_p and paid_p.receipt_id else None
+    users = {u.id: u.name for u in session.exec(select(User)).all()}
+    return render(request, "counter.html", store=st, stores=session.exec(select(Store).order_by(Store.id)).all(),
+                  tab=tab, tabs=COUNTER_TABS, menu=sp.menu_for(st), tables=sp.tables_for(st), orders=orders,
+                  open_orders=[o for o in orders if o.status in ("cooking", "served")], cur=cur,
+                  items_of=sp.order_items, payments=payments, paid_p=paid_p, paid_r=paid_r, users=users,
+                  resv=resv, seats_left=sp.seats_left(session, st, now, resv), waits=sp.waiting_list(session, st.id, now),
+                  methods=sp.METHOD_LABELS, msg=msg, err=err, demo_note=sp.DEMO_NOTE, now=now,
+                  secure=request.url.scheme == "https" or ops.is_local(request.client.host if request.client else None),
+                  pay_sum=sum(p.amount for p in payments if p.status == "paid"),
+                  siso_sum=sum(p.siso for p in payments if p.status == "paid"))
+
+
+@app.post("/owner/counter/order", dependencies=[Depends(require_staff)])
+async def counter_order(request: Request, session: Session = Depends(get_session)):
+    form = await request.form()
+    st = _store_or_404(session, int(form.get("store", 0) or 0))
+    qty = {int(k[2:]): int(v) for k, v in form.items() if k.startswith("q_") and str(v).isdigit()}
+    try:
+        o = sp.create_order(session, st, str(form.get("table_no", "T1"))[:10], qty)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "order", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "order", msg=f"{o.table_no} 주문 {o.total:,}원 접수"), status_code=303)
+
+
+@app.post("/owner/counter/order/{order_id}/{status}", dependencies=[Depends(require_staff)])
+def counter_order_status(order_id: int, status: str, session: Session = Depends(get_session)):
+    o = session.get(sp.CounterOrder, order_id)
+    if not o or status not in ("cooking", "served", "cancelled") or o.status == "paid" or (status == "cancelled" and o.paid):
+        raise HTTPException(400, "바꿀 수 없는 주문이에요.")
+    o.status = status
+    session.add(o)
+    session.commit()
+    return RedirectResponse(_counter_url(o.store_id, "order"), status_code=303)
+
+
+@app.post("/owner/counter/direct", dependencies=[Depends(require_staff)])
+def counter_direct(store: int = Form(...), amount: str = Form(...), session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    try:
+        o = sp.create_direct(session, st, int("".join(ch for ch in amount if ch.isdigit()) or 0))
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "pay", order=o.id), status_code=303)
+
+
+@app.get("/owner/counter/api/preview", dependencies=[Depends(require_staff)])
+def counter_preview(store: int, order: int, code: str, session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    o = session.get(sp.CounterOrder, order)
+    if not o or o.store_id != st.id:
+        return JSONResponse({"ok": False, "message": "주문을 찾을 수 없어요."}, 400)
+    try:
+        return {"ok": True, **sp.preview(session, st, code, max(0, o.total - o.paid))}
+    except sv.SisoError as e:
+        return JSONResponse({"ok": False, "message": str(e)}, 400)
+
+
+@app.post("/owner/counter/api/approve", dependencies=[Depends(require_staff)])
+def counter_approve(store: int = Form(...), order: int = Form(...), code: str = Form(...),
+                    session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    o = session.get(sp.CounterOrder, order)
+    if not o:
+        return JSONResponse({"ok": False, "message": "주문을 찾을 수 없어요."}, 400)
+    try:
+        p = sp.approve_code(session, st, o, code)
+    except sv.SisoError as e:
+        return JSONResponse({"ok": False, "message": str(e)}, 400)
+    return {"ok": True, "payment": p.id, "next": _counter_url(st.id, "pay", order=o.id if o.status != "paid" else "",
+                                                               paid=p.id)}
+
+
+@app.post("/owner/counter/pay-other", dependencies=[Depends(require_staff)])
+def counter_pay_other(store: int = Form(...), order: int = Form(...), method: str = Form(...), amount: str = Form(""),
+                      session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    o = session.get(sp.CounterOrder, order)
+    try:
+        if not o:
+            raise sp.PayError("주문을 찾을 수 없어요.")
+        p = sp.pay_other(session, st, o, method, int("".join(ch for ch in amount if ch.isdigit()) or 0) or None)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "pay", order=order, err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "pay", order=o.id if o.status != "paid" else "", paid=p.id),
+                            status_code=303)
+
+
+@app.post("/owner/counter/payment/{payment_id}/cancel", dependencies=[Depends(require_staff)])
+def counter_cancel(payment_id: int, store: int = Form(...), session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    try:
+        p = sp.cancel_payment(session, st, payment_id)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "pay", msg=f"결제 #{p.id} {p.amount:,}원을 취소했어요(모의). "
+                                                           "시소·카드 금액을 되돌렸어요."), status_code=303)
+
+
+@app.post("/owner/counter/waiting", dependencies=[Depends(require_staff)])
+def counter_wait_add(store: int = Form(...), nickname: str = Form(...), party_size: int = Form(2),
+                     session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    try:
+        w = sp.add_waiting(session, st, nickname, party_size, datetime.now())
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "wait", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "wait", msg=f"{w.number}번 {w.nickname} {w.party_size}명 등록"),
+                            status_code=303)
+
+
+@app.post("/owner/counter/waiting/{wid}/{status}", dependencies=[Depends(require_staff)])
+def counter_wait_set(wid: int, status: str, store: int = Form(...), session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    try:
+        sp.set_waiting(session, st, wid, status, datetime.now())
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "wait", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "wait"), status_code=303)
+
+
+@app.post("/owner/counter/resv/{rid}/{status}", dependencies=[Depends(require_staff)])
+def counter_resv_set(rid: int, status: str, store: int = Form(...), session: Session = Depends(get_session)):
+    st = _store_or_404(session, store)
+    try:
+        sp.set_reservation(session, st, rid, status)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "resv", err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "resv"), status_code=303)
+

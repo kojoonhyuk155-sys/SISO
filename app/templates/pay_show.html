@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ '쿠폰' if coupon else '시소 페이' }} 바코드{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="{{ '/wallet#coupons' if coupon else '/pay' }}">{{ icon("back", 17) }} {{ '내 쿠폰' if coupon else '시소 페이' }}</a>
+<div class="demo-pay">{{ demo_note }}</div>
+
+<section class="card paycode" id="paycode" data-code="{{ pc.code }}" data-left="{{ left }}">
+  {% if coupon %}
+  <div class="paycode-head"><span class="coupon-store">{{ store.name }}</span><b class="coupon-amt">{{ coupon.amount|won }}<small>시소 쿠폰</small></b><span class="muted">이 가게에서만 쓸 수 있어요</span></div>
+  {% else %}
+  <div class="paycode-head"><span class="coupon-store">시소 페이</span><b class="coupon-amt">{{ avail|won }}<small>시소 쓸 수 있음</small></b>
+    <span class="muted">{% if siso_first %}시소 먼저{% else %}시소 안 씀{% endif %}{% if card %} · 모자라면 {{ card.company }} ****{{ card.last4 }}(모의){% else %} · 등록한 카드 없음{% endif %}</span></div>
+  {% endif %}
+  <div class="paycode-body" id="pcBody">
+    <div class="barcode-box">{{ barcode }}</div>
+    <div class="paycode-digits">{{ pc.code[:4] }} {{ pc.code[4:8] }} {{ pc.code[8:] }}</div>
+    <div class="qr-box">{{ qr }}</div>
+    <div class="paycode-timer"><span id="pcLeft">3:00</span> 남음 · 한 번만 쓸 수 있어요</div>
+    <div class="muted" style="font-size:12px">화면 밝기를 최대로 올리면 잘 찍혀요. 숫자 12자리를 불러 줘도 돼요.</div>
+  </div>
+  <div class="paycode-done" id="pcDone" hidden></div>
+  <div class="paycode-expired" id="pcExp" hidden>시간이 지나 코드가 만료됐어요.</div>
+  <form method="post" action="{{ '/wallet/coupon/' ~ coupon.id ~ '/open' if coupon else '/pay/code' }}" id="pcRenew" style="margin-top:12px">
+    <button class="btn secondary" style="width:100%">새 코드 받기</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const box = document.getElementById('paycode'), code = box.dataset.code;
+  let left = +box.dataset.left;
+  const leftEl = document.getElementById('pcLeft'), body = document.getElementById('pcBody');
+  const done = document.getElementById('pcDone'), exp = document.getElementById('pcExp');
+  const won = (n) => Math.round(n).toLocaleString('ko-KR');
+  const show = (s) => {
+    if (s.state === 'paid') {
+      body.hidden = true; exp.hidden = true;
+      done.hidden = false;
+      done.innerHTML = `<div class="paycode-ok">✓ 결제 완료 <span class="muted">${s.at}</span></div>` +
+        `<div class="kv"><dt>가게</dt><dd>${s.store}</dd><dt>결제 금액</dt><dd>${won(s.amount)}원</dd>` +
+        `<dt>시소</dt><dd>−${won(s.siso)}시소</dd>` + (s.card ? `<dt>카드(모의)</dt><dd>${won(s.card)}원 · ${s.card_label}</dd>` : '') +
+        (s.payback ? `<dt>페이백 적립</dt><dd class="plus">+${won(s.payback)}시소</dd>` : '') + `</div>` +
+        (s.cancelled ? `<div class="alert bad" style="margin-top:8px">가게에서 결제를 취소했어요. 시소와 카드(모의) 금액이 돌아왔어요.</div>` : '') +
+        `<div class="muted" style="margin-top:8px">시연용 모의 결제라 실제 돈은 나가지 않았어요.</div>`;
+      return true;
+    }
+    if (s.state === 'expired' || s.state === 'unknown') { body.hidden = true; exp.hidden = false; return true; }
+    return false;
+  };
+  const tick = () => {
+    left = Math.max(0, left - 1);
+    leftEl.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (left <= 0) { body.hidden = true; exp.hidden = false; }
+  };
+  leftEl.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  const timer = setInterval(tick, 1000);
+  const poll = setInterval(async () => {
+    try {
+      const s = await fetch('/api/pay/code/' + code, { cache: 'no-store' }).then((r) => r.json());
+      if (show(s)) { clearInterval(poll); clearInterval(timer); }
+    } catch (e) { /* 다음 번에 다시 */ }
+  }, 2000);
+  show({{ status|tojson }});
+})();
+</script>
+{% endblock %}

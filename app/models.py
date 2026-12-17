@@ -167,3 +167,81 @@ class OpsLog(SQLModel, table=True):
     ledger_id: Optional[int] = None  # 운영 조정이면 되돌리기용
     undone: bool = False
     at: NaiveDatetime = Field(default_factory=datetime.now)
+
+# ── 시소 페이 · 가게 쿠폰 · 카운터 (모두 시연용 모의 결제: 실제 돈·카드사·PG 연동 없음) ──────────
+class PayCard(SQLModel, table=True):
+    """시소 페이 결제 카드(모의). 카드사·별칭·끝 4자리만 둔다. 전체 번호·유효기간·CVC·비밀번호는 받지도 두지도 않는다."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    company: str
+    nickname: str = ""
+    last4: str
+    is_default: bool = False
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+
+
+class Coupon(SQLModel, table=True):
+    """가게 크레딧 쿠폰. 만들 때는 잔액에서 '예약'만 하고, 가게가 코드를 승인할 때 시소가 빠진다."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    store_id: int = Field(index=True)
+    amount: int
+    status: str = "active"  # active·used·cancelled
+    payment_id: Optional[int] = None
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    used_at: Optional[NaiveDatetime] = None
+
+
+class PayCode(SQLModel, table=True):
+    """일회용 결제 코드(12자리 숫자, 3분). kind: pay(시소 페이)·coupon(쿠폰)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    code: str = Field(index=True, unique=True)
+    kind: str
+    user_id: int = Field(index=True)
+    coupon_id: Optional[int] = None
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    expires_at: NaiveDatetime
+    used_at: Optional[NaiveDatetime] = None
+    payment_id: Optional[int] = None
+
+
+class CounterOrder(SQLModel, table=True):
+    """카운터 주문(테이블 단위). 직접 입력 금액 결제도 주문 하나로 다룬다."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    store_id: int = Field(index=True)
+    table_no: str
+    items_json: str = "[]"
+    total: int = 0
+    paid: int = 0
+    status: str = "cooking"  # cooking·served·paid·cancelled
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+
+
+class Payment(SQLModel, table=True):
+    """카운터 결제 한 건(분할 결제면 여러 건). method: siso_pay·coupon·card·cash. 모두 모의."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    store_id: int = Field(index=True)
+    order_id: Optional[int] = Field(default=None, index=True)
+    method: str
+    amount: int  # 이 결제로 낸 금액(시소 + 카드·현금)
+    siso: int = 0  # 시소로 낸 부분
+    card: int = 0  # 카드(모의)로 낸 부분
+    card_label: str = ""
+    user_id: Optional[int] = None
+    coupon_id: Optional[int] = None
+    receipt_id: Optional[int] = None  # 카드 부분 페이백(자동 영수증)
+    status: str = "paid"  # paid·cancelled
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    cancelled_at: Optional[NaiveDatetime] = None
+
+
+class Waiting(SQLModel, table=True):
+    """웨이팅. 별명과 인원만 받는다(전화번호 없음)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    store_id: int = Field(index=True)
+    number: int
+    nickname: str
+    party_size: int = 2
+    status: str = "waiting"  # waiting·called·seated·cancelled
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    called_at: Optional[NaiveDatetime] = None
