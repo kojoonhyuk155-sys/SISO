@@ -107,6 +107,21 @@
   </section>
 
   <section class="card own-sec">
+    <div class="sec-h"><h2>앱 설치 QR <span class="muted" style="font-size:14px;font-weight:700">안드로이드</span></h2><a class="muted" href="/ops/print" target="_blank">인쇄 ›</a></div>
+    <div class="ops-join ops-install" style="padding:0">
+      <div class="ops-qr ops-qr-big">{{ install_qr }}</div>
+      <div>
+        <p><b>새 휴대폰으로 찍으면 앱을 내려받아 설치</b>할 수 있어요. 설치한 뒤 페이지의 '앱 열고 자동 설정'을 누르면 서버 주소가 저절로 들어가요.</p>
+        <code class="ops-url">{{ install_url }}</code>
+        <p class="muted" style="margin-top:8px">
+          {% for a in install_apps %}{{ a.name }} {% if a.ready %}{{ a.version }} · {{ a.size_mb }}MB{% else %}<span class="tag gray">아직 준비 안 됨</span>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
+        </p>
+        <p class="muted">아이폰은 앱 대신 웹으로 열려요. 다른 휴대폰이 안 열리면 노트북 방화벽이 python(8000·8443)을 허용하는지 봐 주세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card own-sec">
     <div class="sec-h"><h2>앱 접속 QR</h2><a class="muted" href="/ops/print" target="_blank">인쇄 ›</a></div>
     <div class="ops-join" style="padding:0">
       <div class="ops-qr">{{ app_qr }}</div>

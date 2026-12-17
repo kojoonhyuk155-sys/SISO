@@ -4,13 +4,23 @@
   body { font-family: "Pretendard", "Malgun Gothic", sans-serif; text-align: center; color: #1E2A4A; margin: 40px; }
   h1 { font-size: 40px; margin: 0 0 8px; } p { font-size: 20px; margin: 6px 0; }
   .qr svg { width: 420px; height: 420px; } code { font-size: 22px; }
-  @media print { button { display: none; } }
+  .page + .page { page-break-before: always; break-before: page; margin-top: 60px; }
+  @media print { button { display: none; } .page + .page { margin-top: 0; } }
 </style></head>
 <body>
-  <h1>SISO 체험하기</h1>
-  <p>휴대폰 카메라로 찍어 주세요</p>
-  <div class="qr">{{ qr }}</div>
-  <p><code>{{ url }}</code></p>
-  <p style="font-size:15px;color:#667085">보안 경고가 나오면 '고급 → 이동'(아이폰: '자세한 정보 보기 → 이 웹 사이트 방문')</p>
+  <div class="page">
+    <h1>SISO 체험하기</h1>
+    <p>휴대폰 카메라로 찍어 주세요</p>
+    <div class="qr">{{ qr }}</div>
+    <p><code>{{ url }}</code></p>
+    <p style="font-size:15px;color:#667085">보안 경고가 나오면 '고급 → 이동'(아이폰: '자세한 정보 보기 → 이 웹 사이트 방문')</p>
+  </div>
+  <div class="page">
+    <h1>SISO 앱 설치하기</h1>
+    <p>안드로이드 휴대폰 카메라로 찍으면 앱을 받을 수 있어요</p>
+    <div class="qr">{{ install_qr }}</div>
+    <p><code>{{ install_url }}</code></p>
+    <p style="font-size:15px;color:#667085">설치할 때 '이 출처의 앱 설치 허용'을 켜 주세요. 아이폰은 앱 없이 웹으로 열려요.</p>
+  </div>
   <button onclick="print()" style="font-size:18px;padding:10px 24px;margin-top:16px">인쇄</button>
 </body></html>

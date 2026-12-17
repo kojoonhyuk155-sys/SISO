@@ -248,6 +248,8 @@ a.kpi:hover { border-color: var(--brand); }
 /* 시연 운영 보조 */
 .ops-join { display: grid; grid-template-columns: 180px 1fr; gap: 18px; align-items: center; }
 .ops-qr svg { width: 180px; height: 180px; display: block; background: #fff; }
+.ops-install { grid-template-columns: 260px 1fr; }
+.ops-qr-big svg { width: 260px; height: 260px; }
 .ops-url { display: inline-block; word-break: break-all; background: var(--bg); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
 .ops-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
 .ops-btns .btn, .ops-form .btn.secondary { padding: 11px 8px; font-size: 14px; }

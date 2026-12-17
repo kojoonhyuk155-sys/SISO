@@ -32,6 +32,7 @@ from app import ops
 from app import transit as tr
 from app import sample
 from app import pay as sp
+from app import install as inst
 from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
@@ -931,6 +932,8 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
     return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=ops.app_url("/customer"),
                   app_qr=Markup(ops.qr_svg(ops.app_url("/customer"))), join_user=join_user, join_url=join_url,
                   join_qr=Markup(ops.qr_svg(join_url)) if join_url else "", ip=ops.lan_ip(),
+                  install_url=_install_url(request), install_qr=Markup(ops.qr_svg(_install_url(request))),
+                  install_apps=inst.apps(),
                   logs=session.exec(select(OpsLog).order_by(OpsLog.id.desc()).limit(15)).all(),
                   stores=session.exec(select(Store).order_by(Store.id)).all(), levels=pb.CONGESTION_LEVELS,
                   level=level, source=source, event=event, post_event=sv.in_post_event_window(event, now),
@@ -942,7 +945,38 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
 @app.get("/ops/print", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
 def ops_print(request: Request):
     url = ops.app_url("/customer")
-    return render(request, "ops_print.html", url=url, qr=Markup(ops.qr_svg(url)))
+    iurl = _install_url(request)
+    return render(request, "ops_print.html", url=url, qr=Markup(ops.qr_svg(url)),
+                  install_url=iurl, install_qr=Markup(ops.qr_svg(iurl)))
+
+
+# ── 안드로이드 앱 설치(/install) ─────────────────────────────
+def _install_url(request: Request) -> str:
+    """처음 보는 휴대폰이 인증서 경고 없이 열도록 http 주소로 만든다. 포트는 요청이 들어온 서버의 짝."""
+    return f"http://{ops.lan_ip()}:{inst.http_port(request.url.port, request.url.scheme)}/install"
+
+
+@app.get("/install", response_class=HTMLResponse)
+def install_page(request: Request):
+    host = (request.url.hostname or "").lower()
+    if host != "localhost" and not inst.valid_server(f"{host}:1"):
+        host = ops.lan_ip()
+    server = inst.valid_server(f"{host}:{inst.https_port(request.url.port, request.url.scheme)}") or ""
+    apps = inst.apps()
+    for a in apps:
+        a["link"] = inst.deep_link(a["key"], server)
+    return render(request, "install.html", apps=apps, server=server,
+                  ios=inst.is_ios(request.headers.get("user-agent", "")))
+
+
+@app.get("/install/{name}")
+def install_apk(name: str):
+    flavor = name[:-4] if name.endswith(".apk") else ""
+    path = inst.apk_path(flavor)
+    if path is None:
+        raise HTTPException(404, "앱 파일이 없어요.")
+    return FileResponse(path, media_type="application/vnd.android.package-archive",
+                        filename=inst.download_name(flavor), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/ops/adjust", dependencies=[Depends(require_ops)])

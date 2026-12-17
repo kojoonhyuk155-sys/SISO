@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18234a">
+<title>SISO 앱 설치</title>
+<link rel="icon" href="/static/icons/favicon-32.png">
+<style>
+  @font-face { font-family: "Pretendard"; font-weight: 100 500; font-display: swap; src: url("/static/fonts/Pretendard-Regular.subset.woff2") format("woff2"); }
+  @font-face { font-family: "Pretendard"; font-weight: 600 900; font-display: swap; src: url("/static/fonts/Pretendard-Bold.subset.woff2") format("woff2"); }
+  :root { --navy: #18234a; --accent: #ffad38; --ink: #1b2230; --muted: #5b6475; --line: #e3e7ef; --bg: #f4f6fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Pretendard", system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.5; }
+  main { max-width: 560px; margin: 0 auto; padding: 22px 16px 40px; }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .brand img { width: 44px; height: 44px; border-radius: 11px; }
+  .brand b { font-size: 26px; letter-spacing: -0.5px; }
+  h1 { font-size: 24px; margin: 14px 0 4px; }
+  .muted { color: var(--muted); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin-top: 12px; }
+  .card.main { border: 2px solid var(--accent); }
+  .card h2 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { font-size: 12px; font-weight: 800; background: #fff3dc; color: #8a4b08; border-radius: 999px; padding: 2px 9px; }
+  .meta { font-size: 14px; color: var(--muted); margin: 2px 0 10px; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn { display: block; text-align: center; text-decoration: none; font-weight: 800; font-size: 16px; padding: 13px 8px; border-radius: 12px; border: 1px solid var(--line); color: var(--navy); background: #fff; }
+  .btn.primary { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .btn.big { font-size: 19px; padding: 16px; }
+  .btn.off { color: #98a2b3; background: var(--bg); pointer-events: none; }
+  ol { margin: 8px 0 0; padding-left: 22px; } li { margin: 4px 0; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .mock { font-size: 13px; font-weight: 700; color: #8a4b08; background: #fff3dc; border-radius: 10px; padding: 8px 10px; margin-top: 14px; }
+</style></head>
+<body><main>
+  <div class="brand"><img src="/static/icons/icon-192.png" alt=""><b>SISO</b></div>
+
+  {% if ios %}
+  <h1>아이폰은 웹으로 써요</h1>
+  <p class="muted">아이폰에는 앱 파일을 설치할 수 없어요. 앱과 똑같은 화면을 웹으로 열 수 있어요.</p>
+  <a class="btn primary big" href="/customer" style="margin-top:14px">앱 없이 웹으로 열기</a>
+  <p class="note">열린 화면에서 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.</p>
+  {% else %}
+  <h1>SISO 앱 설치</h1>
+  <p class="muted">안드로이드 휴대폰용이에요. 아래에서 앱을 내려받아 설치해 주세요.</p>
+
+  {% for a in apps %}
+  <section class="card{% if a.key == 'customer' %} main{% endif %}">
+    <h2>{{ a.name }}{% if a.key == 'customer' %} <span class="pill">대부분은 이것만 설치하면 돼요</span>{% endif %}</h2>
+    <p class="meta">{{ a.desc }}{% if a.ready %} · {% if a.version %}버전 {{ a.version }} · {% endif %}{{ a.size_mb }}MB{% endif %}</p>
+    {% if a.ready %}
+    <div class="btns">
+      <a class="btn{% if a.key == 'customer' %} primary{% endif %}" href="/install/{{ a.key }}.apk" download>① 내려받기</a>
+      {% if server %}<a class="btn" href="{{ a.link }}">② 앱 열고 자동 설정</a>{% else %}<span class="btn off">② 앱 열고 자동 설정</span>{% endif %}
+    </div>
+    {% else %}
+    <div class="btns"><span class="btn off">아직 준비 안 됨</span><span class="btn off">앱 열고 자동 설정</span></div>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  <section class="card">
+    <h2>설치 순서</h2>
+    <ol>
+      <li><b>내려받기</b>를 누르고, 다 받으면 파일을 열어요.</li>
+      <li>'이 출처의 앱 설치 허용'을 묻으면 <b>허용</b>을 켜고 돌아와요.</li>
+      <li>Play 프로텍트 경고가 나오면 <b>세부정보 → 그래도 설치</b>를 눌러요.</li>
+      <li>설치가 끝나면 이 페이지로 돌아와 <b>앱 열고 자동 설정</b>을 누르고, 노트북 인증서 확인 창에서 <b>믿기</b>를 눌러요.</li>
+    </ol>
+    {% if server %}<p class="note">자동으로 넣을 서버 주소: <b>{{ server }}</b> (https)</p>{% endif %}
+  </section>
+
+  <p class="note" style="text-align:center"><a href="/customer">앱 없이 웹으로 열기</a></p>
+  {% endif %}
+  <p class="mock">시소 페이와 카운터 결제는 시연용 모의 결제예요. 실제 돈이 나가지 않아요.</p>
+</main></body></html>
