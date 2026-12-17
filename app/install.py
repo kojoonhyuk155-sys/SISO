@@ -16,7 +16,7 @@ APK_DIR = DATA_DIR / "apk"
 
 # 역할 → (앱 이름, 설명, 패키지). 순서가 페이지 카드 순서다.
 FLAVORS: dict[str, tuple[str, str]] = {
-    "customer": ("SISO", "손님용 앱이에요. 대부분은 이것만 설치하면 돼요."),
+    "customer": ("SISO", "손님용 앱이에요."),
     "owner": ("SISO 사장님", "가게 사장님 대시보드예요."),
     "counter": ("SISO 카운터", "가게 카운터 태블릿용이에요(가로 화면)."),
 }
