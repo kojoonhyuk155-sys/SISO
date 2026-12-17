@@ -50,5 +50,4 @@
   <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '데모 위치' if c.demo_location else '위치 확인' }}</span></div>
   {% else %}<div class="muted">아직 없어요.</div>{% endfor %}
 </div>
-<p class="me-staff-links">시연용 · <a href="/owner">사장님 화면</a>{% if is_laptop(request) %} · <a href="/ops">운영 (노트북 전용)</a>{% endif %}</p>
 {% endblock %}

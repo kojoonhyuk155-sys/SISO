@@ -41,23 +41,6 @@ body { min-width: 0; overflow-wrap: anywhere; }
   background: var(--navy);
   color: var(--accent);
 }
-.role-nav { display: flex; gap: 6px; }
-.role-nav a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.role-nav a.on { box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent); }
-.role-nav a:hover { background: var(--bg); }
-.role-nav svg { flex: none; width: 16px; height: 16px; }
 .site-mode { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .site-mode i, .home-event-label i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .wrap { max-width: 760px; padding-top: 22px; }
@@ -112,16 +95,7 @@ input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--nav
 .nav a:hover { color: var(--navy); }
 .a2hs { bottom: calc(72px + env(safe-area-inset-bottom)); }
 
-/* 휴대폰 이용자 화면에서는 점주·운영 전환을 숨긴다(마이 화면 아래 링크로 이동). 노트북·운영 화면은 그대로. */
-@media (max-width: 767.98px) {
-  .user-page .role-nav { display: none; }
-}
-.me-staff-links { margin: 18px 0 4px; text-align: center; font-size: 12px; color: var(--muted); }
-.me-staff-links a { color: var(--muted); text-decoration: underline; }
 @media (max-width: 600px) {
-  .role-nav svg, .site-mode, .logo > span:last-child { display: none; }
-  .role-nav { margin-left: auto; }
-  .role-nav a { padding-inline: 8px; }
   .wrap { padding-inline: 14px; }
 }
 @media (min-width: 768px) {

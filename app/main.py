@@ -18,6 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
@@ -124,7 +125,6 @@ def sample_count(request: Request) -> int:
 
 
 templates.env.globals["sample_count"] = sample_count
-templates.env.globals["is_laptop"] = lambda request: ops.is_local(request.client.host if request.client else None)
 
 
 # ── 휴대폰 홈 화면에 앱처럼 추가(PWA) ─────────────────────────
@@ -238,7 +238,8 @@ def home_guide(session: Session, user: User) -> dict:
                 trains=seoul.next_trains(1), sub_at=sub["at"], sub_src=sub["source"], station=seoul.SUBWAY_STATION)
 
 # ── 1. 홈 = 페이백률 지도 (한 화면) ───────────────────────
-@app.get("/", response_class=HTMLResponse)
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/customer", response_class=HTMLResponse)
 def home(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     now = datetime.now()
     event = sv.get_event(session)
@@ -307,9 +308,9 @@ def _store_rows(session: Session, user: User, now: datetime) -> list[dict]:
         best, _, _ = sv.rate_for_store(session, s, user.id, now, sv.enabled_actions(s), level, sales)
         rows.append(dict(id=s.id, name=s.name, alley=s.alley, category=s.category, lat=s.lat, lng=s.lng,
                          rate_bp=rate.total_bp, best_bp=best.total_bp, s=scores["s"], a=scores["a"],
-                         b=scores["b"], c=scores["c"], after=rate.after_bp > 0,
+                         b=scores["b"], c=scores["c"],
                          franchise=s.is_franchise, dist_m=scores["dist_m"], slot=fin.best_slot(session, s, now),
-                         tier=pb.rate_tier(rate.total_bp, s.is_franchise, rate.after_bp)))
+                         example_siso=pb.siso_for(40_000, rate.total_bp)))
     return rows
 
 
@@ -927,8 +928,8 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
     level, source = sv.congestion(session)
     event = sv.get_event(session)
     now = datetime.now()
-    return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=ops.app_url("/"),
-                  app_qr=Markup(ops.qr_svg(ops.app_url("/"))), join_user=join_user, join_url=join_url,
+    return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=ops.app_url("/customer"),
+                  app_qr=Markup(ops.qr_svg(ops.app_url("/customer"))), join_user=join_user, join_url=join_url,
                   join_qr=Markup(ops.qr_svg(join_url)) if join_url else "", ip=ops.lan_ip(),
                   logs=session.exec(select(OpsLog).order_by(OpsLog.id.desc()).limit(15)).all(),
                   stores=session.exec(select(Store).order_by(Store.id)).all(), levels=pb.CONGESTION_LEVELS,
@@ -940,7 +941,7 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
 
 @app.get("/ops/print", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
 def ops_print(request: Request):
-    url = ops.app_url("/")
+    url = ops.app_url("/customer")
     return render(request, "ops_print.html", url=url, qr=Markup(ops.qr_svg(url)))
 
 
@@ -1174,7 +1175,7 @@ def wallet_coupon_action(coupon_id: int, action: str, session: Session = Depends
 # ── 11. 사장님 카운터 (태블릿, 시연용 모의 결제) ───────────────────────
 def _counter_url(store_id: int, tab: str = "order", **q) -> str:
     extra = "".join(f"&{k}={quote(str(v))}" for k, v in q.items() if v not in (None, ""))
-    return f"/owner/counter?store={store_id}&tab={tab}{extra}"
+    return f"/counter?store={store_id}&tab={tab}{extra}"
 
 
 def _store_or_404(session: Session, store_id: int) -> Store:
@@ -1184,28 +1185,50 @@ def _store_or_404(session: Session, store_id: int) -> Store:
     return st
 
 
-COUNTER_TABS = {"order": "주문", "pay": "결제", "resv": "예약", "wait": "웨이팅"}
+COUNTER_TABS = {"order": "테이블", "pay": "결제", "resv": "예약", "wait": "웨이팅"}
 
 
-@app.get("/owner/counter", response_class=HTMLResponse, dependencies=[Depends(require_staff)])
-def counter(request: Request, store: int = 1, tab: str = "order", order: int = 0, paid: int = 0, msg: str = "",
-            err: str = "", session: Session = Depends(get_session)):
+@app.get("/owner/counter", response_class=HTMLResponse, dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.get("/counter", response_class=HTMLResponse, dependencies=[Depends(require_staff)])
+def counter(request: Request, store: int = 1, tab: str = "order", order: int = 0, paid: int = 0,
+            table: str = "", msg: str = "", err: str = "", session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
     tab = tab if tab in COUNTER_TABS else "order"
     now = datetime.now()
-    orders = sp.today_orders(session, st.id, now)
+    orders = sp.counter_orders(session, st.id, now)
+    open_orders = [o for o in orders if o.status in ("cooking", "served") and sp.order_due(o)]
+    tables = sp.tables_for(st)
+    orderable = table in tables
+    for o in open_orders:
+        if o.table_no != "직접 입력" and o.table_no not in tables:
+            tables.append(o.table_no)
+    table = table if table in tables else ""
+    by_table = {t: [o for o in open_orders if o.table_no == t] for t in tables}
+    dues = {t: sum(sp.order_due(o) for o in group) for t, group in by_table.items()}
+    statuses = {t: "조리 중" if any(o.status == "cooking" for o in group) else "결제 대기" if group else "빈 테이블"
+                for t, group in by_table.items()}
     resv = ua.store_reservations(session, st.id, now)
     cur = session.get(sp.CounterOrder, order) if order else None
-    if cur and cur.store_id != st.id:
+    if cur and (cur.store_id != st.id or cur.status not in ("cooking", "served")):
         cur = None
     payments = sp.today_payments(session, st.id, now)
     paid_p = session.get(sp.Payment, paid) if paid else None
+    if paid_p and paid_p.store_id != st.id:
+        paid_p = None
+    pay_orders = by_table[table] if table else [cur] if cur else []
+    payment_tables = dict(session.exec(select(sp.CounterOrder.id, sp.CounterOrder.table_no).where(
+        sp.CounterOrder.id.in_({p.order_id for p in payments if p.order_id})
+    )).all())
     paid_r = session.get(Receipt, paid_p.receipt_id) if paid_p and paid_p.receipt_id else None
     users = {u.id: u.name for u in session.exec(select(User)).all()}
     return render(request, "counter.html", store=st, stores=session.exec(select(Store).order_by(Store.id)).all(),
-                  tab=tab, tabs=COUNTER_TABS, menu=sp.menu_for(st), tables=sp.tables_for(st), orders=orders,
-                  open_orders=[o for o in orders if o.status in ("cooking", "served")], cur=cur,
-                  items_of=sp.order_items, payments=payments, paid_p=paid_p, paid_r=paid_r, users=users,
+                  tab=tab, tabs=COUNTER_TABS, menu=sp.menu_for(st), tables=tables, table=table,
+                  orderable=orderable, table_orders=[o for o in orders if o.table_no == table],
+                  table_dues=dues, table_statuses=statuses, occupied=sum(due > 0 for due in dues.values()),
+                  pay_orders=pay_orders, due=sum(sp.order_due(o) for o in pay_orders), cur=cur,
+                  direct_orders=[o for o in open_orders if o.table_no == "직접 입력"],
+                  items_of=sp.order_items, payments=payments, payment_tables=payment_tables,
+                  paid_p=paid_p, paid_r=paid_r, users=users,
                   resv=resv, seats_left=sp.seats_left(session, st, now, resv), waits=sp.waiting_list(session, st.id, now),
                   methods=sp.METHOD_LABELS, msg=msg, err=err, demo_note=sp.DEMO_NOTE, now=now,
                   secure=request.url.scheme == "https" or ops.is_local(request.client.host if request.client else None),
@@ -1213,30 +1236,40 @@ def counter(request: Request, store: int = 1, tab: str = "order", order: int = 0
                   siso_sum=sum(p.siso for p in payments if p.status == "paid"))
 
 
-@app.post("/owner/counter/order", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/order", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/order", dependencies=[Depends(require_staff)])
 async def counter_order(request: Request, session: Session = Depends(get_session)):
     form = await request.form()
+    session.execute(text("BEGIN IMMEDIATE"))
     st = _store_or_404(session, int(form.get("store", 0) or 0))
-    qty = {int(k[2:]): int(v) for k, v in form.items() if k.startswith("q_") and str(v).isdigit()}
+    menu = sp.menu_for(st)
+    quantities = {item["id"]: str(form.get(f'q_{item["id"]}', "")) for item in menu}
+    qty = {item_id: int(value) for item_id, value in quantities.items() if value.isdecimal() and len(value) <= 2}
+    table = str(form.get("table_no", ""))
     try:
-        o = sp.create_order(session, st, str(form.get("table_no", "T1"))[:10], qty)
+        o = sp.create_order(session, st, table, qty)
     except sv.SisoError as e:
-        return RedirectResponse(_counter_url(st.id, "order", err=str(e)), status_code=303)
-    return RedirectResponse(_counter_url(st.id, "order", msg=f"{o.table_no} 주문 {o.total:,}원 접수"), status_code=303)
+        return RedirectResponse(_counter_url(st.id, "order", table=table, err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "order", table=table, msg=f"{o.table_no} 주문 {o.total:,}원 접수"),
+                            status_code=303)
 
 
-@app.post("/owner/counter/order/{order_id}/{status}", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/order/{order_id}/{status}", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/order/{order_id}/{status}", dependencies=[Depends(require_staff)])
 def counter_order_status(order_id: int, status: str, session: Session = Depends(get_session)):
+    session.execute(text("BEGIN IMMEDIATE"))
     o = session.get(sp.CounterOrder, order_id)
-    if not o or status not in ("cooking", "served", "cancelled") or o.status == "paid" or (status == "cancelled" and o.paid):
+    if (not o or o.status not in ("cooking", "served") or status not in ("cooking", "served", "cancelled")
+            or (status == "cancelled" and o.paid)):
         raise HTTPException(400, "바꿀 수 없는 주문이에요.")
     o.status = status
     session.add(o)
     session.commit()
-    return RedirectResponse(_counter_url(o.store_id, "order"), status_code=303)
+    return RedirectResponse(_counter_url(o.store_id, "order", table=o.table_no), status_code=303)
 
 
-@app.post("/owner/counter/direct", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/direct", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/direct", dependencies=[Depends(require_staff)])
 def counter_direct(store: int = Form(...), amount: str = Form(...), session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
     try:
@@ -1246,50 +1279,53 @@ def counter_direct(store: int = Form(...), amount: str = Form(...), session: Ses
     return RedirectResponse(_counter_url(st.id, "pay", order=o.id), status_code=303)
 
 
-@app.get("/owner/counter/api/preview", dependencies=[Depends(require_staff)])
-def counter_preview(store: int, order: int, code: str, session: Session = Depends(get_session)):
-    st = _store_or_404(session, store)
-    o = session.get(sp.CounterOrder, order)
-    if not o or o.store_id != st.id:
-        return JSONResponse({"ok": False, "message": "주문을 찾을 수 없어요."}, 400)
-    try:
-        return {"ok": True, **sp.preview(session, st, code, max(0, o.total - o.paid))}
-    except sv.SisoError as e:
-        return JSONResponse({"ok": False, "message": str(e)}, 400)
-
-
-@app.post("/owner/counter/api/approve", dependencies=[Depends(require_staff)])
-def counter_approve(store: int = Form(...), order: int = Form(...), code: str = Form(...),
+@app.get("/owner/counter/api/preview", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.get("/counter/api/preview", dependencies=[Depends(require_staff)])
+def counter_preview(store: int, code: str, order: int = 0, table: str = "", due: int | None = None,
                     session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
-    o = session.get(sp.CounterOrder, order)
-    if not o:
-        return JSONResponse({"ok": False, "message": "주문을 찾을 수 없어요."}, 400)
     try:
-        p = sp.approve_code(session, st, o, code)
+        group = sp.checkout_orders(session, st, order, table)
+        return {"ok": True, **sp.preview(session, st, code, sp.checkout_due(group, due))}
     except sv.SisoError as e:
         return JSONResponse({"ok": False, "message": str(e)}, 400)
-    return {"ok": True, "payment": p.id, "next": _counter_url(st.id, "pay", order=o.id if o.status != "paid" else "",
-                                                               paid=p.id)}
 
 
-@app.post("/owner/counter/pay-other", dependencies=[Depends(require_staff)])
-def counter_pay_other(store: int = Form(...), order: int = Form(...), method: str = Form(...), amount: str = Form(""),
-                      session: Session = Depends(get_session)):
+@app.post("/owner/counter/api/approve", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/api/approve", dependencies=[Depends(require_staff)])
+def counter_approve(store: int = Form(...), order: int = Form(0), code: str = Form(...),
+                    table: str = Form(""), due: int | None = Form(None), session: Session = Depends(get_session)):
+    session.execute(text("BEGIN IMMEDIATE"))
     st = _store_or_404(session, store)
-    o = session.get(sp.CounterOrder, order)
     try:
-        if not o:
-            raise sp.PayError("주문을 찾을 수 없어요.")
-        p = sp.pay_other(session, st, o, method, int("".join(ch for ch in amount if ch.isdigit()) or 0) or None)
+        group = sp.checkout_orders(session, st, order, table)
+        p = sp.approve_code(session, st, group[0], code, orders=group, expected_due=due)
     except sv.SisoError as e:
-        return RedirectResponse(_counter_url(st.id, "pay", order=order, err=str(e)), status_code=303)
-    return RedirectResponse(_counter_url(st.id, "pay", order=o.id if o.status != "paid" else "", paid=p.id),
-                            status_code=303)
+        return JSONResponse({"ok": False, "message": str(e)}, 400)
+    return {"ok": True, "payment": p.id,
+            "next": _counter_url(st.id, "pay", table=table, order=order if not table else None, paid=p.id)}
 
 
-@app.post("/owner/counter/payment/{payment_id}/cancel", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/pay-other", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/pay-other", dependencies=[Depends(require_staff)])
+def counter_pay_other(store: int = Form(...), order: int = Form(0), method: str = Form(...), amount: str = Form(""),
+                      table: str = Form(""), due: int | None = Form(None), session: Session = Depends(get_session)):
+    session.execute(text("BEGIN IMMEDIATE"))
+    st = _store_or_404(session, store)
+    target = {"table": table, "order": order if not table else None}
+    try:
+        group = sp.checkout_orders(session, st, order, table)
+        partial = int("".join(ch for ch in amount if ch.isdecimal()) or 0) or None
+        p = sp.pay_other(session, st, group[0], method, partial, orders=group, expected_due=due)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "pay", **target, err=str(e)), status_code=303)
+    return RedirectResponse(_counter_url(st.id, "pay", **target, paid=p.id), status_code=303)
+
+
+@app.post("/owner/counter/payment/{payment_id}/cancel", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/payment/{payment_id}/cancel", dependencies=[Depends(require_staff)])
 def counter_cancel(payment_id: int, store: int = Form(...), session: Session = Depends(get_session)):
+    session.execute(text("BEGIN IMMEDIATE"))
     st = _store_or_404(session, store)
     try:
         p = sp.cancel_payment(session, st, payment_id)
@@ -1299,7 +1335,8 @@ def counter_cancel(payment_id: int, store: int = Form(...), session: Session = D
                                                            "시소·카드 금액을 되돌렸어요."), status_code=303)
 
 
-@app.post("/owner/counter/waiting", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/waiting", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/waiting", dependencies=[Depends(require_staff)])
 def counter_wait_add(store: int = Form(...), nickname: str = Form(...), party_size: int = Form(2),
                      session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
@@ -1311,7 +1348,8 @@ def counter_wait_add(store: int = Form(...), nickname: str = Form(...), party_si
                             status_code=303)
 
 
-@app.post("/owner/counter/waiting/{wid}/{status}", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/waiting/{wid}/{status}", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/waiting/{wid}/{status}", dependencies=[Depends(require_staff)])
 def counter_wait_set(wid: int, status: str, store: int = Form(...), session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
     try:
@@ -1321,7 +1359,8 @@ def counter_wait_set(wid: int, status: str, store: int = Form(...), session: Ses
     return RedirectResponse(_counter_url(st.id, "wait"), status_code=303)
 
 
-@app.post("/owner/counter/resv/{rid}/{status}", dependencies=[Depends(require_staff)])
+@app.post("/owner/counter/resv/{rid}/{status}", dependencies=[Depends(require_staff)], include_in_schema=False)
+@app.post("/counter/resv/{rid}/{status}", dependencies=[Depends(require_staff)])
 def counter_resv_set(rid: int, status: str, store: int = Form(...), session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
     try:

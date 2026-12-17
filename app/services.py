@@ -31,9 +31,10 @@ class DuplicateApprovalError(SisoError):
 
 
 # ── 공통 ────────────────────────────────────────────────
-def log_step(session: Session, user_id: int, step: str, detail: str | None = None) -> None:
+def log_step(session: Session, user_id: int, step: str, detail: str | None = None, *, commit: bool = True) -> None:
     session.add(StepLog(user_id=user_id, step=step, detail=detail))
-    session.commit()
+    if commit:
+        session.commit()
 
 
 def get_event(session: Session) -> Event:
@@ -167,7 +168,7 @@ def daily_budget(session: Session) -> int:
 # ── 영수증 ──────────────────────────────────────────────
 def submit_receipt(session: Session, *, user_id: int, store: Store, amount: int, approval_no: str,
                    paid_at: datetime, photo_path: str | None = None, used_reservation: bool = False,
-                   crew_size: int = 1, wrote_review: bool = False) -> Receipt:
+                   crew_size: int = 1, wrote_review: bool = False, commit: bool = True) -> Receipt:
     approval_no = "".join(ch for ch in approval_no if ch.isalnum())
     if not approval_no:
         raise SisoError("승인번호를 입력해 주세요.")
@@ -194,9 +195,8 @@ def submit_receipt(session: Session, *, user_id: int, store: Store, amount: int,
         scores_json=json.dumps(scores, ensure_ascii=False), rate_bp=rate.total_bp,
     )
     session.add(receipt)
-    session.commit()
-    session.refresh(receipt)
-    log_step(session, user_id, "receipt_submit", f"영수증 #{receipt.id} {store.name} {amount:,}원")
+    session.flush()
+    log_step(session, user_id, "receipt_submit", f"영수증 #{receipt.id} {store.name} {amount:,}원", commit=commit)
     return receipt
 
 
@@ -204,7 +204,8 @@ def breakdown_of(receipt: Receipt) -> pb.RateBreakdown:
     return pb.RateBreakdown(**json.loads(receipt.breakdown_json))
 
 
-def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = None) -> Receipt:
+def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = None, *,
+                    commit: bool = True) -> Receipt:
     if receipt.status != "pending":
         raise SisoError("대기 중인 영수증만 승인할 수 있어요.")
     now = now or datetime.now()
@@ -221,7 +222,7 @@ def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = N
     session.add(Ledger(user_id=user.id, kind="earn", amount=p.siso, receipt_id=receipt.id, store_id=store.id,
                        memo=f"{store.name} {receipt.amount:,}원 × {pct} 적립", at=now))
     session.add_all([receipt, user])
-    session.commit()
+    session.flush()
 
     # 애프터 이벤트: 같은 애프터 시간(같은 체크인) 안에 2곳 이상 결제하면 1,000시소 추가(1회)
     if receipt.after_applied and receipt.checkin_id and not p.base_only_reason:
@@ -236,9 +237,8 @@ def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = N
             session.add(Ledger(user_id=user.id, kind="bonus", amount=pb.MULTI_STORE_BONUS, receipt_id=receipt.id,
                                store_id=store.id, memo="애프터 이벤트 2곳 이상 결제 보너스", at=now))
             session.add_all([receipt, user])
-            session.commit()
-    log_step(session, user.id, "earn", f"영수증 #{receipt.id} {receipt.siso + receipt.multi_bonus:,}시소")
-    session.refresh(receipt)
+    log_step(session, user.id, "earn", f"영수증 #{receipt.id} {receipt.siso + receipt.multi_bonus:,}시소",
+             commit=commit)
     return receipt
 
 
@@ -251,7 +251,7 @@ def reject_receipt(session: Session, receipt: Receipt) -> Receipt:
     return receipt
 
 
-def refund_receipt(session: Session, receipt: Receipt) -> Receipt:
+def refund_receipt(session: Session, receipt: Receipt, *, commit: bool = True) -> Receipt:
     """결제 취소(환불) 시 지급한 시소(보너스 포함)를 회수한다."""
     if receipt.status != "approved":
         raise SisoError("승인된 영수증만 환불 처리할 수 있어요.")
@@ -263,7 +263,8 @@ def refund_receipt(session: Session, receipt: Receipt) -> Receipt:
     session.add(Ledger(user_id=user.id, kind="clawback", amount=-amount, receipt_id=receipt.id, store_id=store.id,
                        memo=f"{store.name} 결제 취소로 회수"))
     session.add_all([receipt, user])
-    session.commit()
+    if commit:
+        session.commit()
     return receipt
 
 

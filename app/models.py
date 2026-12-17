@@ -222,6 +222,7 @@ class Payment(SQLModel, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     store_id: int = Field(index=True)
     order_id: Optional[int] = Field(default=None, index=True)
+    order_allocations: str = "[]"
     method: str
     amount: int  # 이 결제로 낸 금액(시소 + 카드·현금)
     siso: int = 0  # 시소로 낸 부분

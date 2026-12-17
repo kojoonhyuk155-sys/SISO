@@ -11,7 +11,7 @@
     try {
       var p = location.pathname, q = location.search;
       if (/[?&]web=1/.test(q)) sessionStorage.setItem('siso_web', '1');
-      if (window.top !== window || /^\/(owner|admin|ops|phone)/.test(p)) return;
+      if (window.top !== window || /^\/(owner|admin|ops|phone|counter)/.test(p)) return;
       if (sessionStorage.getItem('siso_web') === '1' || !window.matchMedia('(min-width: 900px)').matches) return;
       location.replace('/phone?u=' + encodeURIComponent(p + q + location.hash));
     } catch (e) { /* 그대로 보여 준다 */ }
@@ -27,15 +27,15 @@
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="preload" href="/static/fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v=18">
-  <link rel="stylesheet" href="/static/css/v52.css?v=9">
+  <link rel="stylesheet" href="/static/css/v52.css?v=10">
   {% block page_styles %}{% endblock %}
   {% block head %}{% endblock %}
 </head>
 {% from "components/_shell.html" import shell %}
 {% set path = request.url.path %}
-{% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') %}
+{% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') or path.startswith('/counter') %}
 <body class="{{ 'staff-page' if staff_page else 'user-page' }} {% block bodyclass %}{% endblock %}">
-{{ shell(path, staff_page, is_laptop(request)) }}
+{{ shell(path, staff_page) }}
 <main class="wrap {% block wrapclass %}{% endblock %}" id="content">
   {% block content %}{% endblock %}
   <footer class="foot">시연용 MVP · 페이백률·적립액은 기획안 <span class="tag">가안</span></footer>

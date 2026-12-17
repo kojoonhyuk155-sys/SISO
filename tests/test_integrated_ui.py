@@ -27,11 +27,16 @@ def test_map_still_redirects_home(client):  # noqa: F811
     assert r.status_code in (302, 303, 307) and r.headers["location"].startswith("/")
 
 
-def test_role_switch_hidden_on_phone_and_linked_from_me(client):  # noqa: F811
-    css = Path("app/static/css/v52.css").read_text(encoding="utf-8")
-    assert re.search(r"@media \(max-width: 767\.98px\) \{\s*\.user-page \.role-nav \{ display: none; \}", css)
-    me = client.get("/app/me").text
-    assert 'href="/owner">사장님 화면' in me and 'href="/admin"' not in me
+def test_separate_dashboards(client):  # noqa: F811
+    customer = client.get("/customer").text
+    owner = client.get("/owner?store=1").text
+    counter = client.get("/counter?store=1").text
+    assert 'aria-label="이용자 메뉴"' in customer
+    assert "사장님 대시보드" in owner and 'href="/counter?store=1"' in owner
+    assert 'aria-label="카운터 메뉴"' in counter and 'href="/owner?store=1"' in counter
+    for page in (customer, owner, counter, client.get("/app/me").text):
+        assert 'aria-label="서비스 전환"' not in page
+    assert 'href="/owner"' not in client.get("/app/me").text
 
 
 def test_laptop_phone_frame_view(client):  # noqa: F811
@@ -39,7 +44,7 @@ def test_laptop_phone_frame_view(client):  # noqa: F811
     assert '<iframe id="app" src="/wallet"' in page and 'allow="camera; geolocation' in page
     assert 'src="/"' in client.get("/phone?u=https://evil.example").text  # 밖 주소는 받지 않는다
     home = client.get("/").text
-    assert "location.replace('/phone?u='" in home and "(owner|admin|ops|phone)" in home
+    assert "location.replace('/phone?u='" in home and "(owner|admin|ops|phone|counter)" in home
 
 
 def test_polish2_user_hints(client):  # noqa: F811
@@ -51,9 +56,6 @@ def test_polish2_user_hints(client):  # noqa: F811
     assert "그 자리에서 바로" in client.get("/receipt").text
     owner = client.get("/owner?store=1").text
     assert "새 손님 결제로 늘어난 이익 기준" in owner
-    nav = client.get("/").text.split('aria-label="서비스 전환"', 1)[1].split("</nav>", 1)[0]
-    assert "고객 앱" in nav and "사장님" in nav and "식당 점주" not in nav
-    assert 'href="/ops"' not in nav  # 휴대폰·다른 기기에서는 '운영' 버튼이 없다
     wallet = client.get("/wallet").text
     assert "PoC" not in wallet and "본선 모의" not in wallet
 
@@ -89,8 +91,8 @@ def test_admin_merged(client):  # noqa: F811
         assert r.status_code == 307 and r.headers["location"].startswith("/ops?tab=perf")
         demo = local.get("/ops").text
         assert "SISO 운영" in demo and "시연 조작" in demo and "성과·정산" in demo and "규칙·부정 방지" in demo and "점포 점수" in demo
-        nav = demo.split('aria-label="서비스 전환"', 1)[1].split("</nav>", 1)[0]
-        assert 'href="/ops"' in nav and 'href="/admin"' not in nav
+        assert 'aria-label="서비스 전환"' not in demo and 'href="/owner?store=1"' not in demo
+        assert 'href="/ops" aria-label="SISO 홈"' in demo
         assert "성과 지표" in local.get("/ops?tab=perf").text
         assert "규칙 관리" in local.get("/ops?tab=rules").text
         assert "점포별 S와 페이백률" in local.get("/ops?tab=stores").text

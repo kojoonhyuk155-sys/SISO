@@ -2,7 +2,7 @@
 {% block title %}카운터 · {{ store.name }}{% endblock %}
 {% block wrapclass %}wide xwide{% endblock %}
 {% block bodyclass %}counter-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2"><link rel="stylesheet" href="/static/css/counter.css?v=4">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2"><link rel="stylesheet" href="/static/css/counter.css?v=5">{% endblock %}
 {% block content %}
 {% from "components/_icons.html" import icon %}
 <div class="cnt-head">
@@ -11,58 +11,90 @@
     <div class="demo-pay" style="margin:4px 0 0">{{ demo_note }}</div>
   </div>
   <div class="cnt-head-r">
-    <form method="get" action="/owner/counter"><input type="hidden" name="tab" value="{{ tab }}">
+    <form method="get" action="/counter"><input type="hidden" name="tab" value="{{ tab }}">
       <select name="store" onchange="this.form.submit()" aria-label="가게">{% for s in stores %}<option value="{{ s.id }}" {{ 'selected' if s.id == store.id }}>{{ s.name }}</option>{% endfor %}</select></form>
     <div class="cnt-sum"><span>오늘 결제</span><b>{{ pay_sum|won }}원</b><small>시소 {{ siso_sum|won }}</small></div>
-    <a class="btn ghost" href="/owner?store={{ store.id }}">대시보드</a>
+    <a class="btn ghost" href="/owner?store={{ store.id }}">사장님 대시보드</a>
   </div>
 </div>
-{% if not secure %}<div class="alert info">카메라로 바코드를 찍으려면 <b>https 주소</b>(예: https://노트북IP:8443/owner/counter)로 열어야 해요. 지금은 숫자 코드 입력만 돼요.</div>{% endif %}
+{% if tab == 'pay' and pay_orders and not secure %}<div class="alert info">카메라로 바코드를 찍으려면 <b>https 주소</b>(예: https://노트북IP:8443/counter)로 열어야 해요. 지금은 숫자 코드 입력만 돼요.</div>{% endif %}
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
 
 <nav class="cnt-tabs" aria-label="카운터 메뉴">
-  {% for k, label in tabs.items() %}<a href="/owner/counter?store={{ store.id }}&tab={{ k }}"{% if k == tab %} class="on" aria-current="page"{% endif %}>{{ label }}
-    {% if k == 'order' %}<em>{{ open_orders|length }}</em>{% elif k == 'wait' %}<em>{{ waits|selectattr('eta', 'ne', none)|list|length }}</em>{% elif k == 'resv' %}<em>{{ resv|selectattr('status', 'equalto', 'booked')|list|length }}</em>{% endif %}</a>{% endfor %}
+  {% for k, label in tabs.items() %}<a href="/counter?store={{ store.id }}&tab={{ k }}"{% if k == tab %} class="on" aria-current="page"{% endif %}>{{ label }}
+    {% if k == 'order' %}<em>{{ occupied }}</em>{% elif k == 'wait' %}<em>{{ waits|selectattr('eta', 'ne', none)|list|length }}</em>{% elif k == 'resv' %}<em>{{ resv|selectattr('status', 'equalto', 'booked')|list|length }}</em>{% endif %}</a>{% endfor %}
 </nav>
 
 {% if tab == 'order' %}
-<div class="cnt-grid">
-  <form class="card cnt-sec" method="post" action="/owner/counter/order" id="orderForm">
+<div class="cnt-floor">
+  <section class="card cnt-sec cnt-board" aria-labelledby="tables-title">
+    <div class="cnt-section-head">
+      <h2 id="tables-title">테이블 현황</h2>
+      <span class="cnt-occupancy">사용 중 {{ occupied }} / {{ tables|length }}</span>
+    </div>
+    <div class="cnt-table-list">
+      {% for t in tables %}
+      <a class="cnt-table{% if table_dues[t] %} occupied{% endif %}" href="/counter?store={{ store.id }}&table={{ t|urlencode }}"{% if t == table %} aria-current="true"{% endif %}>
+        <strong>{{ t }}</strong>
+        <span>{{ table_statuses[t] }}</span>
+        {% if table_dues[t] %}<b>{{ table_dues[t]|won }}원</b>{% endif %}
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% if table %}
+  <section class="card cnt-sec cnt-ticket" aria-labelledby="ticket-title">
+    <div class="cnt-section-head">
+      <h2 id="ticket-title">{{ table }} 주문</h2>
+      <span class="pill {{ 'warn' if table_dues[table] else 'gray' }}">{{ table_statuses[table] }}</span>
+    </div>
+    {% for o in table_orders %}
+    <div class="cnt-order st-{{ o.status }}">
+      <div class="cnt-order-h"><b>주문 #{{ o.id }}</b><span class="muted">{{ o.created_at|hm }}</span>
+        <span class="pill {{ 'ok' if o.status == 'paid' else 'gray' if o.status == 'cancelled' else 'warn' if o.status == 'cooking' else '' }}">{{ {'cooking':'조리 중','served':'서빙 완료','paid':'결제 완료','cancelled':'취소'}[o.status] }}</span>
+      </div>
+      <ul class="cnt-line-items">
+        {% for it in items_of(o) %}<li><span>{{ it.name }} × {{ it.qty }}</span><span>{{ (it.price * it.qty)|won }}원</span></li>{% endfor %}
+      </ul>
+      <div class="cnt-order-f"><b>{{ o.total|won }}원</b>{% if o.paid and o.status != 'paid' %}<span class="muted">{{ o.paid|won }}원 결제됨</span>{% endif %}
+        <span class="cnt-order-btns">
+          {% if o.status == 'cooking' %}<form method="post" action="/counter/order/{{ o.id }}/served"><button class="btn secondary small">서빙 완료</button></form>{% endif %}
+          {% if o.status == 'served' %}<form method="post" action="/counter/order/{{ o.id }}/cooking"><button class="btn ghost small">조리 중으로</button></form>{% endif %}
+          {% if o.status in ('cooking', 'served') and not o.paid %}<form method="post" action="/counter/order/{{ o.id }}/cancelled" onsubmit="return confirm('주문을 취소할까요?')"><button class="btn ghost small">주문 취소</button></form>{% endif %}
+        </span>
+      </div>
+    </div>
+    {% else %}<p class="empty">아직 등록된 주문이 없어요.</p>{% endfor %}
+    {% if table_dues[table] %}
+    <div class="cnt-total"><span>받을 금액</span><b>{{ table_dues[table]|won }}원</b></div>
+    <a class="btn accent-btn cnt-big" href="/counter?store={{ store.id }}&tab=pay&table={{ table|urlencode }}">{{ table }} 결제</a>
+    {% endif %}
+  </section>
+  {% if orderable %}
+  <form class="card cnt-sec cnt-menu-card" method="post" action="/counter/order" id="orderForm" aria-labelledby="menu-title">
     <input type="hidden" name="store" value="{{ store.id }}">
-    <h2>새 주문</h2>
-    <div class="cnt-label">테이블</div>
-    <div class="cnt-tables">{% for t in tables %}<label><input type="radio" name="table_no" value="{{ t }}" {{ 'checked' if loop.first }}><span>{{ t }}</span></label>{% endfor %}</div>
-    <div class="cnt-label">메뉴 <span class="muted">(가상 메뉴)</span></div>
+    <input type="hidden" name="table_no" value="{{ table }}">
+    <div class="cnt-section-head"><h2 id="menu-title">{{ table }} 메뉴 추가</h2><span class="muted">시연 메뉴</span></div>
     <div class="cnt-menu">
       {% for m in menu %}
       <div class="cnt-item" data-price="{{ m.price }}">
         <button type="button" class="cnt-add"><b>{{ m.name }}</b><span>{{ m.price|won }}원</span></button>
-        <div class="cnt-qty"><button type="button" class="minus" aria-label="{{ m.name }} 빼기">−</button><input name="q_{{ m.id }}" value="0" inputmode="numeric" aria-label="{{ m.name }} 수량"><button type="button" class="plus" aria-label="{{ m.name }} 더하기">+</button></div>
+        <div class="cnt-qty"><button type="button" class="minus" aria-label="{{ m.name }} 빼기">−</button><input type="number" name="q_{{ m.id }}" value="0" min="0" max="99" inputmode="numeric" aria-label="{{ m.name }} 수량"><button type="button" class="plus" aria-label="{{ m.name }} 더하기">+</button></div>
       </div>
       {% endfor %}
     </div>
-    <div class="cnt-total"><span>합계</span><b id="cartTotal">0원</b></div>
-    <button class="btn accent-btn cnt-big" id="orderGo" disabled>주문 넣기</button>
+    <div class="cnt-total"><span>추가 주문 합계</span><b id="cartTotal" aria-live="polite">0원</b></div>
+    <button class="btn accent-btn cnt-big" id="orderGo">주문 등록</button>
   </form>
-
-  <section class="card cnt-sec">
-    <h2>오늘 주문</h2>
-    {% for o in orders if o.table_no != '직접 입력' %}
-    <div class="cnt-order st-{{ o.status }}">
-      <div class="cnt-order-h"><b>{{ o.table_no }}</b><span class="muted">#{{ o.id }} · {{ o.created_at|hm }}</span>
-        <span class="pill {{ 'ok' if o.status == 'paid' else 'gray' if o.status == 'cancelled' else 'warn' if o.status == 'cooking' else '' }}">{{ {'cooking':'조리 중','served':'서빙 완료','paid':'결제 완료','cancelled':'취소'}[o.status] }}</span></div>
-      <div class="cnt-order-items">{% for it in items_of(o) %}{{ it.name }}×{{ it.qty }}{{ ', ' if not loop.last }}{% endfor %}</div>
-      <div class="cnt-order-f"><b>{{ o.total|won }}원</b>{% if o.paid and o.status != 'paid' %}<span class="muted">· {{ o.paid|won }} 결제됨</span>{% endif %}
-        <span class="cnt-order-btns">
-          {% if o.status == 'cooking' %}<form method="post" action="/owner/counter/order/{{ o.id }}/served"><button class="btn secondary">서빙 완료</button></form>{% endif %}
-          {% if o.status == 'served' %}<form method="post" action="/owner/counter/order/{{ o.id }}/cooking"><button class="btn ghost">조리 중으로</button></form>{% endif %}
-          {% if o.status in ('cooking', 'served') %}<a class="btn accent-btn" href="/owner/counter?store={{ store.id }}&tab=pay&order={{ o.id }}">결제</a>{% endif %}
-          {% if o.status in ('cooking', 'served') and not o.paid %}<form method="post" action="/owner/counter/order/{{ o.id }}/cancelled" onsubmit="return confirm('주문을 취소할까요?')"><button class="btn ghost">취소</button></form>{% endif %}
-        </span></div>
-    </div>
-    {% else %}<div class="empty">아직 주문이 없어요.</div>{% endfor %}
+  {% endif %}
+  {% else %}
+  <section class="card cnt-sec cnt-select-table">
+    {{ icon("grid", 30) }}
+    <h2>테이블을 선택해 주세요</h2>
+    <p>주문을 추가하거나 주문 내역을 확인하고 결제할 수 있어요.</p>
   </section>
+  {% endif %}
 </div>
 
 {% elif tab == 'pay' %}
@@ -70,7 +102,7 @@
   <section class="card cnt-sec">
     {% if paid_p %}
     <div class="cnt-receipt" id="paidReceipt">
-      <div class="cnt-receipt-h">✓ 결제 완료 <span class="muted">#{{ paid_p.id }} · {{ paid_p.created_at|hm }}</span></div>
+      <div class="cnt-receipt-h">{{ payment_tables.get(paid_p.order_id, "") }} 결제 승인 <span class="muted">#{{ paid_p.id }} · {{ paid_p.created_at|hm }}</span></div>
       <table class="own-tbl">
         <tr><td>결제수단</td><td class="num">{{ methods[paid_p.method] }}{% if paid_p.user_id %} · {{ users.get(paid_p.user_id, '') }}{% endif %}</td></tr>
         <tr><td>결제 금액</td><td class="num"><b>{{ paid_p.amount|won }}원</b></td></tr>
@@ -82,17 +114,28 @@
     </div>
     {% endif %}
 
-    {% if cur and cur.status not in ('paid', 'cancelled') %}
-    {% set due = cur.total - cur.paid %}
-    <div class="cnt-due" id="due" data-order="{{ cur.id }}" data-due="{{ due }}">
-      <div><span class="muted">{{ cur.table_no }} · 주문 #{{ cur.id }}</span><div class="cnt-order-items">{% for it in items_of(cur) %}{{ it.name }}×{{ it.qty }}{{ ', ' if not loop.last }}{% endfor %}</div></div>
-      <div class="cnt-due-n"><span>받을 금액</span><b>{{ due|won }}원</b>{% if cur.paid %}<small>합계 {{ cur.total|won }} · {{ cur.paid|won }} 결제됨</small>{% endif %}</div>
+    {% if pay_orders %}
+    {% set total = pay_orders|sum(attribute="total") %}
+    <div class="cnt-section-head">
+      <h2>{{ table or cur.table_no }} 결제</h2>
+      <a class="text-link" href="/counter?store={{ store.id }}{% if table %}&table={{ table|urlencode }}{% endif %}">{{ "주문으로" if table else "테이블 현황" }}</a>
+    </div>
+    {% if table %}
+    <ul class="cnt-checkout-orders">
+      {% for o in pay_orders %}
+      <li><div><b>주문 #{{ o.id }}</b><span>{% for it in items_of(o) %}{{ it.name }} × {{ it.qty }}{{ ", " if not loop.last }}{% endfor %}</span></div><b>{{ (o.total - o.paid)|won }}원</b></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <div class="cnt-due" id="due">
+      <div><b>{{ table or cur.table_no }}</b><div class="cnt-order-items">{{ pay_orders|length }}건{% if not table %} · 주문 #{{ cur.id }}{% endif %}</div></div>
+      <div class="cnt-due-n"><span>받을 금액</span><b>{{ due|won }}원</b>{% if total > due %}<small>미결제 주문 합계 {{ total|won }}원 · {{ (total - due)|won }}원 결제됨</small>{% endif %}</div>
     </div>
     <div class="cnt-methods">
       <button type="button" class="cnt-m siso" id="openScan">{{ icon("scan", 26) }}<b>시소 결제</b><span>바코드 · 쿠폰</span></button>
-      <form method="post" action="/owner/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id }}"><input type="hidden" name="method" value="card">
+      <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="card">
         <button class="cnt-m">{{ icon("wallet", 26) }}<b>카드(모의)</b><span>남은 금액 전부</span></button></form>
-      <form method="post" action="/owner/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id }}"><input type="hidden" name="method" value="cash">
+      <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="cash">
         <button class="cnt-m">{{ icon("receipt", 26) }}<b>현금</b><span>남은 금액 전부</span></button></form>
     </div>
 
@@ -104,53 +147,63 @@
       <div class="cnt-code"><input id="codeIn" inputmode="numeric" maxlength="14" placeholder="숫자 12자리" autocomplete="off"><button type="button" class="btn accent-btn" id="codeGo">확인</button></div>
       <div class="cnt-confirm" id="confirm" hidden></div>
     </div>
-    {% elif not paid_p %}
-    <div class="empty" style="margin-bottom:10px">왼쪽 '주문' 탭에서 결제할 주문을 고르거나, 아래에 금액을 바로 넣어요.</div>
+    {% else %}
+    <div class="cnt-section-head"><h2>테이블 결제</h2></div>
+    {% if not paid_p %}<p class="muted">{{ "이 테이블에 받을 금액이 없어요." if table else "테이블 현황에서 결제할 테이블을 선택해 주세요." }}</p>{% endif %}
+    <a class="btn secondary" href="/counter?store={{ store.id }}">테이블 현황</a>
     {% endif %}
 
-    <form method="post" action="/owner/counter/direct" class="cnt-direct">
+    {% if not table and not pay_orders %}
+    <form method="post" action="/counter/direct" class="cnt-direct">
       <input type="hidden" name="store" value="{{ store.id }}">
       <label for="dAmt">금액 직접 입력해서 결제</label>
       <div class="row" style="gap:8px"><input id="dAmt" name="amount" inputmode="numeric" placeholder="예: 32000"><button class="btn secondary">결제 화면 열기</button></div>
     </form>
-    {% if open_orders %}
-    <div class="cnt-label" style="margin-top:14px">결제 안 된 주문</div>
-    <div class="cnt-open">{% for o in open_orders %}<a class="btn {{ 'accent-btn' if cur and cur.id == o.id else 'ghost' }}" href="/owner/counter?store={{ store.id }}&tab=pay&order={{ o.id }}">{{ o.table_no }} · {{ (o.total - o.paid)|won }}원</a>{% endfor %}</div>
+    {% if direct_orders %}
+    <div class="cnt-label">미결제 직접 입력 건</div>
+    <div class="cnt-open">{% for o in direct_orders %}<a class="btn ghost" href="/counter?store={{ store.id }}&tab=pay&order={{ o.id }}">#{{ o.id }} · {{ (o.total - o.paid)|won }}원</a>{% endfor %}</div>
+    {% endif %}
     {% endif %}
   </section>
 
   <section class="card cnt-sec">
     <h2>오늘 결제 <span class="muted" style="font-size:14px">{{ payments|length }}건</span></h2>
-    <table class="own-tbl cnt-pays">
-      <tr><th>시각</th><th>수단</th><th class="num">금액</th><th class="num">시소</th><th></th></tr>
+    <div class="cnt-table-scroll"><table class="own-tbl cnt-pays">
+      <tr><th>시각</th><th>테이블</th><th>수단</th><th class="num">금액</th><th class="num">시소</th><th></th></tr>
       {% for p in payments %}
       <tr class="{{ 'cancelled' if p.status == 'cancelled' }}">
         <td>{{ p.created_at|hm }}</td>
+        <td>{{ payment_tables.get(p.order_id, '—') }}</td>
         <td>{{ methods[p.method] }}{% if p.user_id %}<div class="muted">{{ users.get(p.user_id, '') }}</div>{% endif %}</td>
         <td class="num">{{ p.amount|won }}{% if p.card and p.method != 'card' %}<div class="muted">카드(모의) {{ p.card|won }}</div>{% endif %}</td>
         <td class="num">{{ p.siso|won if p.siso else '-' }}</td>
-        <td class="num">{% if p.status == 'paid' %}<form method="post" action="/owner/counter/payment/{{ p.id }}/cancel" onsubmit="return confirm('이 결제를 취소할까요? 시소와 카드(모의) 금액을 되돌리고, 페이백은 회수해요.')"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost small">취소</button></form>{% else %}<span class="pill gray">취소됨</span>{% endif %}</td>
+        <td class="num">{% if p.status == 'paid' %}<form method="post" action="/counter/payment/{{ p.id }}/cancel" onsubmit="return confirm('이 결제를 취소할까요? 시소와 카드(모의) 금액을 되돌리고, 페이백은 회수해요.')"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost small">취소</button></form>{% else %}<span class="pill gray">취소됨</span>{% endif %}</td>
       </tr>
-      {% else %}<tr><td colspan="5" class="empty">아직 결제가 없어요.</td></tr>{% endfor %}
-    </table>
+      {% else %}<tr><td colspan="6" class="empty">아직 결제가 없어요.</td></tr>{% endfor %}
+    </table></div>
   </section>
 </div>
 
 {% elif tab == 'resv' %}
 <div class="cnt-grid">
   <section class="card cnt-sec">
-    <div class="row"><h2 style="margin:0">오늘 예약</h2><span class="cnt-seat">빈 좌석(추정) <b>{{ seats_left }}</b> / {{ store.seats }}석</span></div>
-    {% for r in resv %}
+    <div class="cnt-section-head"><h2>오늘 예약</h2><a class="text-link" href="/counter?store={{ store.id }}">테이블 현황</a></div>
+    <div class="cnt-resv-summary">
+      <div><span>도착 예정</span><b>{{ resv|selectattr('status', 'equalto', 'booked')|list|length }}팀</b></div>
+      <div><span>도착 완료</span><b>{{ resv|selectattr('status', 'equalto', 'visited')|list|length }}팀</b></div>
+      <div><span>빈 좌석 (추정)</span><b>{{ seats_left }} / {{ store.seats }}석</b></div>
+    </div>
+    {% for r in resv|sort(attribute="visit_at") %}
     <div class="cnt-row">
       <div><b>{{ r.visit_at|hm }}</b> · {{ users.get(r.user_id, '') }} · {{ r.party_size }}명{% if r.party_size >= 4 %} <span class="tag">크루</span>{% endif %}</div>
       <span class="pill {{ 'ok' if r.status == 'visited' else 'bad' if r.status == 'noshow' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약','visited':'도착','noshow':'노쇼','cancelled':'취소'}.get(r.status, r.status) }}</span>
       <span class="cnt-row-btns">
         {% if r.status == 'booked' %}
-        <form method="post" action="/owner/counter/resv/{{ r.id }}/visited"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn accent-btn">도착</button></form>
-        <form method="post" action="/owner/counter/resv/{{ r.id }}/noshow"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">노쇼</button></form>
-        <form method="post" action="/owner/counter/resv/{{ r.id }}/cancelled"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">취소</button></form>
+        <form method="post" action="/counter/resv/{{ r.id }}/visited"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn accent-btn">도착</button></form>
+        <form method="post" action="/counter/resv/{{ r.id }}/noshow"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">노쇼</button></form>
+        <form method="post" action="/counter/resv/{{ r.id }}/cancelled"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">취소</button></form>
         {% else %}
-        <form method="post" action="/owner/counter/resv/{{ r.id }}/booked"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">되돌리기</button></form>
+        <form method="post" action="/counter/resv/{{ r.id }}/booked"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">되돌리기</button></form>
         {% endif %}
       </span>
     </div>
@@ -158,8 +211,9 @@
     <div class="muted" style="font-size:12px;margin-top:8px">빈 좌석(추정, 가안) = 좌석 − 도착한 예약 인원 − 입장한 웨이팅 인원</div>
   </section>
   <section class="card cnt-sec">
-    <h2>예약 가산</h2>
-    <div class="muted">예약 손님이 영수증 인증이나 시소 페이로 결제하면 예약 방문으로 자동 체크돼요. 예약 가산은 사장님 대시보드 '예약·좌석'에서 켜고 꺼요.</div>
+    <h2>예약 처리</h2>
+    <p class="muted">손님이 오면 도착을 눌러 주세요. 영수증 인증이나 시소 페이 결제로도 방문이 자동 기록돼요.</p>
+    <a class="text-link" href="/owner?store={{ store.id }}">사장님 대시보드에서 예약 설정 보기</a>
   </section>
 </div>
 
@@ -167,7 +221,7 @@
 <div class="cnt-grid">
   <section class="card cnt-sec">
     <h2>웨이팅 등록</h2>
-    <form method="post" action="/owner/counter/waiting" class="cnt-wait-form" autocomplete="off">
+    <form method="post" action="/counter/waiting" class="cnt-wait-form" autocomplete="off">
       <input type="hidden" name="store" value="{{ store.id }}">
       <label for="wn">별명</label><input id="wn" name="nickname" maxlength="20" placeholder="예: 파란 모자" required>
       <label>인원</label>
@@ -184,9 +238,9 @@
         {% if x.eta is not none %}<span class="muted">· {{ "곧 입장" if x.eta == 0 else "예상 " ~ x.eta ~ "분" }}</span>{% endif %}</div>
       <span class="pill {{ 'warn' if w.status == 'called' else 'ok' if w.status == 'seated' else 'gray' if w.status == 'cancelled' else '' }}">{{ {'waiting':'대기','called':'호출함','seated':'입장','cancelled':'취소'}[w.status] }}</span>
       <span class="cnt-row-btns">{% if w.status in ('waiting', 'called') %}
-        <form method="post" action="/owner/counter/waiting/{{ w.id }}/called"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn secondary">호출</button></form>
-        <form method="post" action="/owner/counter/waiting/{{ w.id }}/seated"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn accent-btn">입장</button></form>
-        <form method="post" action="/owner/counter/waiting/{{ w.id }}/cancelled"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">취소</button></form>
+        <form method="post" action="/counter/waiting/{{ w.id }}/called"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn secondary">호출</button></form>
+        <form method="post" action="/counter/waiting/{{ w.id }}/seated"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn accent-btn">입장</button></form>
+        <form method="post" action="/counter/waiting/{{ w.id }}/cancelled"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost">취소</button></form>
       {% endif %}</span>
     </div>
     {% else %}<div class="empty">대기 중인 손님이 없어요.</div>{% endfor %}
@@ -195,7 +249,7 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-{% if tab == 'order' %}
+{% if tab == 'order' and orderable %}
 <script>
 (() => {
   const items = document.querySelectorAll('.cnt-item'), total = document.getElementById('cartTotal'), go = document.getElementById('orderGo');
@@ -206,20 +260,21 @@
   };
   items.forEach((it) => {
     const inp = it.querySelector('input');
-    const set = (d) => { inp.value = Math.max(0, (+inp.value || 0) + d); sum(); };
+    const set = (d) => { inp.value = Math.min(99, Math.max(0, (+inp.value || 0) + d)); sum(); };
     it.querySelector('.cnt-add').onclick = () => set(1);
     it.querySelector('.plus').onclick = () => set(1);
     it.querySelector('.minus').onclick = () => set(-1);
     inp.oninput = sum;
   });
+  document.getElementById("orderForm").addEventListener("submit", () => { go.disabled = true; });
   sum();
 })();
 </script>
-{% elif tab == 'pay' and cur %}
+{% elif tab == 'pay' and pay_orders %}
 <script src="/static/vendor/html5-qrcode-2.3.8.min.js"></script>
 <script>
 (() => {
-  const STORE = {{ store.id }}, ORDER = {{ cur.id }};
+  const target = { store: {{ store.id }}, order: {{ cur.id if cur else 0 }}, table: {{ table|tojson }}, due: {{ due }} };
   const box = document.getElementById('scanBox'), conf = document.getElementById('confirm');
   const camState = document.getElementById('camState'), codeIn = document.getElementById('codeIn');
   const won = (n) => Math.round(n).toLocaleString('ko-KR');
@@ -240,21 +295,23 @@
   };
   const check = async (code) => {
     busy = true; conf.hidden = false; conf.innerHTML = '<div class="muted">확인 중…</div>';
-    const r = await fetch(`/owner/counter/api/preview?store=${STORE}&order=${ORDER}&code=${code}`).then((x) => x.json()).catch(() => ({ ok: false, message: '연결이 끊겼어요.' }));
+    const params = new URLSearchParams({ ...target, code });
+    const r = await fetch(`/counter/api/preview?${params}`).then((x) => x.json()).catch(() => ({ ok: false, message: '연결이 끊겼어요.' }));
     if (!r.ok) { conf.innerHTML = `<div class="alert bad">${r.message}</div>`; busy = false; return; }
     await stopCam();
-    conf.innerHTML = `<h3>${r.kind === 'coupon' ? '시소 쿠폰' : '시소 페이'} · ${r.user}</h3>` +
+    conf.innerHTML = '<h3></h3>' +
       `<div class="kv"><dt>받을 금액</dt><dd>${won(r.due)}원</dd>` +
       `<dt>시소 차감</dt><dd><b>${won(r.siso)}시소</b>${r.kind === 'coupon' ? ` <span class="muted">(쿠폰 ${won(r.coupon_amount)})</span>` : ''}</dd>` +
       (r.kind === 'pay' ? `<dt>카드(모의)</dt><dd>${r.card ? won(r.card) + '원 · ' + r.card_label : '없음'}</dd>` : '') +
       `<dt>남은 결제액</dt><dd>${won(r.left)}원${r.left ? ' (다른 수단으로 이어서)' : ''}</dd></div>` +
       `<div class="row" style="gap:8px;margin-top:12px"><button class="btn accent-btn cnt-big" id="approve">승인 · ${won(r.siso + r.card)}원 결제</button><button class="btn ghost" id="again">다시 찍기</button></div>` +
       `<div class="muted" style="font-size:12px;margin-top:6px">{{ demo_note }}</div>`;
+    conf.querySelector('h3').textContent = (r.kind === 'coupon' ? '시소 쿠폰' : '시소 페이') + ' · ' + r.user;
     document.getElementById('again').onclick = () => { conf.hidden = true; codeIn.value = ''; busy = false; startCam(); };
     document.getElementById('approve').onclick = async (ev) => {
       ev.target.disabled = true;
-      const fd = new FormData(); fd.append('store', STORE); fd.append('order', ORDER); fd.append('code', code);
-      const a = await fetch('/owner/counter/api/approve', { method: 'POST', body: fd }).then((x) => x.json()).catch(() => ({ ok: false, message: '연결이 끊겼어요.' }));
+      const fd = new URLSearchParams({ ...target, code });
+      const a = await fetch('/counter/api/approve', { method: 'POST', body: fd }).then((x) => x.json()).catch(() => ({ ok: false, message: '연결이 끊겼어요.' }));
       if (a.ok) location.href = a.next; else { conf.insertAdjacentHTML('beforeend', `<div class="alert bad" style="margin-top:8px">${a.message}</div>`); }
     };
   };

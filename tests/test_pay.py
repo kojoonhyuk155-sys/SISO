@@ -15,7 +15,12 @@ def test_rate_tier_thresholds():
 
 def test_rate_badges_on_screens(client):  # noqa: F811
     home = client.get("/").text
-    assert 'class="tier tier-' in home and "상태 기준(가안)" in home and "TIER_SHORT" in home
+    assert 'class="tier tier-' not in home and "상태 기준(가안)" not in home and "TIER_SHORT" not in home
+    assert client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "demo_location": True}).json()["ok"]
+    verified = client.get("/customer").text
+    countdown = verified.split('id="mapCountdown">', 1)[1].split("</span>", 1)[0]
+    assert "남음" in countdown and "애프터" not in countdown
+    assert "tier-after" not in verified and "애프터 포함" not in verified
     store = client.get("/store/1").text
     assert 'class="tier tier-' in store and "4만 원 쓰면 약" in store
     assert 'class="tier tier-' in client.get("/owner?store=1").text
@@ -171,6 +176,42 @@ def test_counter_tabs_order_waiting_resv(client):  # noqa: F811
     w = client.get("/owner/counter?store=1&tab=wait").text
     assert "파란 모자" in w and 'name="phone"' not in w and 'type="tel"' not in w
     assert "카운터 열기" in client.get("/owner?store=1").text
+
+
+def test_table_checkout_combines_orders_and_reopens_them_after_cancel(client):  # noqa: F811
+    assert 'id="orderForm"' not in client.get("/counter?store=1").text
+    assert 'name="table_no" value="T2"' in client.get("/counter?store=1&table=T2").text
+    invalid = client.post("/counter/order", data={"store": 1, "q_0": 1}, follow_redirects=False)
+    assert "err=" in invalid.headers["location"]
+
+    for table in ("T2", "T2", "T3"):
+        r = client.post("/counter/order", data={"store": 1, "table_no": table, "q_0": 1}, follow_redirects=False)
+        assert f"table={table}" in r.headers["location"]
+    with Session(client.engine) as s:
+        t2 = s.exec(select(CounterOrder).where(CounterOrder.table_no == "T2").order_by(CounterOrder.id)).all()
+        total = sum(o.total for o in t2)
+        ids = [o.id for o in t2]
+    checkout = client.get("/counter?store=1&tab=pay&table=T2").text
+    assert f"{total:,}원" in checkout and all(f"주문 #{oid}" in checkout for oid in ids)
+
+    form = {"store": 1, "table": "T2", "method": "cash"}
+    outdated = client.post("/counter/pay-other", data={**form, "due": total - 1}, follow_redirects=False)
+    assert "err=" in outdated.headers["location"]
+    paid = client.post("/counter/pay-other", data={**form, "due": total}, follow_redirects=False)
+    assert "paid=" in paid.headers["location"]
+    with Session(client.engine) as s:
+        payment = s.exec(select(Payment)).one()
+        assert payment.amount == total
+        pid = payment.id
+        assert all(s.get(CounterOrder, oid).status == "paid" for oid in ids)
+        assert s.exec(select(CounterOrder).where(CounterOrder.table_no == "T3")).one().paid == 0
+    replay = client.post("/counter/pay-other", data={**form, "due": total}, follow_redirects=False)
+    assert "err=" in replay.headers["location"]
+    client.post(f"/counter/payment/{pid}/cancel", data={"store": 1})
+    with Session(client.engine) as s:
+        assert s.get(Payment, pid).status == "cancelled"
+        assert all(s.get(CounterOrder, oid).paid == 0 for oid in ids)
+    assert f"{total:,}원" in client.get("/counter?store=1&tab=pay&table=T2").text
 
 
 def test_scanner_is_served_locally(client):  # noqa: F811

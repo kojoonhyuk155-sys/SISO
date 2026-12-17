@@ -9,7 +9,7 @@
 {% from "components/_rate_badge.html" import rate_badge %}
 <div class="own-head">
   <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
-  {% if current %}<a class="btn accent-btn own-counter" href="/owner/counter?store={{ current.id }}">{{ icon("receipt", 18) }} 카운터 열기</a>{% endif %}
+  <a class="btn secondary own-counter" href="/counter{% if current %}?store={{ current.id }}{% endif %}">{{ icon("receipt", 18) }} 카운터 열기</a>
   <form method="get" action="/owner" class="own-pick">
     <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
     <select name="store" id="st" onchange="this.form.submit()">

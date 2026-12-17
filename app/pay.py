@@ -16,6 +16,7 @@ import json
 import secrets
 from datetime import datetime, timedelta
 
+from sqlalchemy import or_
 from sqlmodel import Session, select
 
 from app import services as sv
@@ -230,7 +231,7 @@ def preview(session: Session, store: Store, code: str, due: int, now: datetime |
                 siso_first=use_siso, left=0, due=due)
 
 
-def _order_due(order: CounterOrder) -> int:
+def order_due(order: CounterOrder) -> int:
     return max(0, order.total - order.paid)
 
 
@@ -241,13 +242,50 @@ def _apply_to_order(session: Session, order: CounterOrder, amount: int) -> None:
     session.add(order)
 
 
+def checkout_orders(session: Session, store: Store, order_id: int, table: str = "") -> list[CounterOrder]:
+    if table:
+        orders = list(session.exec(select(CounterOrder).where(
+            CounterOrder.store_id == store.id, CounterOrder.table_no == table,
+            CounterOrder.status.in_(("cooking", "served")), CounterOrder.total > CounterOrder.paid,
+        ).order_by(CounterOrder.id)).all())
+    else:
+        order = session.get(CounterOrder, order_id) if order_id else None
+        orders = [order] if order and order.store_id == store.id and order.status in ("cooking", "served") else []
+    if not orders:
+        raise PayError("결제할 주문이 없어요.")
+    return orders
+
+
+def checkout_due(orders: list[CounterOrder], expected_due: int | None) -> int:
+    due = sum(order_due(order) for order in orders)
+    if expected_due is not None and due != expected_due:
+        raise PayError("받을 금액이 바뀌었어요. 새 금액을 확인하고 다시 결제해 주세요.")
+    return due
+
+
+def _apply_payment(session: Session, pay: Payment, orders: list[CounterOrder]) -> None:
+    allocations = []
+    remaining = pay.amount
+    for order in orders:
+        applied = min(remaining, order_due(order))
+        if not applied:
+            break
+        _apply_to_order(session, order, applied)
+        allocations.append([order.id, applied])
+        remaining -= applied
+    if len(orders) > 1:
+        pay.order_allocations = json.dumps(allocations)
+
+
 def approve_code(session: Session, store: Store, order: CounterOrder, code: str,
-                 now: datetime | None = None) -> Payment:
+                 now: datetime | None = None, *, orders: list[CounterOrder] | None = None,
+                 expected_due: int | None = None) -> Payment:
     """사장님이 '승인'을 누르면 결제한다. 같은 코드는 두 번 승인되지 않는다."""
     now = now or datetime.now()
     if order.store_id != store.id or order.status in ("paid", "cancelled"):
         raise PayError("결제할 수 있는 주문이 아니에요.")
-    pv = preview(session, store, code, _order_due(order), now)
+    orders = orders or [order]
+    pv = preview(session, store, code, checkout_due(orders, expected_due), now)
     pc = _find_code(session, code, now)
     user = session.get(User, pc.user_id)
     pay = Payment(store_id=store.id, order_id=order.id, method="coupon" if pv["kind"] == "coupon" else "siso_pay",
@@ -265,31 +303,30 @@ def approve_code(session: Session, store: Store, order: CounterOrder, code: str,
         c = session.get(Coupon, pc.coupon_id)
         c.status, c.used_at, c.payment_id = "used", now, pay.id
         session.add(c)
-    _apply_to_order(session, order, pay.amount)
+    _apply_payment(session, pay, orders)
     session.add_all([pc, user])
-    session.commit()
-    session.refresh(pay)
-    sv.log_step(session, user.id, "use", f"{store.name} {METHOD_LABELS[pay.method]} {pay.amount:,}원")
+    sv.log_step(session, user.id, "use", f"{store.name} {METHOD_LABELS[pay.method]} {pay.amount:,}원", commit=False)
     if pay.card > 0:  # 카드(모의)로 낸 금액에만 페이백: 영수증 인증 없이 자동 적립
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=pay.card,
-                              approval_no=f"SISOPAY{pay.id:08d}", paid_at=now)
-        r = sv.approve_receipt(session, r, now)
+                              approval_no=f"SISOPAY{pay.id:08d}", paid_at=now, commit=False)
+        r = sv.approve_receipt(session, r, now, commit=False)
         pay.receipt_id = r.id
-        session.add(pay)
-        session.commit()
-        session.refresh(pay)
+    session.commit()
+    session.refresh(pay)
     return pay
 
 
 def pay_other(session: Session, store: Store, order: CounterOrder, method: str, amount: int | None = None,
-              now: datetime | None = None) -> Payment:
+              now: datetime | None = None, *, orders: list[CounterOrder] | None = None,
+              expected_due: int | None = None) -> Payment:
     """카드(모의)·현금. 금액을 비우면 남은 금액 전부."""
     now = now or datetime.now()
     if method not in ("card", "cash"):
         raise PayError("결제수단을 골라 주세요.")
     if order.store_id != store.id or order.status in ("paid", "cancelled"):
         raise PayError("결제할 수 있는 주문이 아니에요.")
-    due = _order_due(order)
+    orders = orders or [order]
+    due = checkout_due(orders, expected_due)
     amount = due if not amount else min(amount, due)
     if amount <= 0:
         raise PayError("남은 결제 금액이 없어요.")
@@ -297,7 +334,7 @@ def pay_other(session: Session, store: Store, order: CounterOrder, method: str, 
                   card=amount if method == "card" else 0, card_label="가게 단말기(모의)" if method == "card" else "",
                   created_at=now)
     session.add(pay)
-    _apply_to_order(session, order, amount)
+    _apply_payment(session, pay, orders)
     session.commit()
     session.refresh(pay)
     return pay
@@ -312,7 +349,7 @@ def cancel_payment(session: Session, store: Store, payment_id: int, now: datetim
     if p.receipt_id:
         r = session.get(Receipt, p.receipt_id)
         if r and r.status == "approved":
-            sv.refund_receipt(session, r)
+            sv.refund_receipt(session, r, commit=False)
     user = session.get(User, p.user_id) if p.user_id else None
     if user and p.siso:
         user.balance += p.siso
@@ -326,10 +363,13 @@ def cancel_payment(session: Session, store: Store, payment_id: int, now: datetim
             c.status = "cancelled"  # 쿠폰은 다시 쓰지 않고, 시소는 잔액으로 돌아간다
             session.add(c)
     p.status, p.cancelled_at = "cancelled", now
-    if p.order_id:
-        o = session.get(CounterOrder, p.order_id)
+    allocations = json.loads(p.order_allocations or "[]")
+    if not allocations and p.order_id:
+        allocations = [(p.order_id, p.amount)]
+    for order_id, amount in allocations:
+        o = session.get(CounterOrder, order_id)
         if o:
-            o.paid = max(0, o.paid - p.amount)
+            o.paid = max(0, o.paid - amount)
             if o.status == "paid":
                 o.status = "served"
             session.add(o)
@@ -363,6 +403,8 @@ def order_items(o: CounterOrder) -> list[dict]:
 
 
 def create_order(session: Session, store: Store, table_no: str, qty: dict[int, int]) -> CounterOrder:
+    if table_no not in tables_for(store):
+        raise PayError("주문할 테이블을 선택해 주세요.")
     menu = {m["id"]: m for m in menu_for(store)}
     items = [dict(name=menu[i]["name"], price=menu[i]["price"], qty=q) for i, q in qty.items() if i in menu and q > 0]
     if not items:
@@ -387,10 +429,11 @@ def create_direct(session: Session, store: Store, amount: int) -> CounterOrder:
     return o
 
 
-def today_orders(session: Session, store_id: int, now: datetime) -> list[CounterOrder]:
+def counter_orders(session: Session, store_id: int, now: datetime) -> list[CounterOrder]:
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return list(session.exec(select(CounterOrder).where(CounterOrder.store_id == store_id,
-                                                        CounterOrder.created_at >= start)
+                                                        or_(CounterOrder.created_at >= start,
+                                                            CounterOrder.status.in_(("cooking", "served"))))
                              .order_by(CounterOrder.id.desc())).all())
 
 

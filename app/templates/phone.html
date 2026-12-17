@@ -27,13 +27,11 @@
       <a class="main" href="#" id="reload">처음 화면으로</a>
       <a href="#" id="wide">넓은 화면으로 보기</a>
     </div>
-    <p style="margin-top:22px">시연용 전환</p>
-    <div class="row"><a href="/owner">사장님 화면</a><a href="/ops">운영 (노트북 전용)</a></div>
   </div>
   <div class="phone"><iframe id="app" src="{{ u }}" title="SISO 고객용 앱" allow="camera; geolocation; clipboard-write"></iframe></div>
   <script>
     var f = document.getElementById('app');
-    document.getElementById('reload').onclick = function (e) { e.preventDefault(); f.src = '/'; };
+    document.getElementById('reload').onclick = function (e) { e.preventDefault(); f.src = '/customer'; };
     document.getElementById('wide').onclick = function (e) {
       e.preventDefault();
       try { sessionStorage.setItem('siso_web', '1'); } catch (err) { /* 무시 */ }
