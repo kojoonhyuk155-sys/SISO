@@ -16,3 +16,5 @@ data/backup_*/
 .idea/
 *.err
 data/apk/
+logs/
+data/backup_certs_*/

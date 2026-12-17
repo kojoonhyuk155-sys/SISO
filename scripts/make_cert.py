@@ -2,6 +2,8 @@
 
   python scripts/make_cert.py               # localhost, 127.0.0.1, 지금 노트북 IPv4 주소 전부
   python scripts/make_cert.py 192.168.0.5   # 주소 추가
+  python scripts/make_cert.py --show        # 지금 인증서에 든 IP만 출력(한 줄에 하나)
+  python scripts/make_cert.py --dir 폴더 …  # certs 대신 다른 폴더(시험용)
 
 결과: certs/siso.crt, certs/siso.key (커밋하지 않음). 와이파이가 바뀌어 IP가 달라지면 다시 실행한다.
 """
@@ -39,8 +41,30 @@ def local_ipv4() -> list[str]:
     return sorted(ip for ip in ips if not ip.startswith(("127.", "169.254.")))
 
 
+def cert_ips(path: Path) -> list[str]:
+    cert = x509.load_pem_x509_certificate(path.read_bytes())
+    try:
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except x509.ExtensionNotFound:
+        return []
+    return [str(ip) for ip in san.get_values_for_type(x509.IPAddress)]
+
+
 def main() -> None:
-    ips = ["127.0.0.1"] + local_ipv4() + sys.argv[1:]
+    global CERTS
+    args = sys.argv[1:]
+    if "--dir" in args:
+        i = args.index("--dir")
+        CERTS = Path(args[i + 1]).resolve()
+        del args[i:i + 2]
+    if "--show" in args:
+        crt = CERTS / "siso.crt"
+        if crt.exists():
+            print("\n".join(cert_ips(crt)))
+        return
+    for ip in args:
+        ipaddress.ip_address(ip)  # 잘못된 주소면 여기서 멈춤
+    ips = ["127.0.0.1"] + local_ipv4() + args
     ips = list(dict.fromkeys(ips))
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "SISO MVP (local)"),
