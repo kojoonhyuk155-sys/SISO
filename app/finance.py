@@ -16,7 +16,7 @@ from app.models import Checkin, CongestionLog, Ledger, Receipt, Store
 FUNDERS = {
     "store": "점포(기본·행동·직접 가산)",
     "public": "공공·스폰서(저수요 가산)",
-    "event": "행사 주최·자치구(애프터·2곳 보너스)",
+    "event": "행사 주최·자치구(애프터·2곳 보너스·관람 적립)",
     "spot": "관광지·자치구(명소 적립)",
 }
 
@@ -105,6 +105,8 @@ def funding(session: Session, now: datetime) -> dict:
         for k, v in split_receipt(r).items():
             tot[k] += v
     tot["spot"] = sum(l.amount for l in session.exec(select(Ledger).where(Ledger.kind == "spot")).all())
+    # 관람 적립은 행사 주최·자치구 몫
+    tot["event"] += sum(l.amount for l in session.exec(select(Ledger).where(Ledger.kind == "visit")).all())
     return tot
 
 
@@ -139,7 +141,7 @@ def kpis(session: Session, now: datetime) -> dict:
     low = [r for r in receipts if json.loads(r.scores_json or "{}").get("s", 0) >= 0.6]
     # 5) 시소 사용률
     ledger = session.exec(select(Ledger)).all()
-    issued = sum(l.amount for l in ledger if l.kind in ("earn", "bonus", "spot"))
+    issued = sum(l.amount for l in ledger if l.kind in ("earn", "bonus", "spot", "visit"))
     used = -sum(l.amount for l in ledger if l.kind == "use")
     # 4) 제휴점 야간 매출 변화: 시드 기준선(점포당 분기 야간 매출 ÷ 90일 = 하루 기준선) 대비 오늘 SISO 경유 매출
     today = [r for r in receipts if r.paid_at.date() == now.date()]

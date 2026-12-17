@@ -275,20 +275,32 @@ def home(request: Request, session: Session = Depends(get_session), user: User =
 def verify(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     checkin = sv.active_checkin(session, user.id, datetime.now())
     event = sv.event_of(session, checkin)
-    done = _checkin_result(session, event, checkin.qr_code) if checkin else None
+    done = _checkin_result(session, event, checkin.qr_code, checkin, user) if checkin else None
     return render(request, "verify.html", user=user, event=event, checkin=checkin, done=done,
                   demo_events=[dict(code=e.qr_code, name=e.name) for e in sv.demo_events(session)])
 
 
-def _checkin_result(session: Session, event, code: str) -> dict:
-    """인증 완료 화면에 보일 것: 행사 이름·행사 ID·장소·시연 표시·애프터 대상 제휴점."""
+def _checkin_result(session: Session, event, code: str, checkin: Checkin | None = None,
+                    user: User | None = None) -> dict:
+    """인증 완료 화면에 보일 것: 행사 이름·행사 ID·장소·시연 표시·관람 적립·잔액·애프터 안내·추천 제휴점."""
     ids, nearest = sv.venue_stores(session, event)
     stores = sorted(((s, pb.haversine_m(s.lat, s.lng, event.lat, event.lng)) for s in session.exec(select(Store)).all()
                      if s.id in ids), key=lambda x: x[1])
     info = sv.demo_info(event.qr_code) if event.demo else {}
-    return dict(event=event.name, code=code, venue=event.venue, demo=event.demo, tagline=info.get("tagline", ""),
-                end=event.end_at.strftime("%H:%M"), nearest=nearest,
-                stores=[dict(id=s.id, name=s.name, alley=s.alley, dist_m=round(d)) for s, d in stores[:5]])
+    out = dict(event=event.name, code=code, venue=event.venue, demo=event.demo, tagline=info.get("tagline", ""),
+               end=event.end_at.strftime("%H:%M"), nearest=nearest,
+               stores=[dict(id=s.id, name=s.name, alley=s.alley, dist_m=round(d)) for s, d in stores[:5]])
+    if checkin and user:
+        until = checkin.at + pb.AFTER_WINDOW
+        out.update(reward=checkin.reward, rewarded_before=checkin.reward == 0 and _visit_rewarded(session, user.id, event.id),
+                   balance=user.balance, after_bp=pb.AFTER_BP, after_until=until.strftime("%H:%M"),
+                   after_left_min=max(0, int((until - datetime.now()).total_seconds() // 60)))
+    return out
+
+
+def _visit_rewarded(session: Session, user_id: int, event_id: int) -> bool:
+    return session.exec(select(Checkin.id).where(Checkin.user_id == user_id, Checkin.event_id == event_id,
+                                                 Checkin.reward > 0)).first() is not None
 
 
 @app.post("/api/checkin")
@@ -313,11 +325,21 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
                                                          "행사장 1km 안에서 인증해 주세요(시연은 '데모 위치' 사용)."}, 400)
         how = "데모 위치" if demo else f"{dist:.0f}m"
     c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
+    # 관람 적립: 행사당 이용자 1회(가안). 예전에 인증만 하고 적립을 못 받았으면 이번에 받는다.
+    if pb.VISIT_SISO > 0 and not _visit_rewarded(session, user.id, event.id):
+        c.reward = pb.VISIT_SISO
+        user.balance += c.reward
+        session.add_all([user, Ledger(user_id=user.id, kind="visit", amount=c.reward, at=c.at,
+                                      memo=f"관람 적립 · {event.name}")])
     session.add(c)
     session.commit()
-    sv.log_step(session, user.id, "checkin", f"{event.name}({event.qr_code}) · {how}")
-    return {"ok": True, **_checkin_result(session, event, event.qr_code),
-            "message": f"{event.name} 관람 인증 완료! 지금부터 2시간 동안 애프터 이벤트 +2%p가 적용돼요."}
+    session.refresh(c)
+    session.refresh(user)
+    sv.log_step(session, user.id, "checkin", f"{event.name}({event.qr_code}) · {how}"
+                + (f" · 관람 적립 {c.reward}" if c.reward else ""))
+    got = f"{c.reward:,}시소 적립! " if c.reward else "관람 적립은 이미 받았어요. "
+    return {"ok": True, **_checkin_result(session, event, event.qr_code, c, user),
+            "message": f"{event.name} 관람 인증 완료. {got}지금부터 2시간 동안 근처 제휴점 결제 페이백 +2%p예요."}
 
 
 # ── 3. 페이백률 지도 ─────────────────────────────────────

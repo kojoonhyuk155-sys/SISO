@@ -32,6 +32,7 @@ FIELDS = {
     "store_month_cap": ("점포 월 가산 상한", "시소", 300000, 0, 100000000),
     "spot_siso": ("명소 방문 적립", "시소", 500, 0, 5000),
     "spot_daily_max": ("명소 적립 하루 최대", "곳", 2, 0, 10),
+    "visit_siso": ("관람 적립(행사당 1회)", "시소", 500, 0, 5000),
 }
 DEFAULTS = {k: v[2] for k, v in FIELDS.items()}
 _applied: dict = {"raw": None}
@@ -58,6 +59,7 @@ def apply(vals: dict) -> None:
     pb.EVENT_RADIUS_M, pb.MULTI_STORE_BONUS = int(vals["event_radius_m"]), int(vals["multi_bonus"])
     pb.CAP_NORMAL_BP, pb.CAP_AFTER_BP = int(vals["cap_normal_bp"]), int(vals["cap_after_bp"])
     pb.SPOT_SISO, pb.SPOT_DAILY_MAX = int(vals["spot_siso"]), int(vals["spot_daily_max"])
+    pb.VISIT_SISO = int(vals["visit_siso"])
 
 
 def sync(session: Session) -> None:

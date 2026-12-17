@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine, select
 
+from app import payback as pb
 from app.db import get_session
 from app.main import app
 from app.models import Receipt, Store, User
@@ -63,17 +64,17 @@ def test_core_flow(client):
         user = s.get(User, 1)
         assert rec.status == "approved" and rec.after_applied and rec.siso > 0
         assert rec.siso == 40_000 * rec.rate_bp // 10_000
-        assert user.balance == rec.siso
+        assert user.balance == rec.siso + pb.VISIT_SISO  # 관람 적립(행사당 1회) 포함
     assert "적립 완료" in client.get(f"/receipt/{rid}").text
 
     client.post("/wallet/use", data={"store_id": 1, "amount": 1000})
     with Session(client.engine) as s:
-        assert s.get(User, 1).balance == rec.siso - 1000
+        assert s.get(User, 1).balance == rec.siso + pb.VISIT_SISO - 1000
     assert "할인권" in client.get("/wallet").text
 
     client.post(f"/owner/receipt/{rid}/refund", data={"back_store": ""})
     with Session(client.engine) as s:
-        assert s.get(User, 1).balance == -1000
+        assert s.get(User, 1).balance == pb.VISIT_SISO - 1000
 
     r = client.post(f"/owner/store/{store.id}", data={"vacancy": "없음", "reservations": "", "opt_crew": "true"},
                     follow_redirects=False)

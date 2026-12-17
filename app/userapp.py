@@ -14,7 +14,7 @@ from app import services as sv
 from app.models import Checkin, Ledger, Receipt, Reservation, Review, SpotVisit, StepLog, Store, User
 
 DERIVED = Path(__file__).resolve().parents[1] / "data" / "derived"
-EARN_KINDS = ("earn", "bonus", "spot")
+EARN_KINDS = ("earn", "bonus", "spot", "visit")
 
 
 # ── 정적 자료 ──────────────────────────────────────────────
