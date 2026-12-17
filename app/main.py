@@ -1,0 +1,1061 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import secrets
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional
+from urllib.parse import quote
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from app import payback as pb
+from app import areas
+from app import finance as fin
+from app import rules
+from app import services as sv
+from app import userapp as ua
+from app import ops
+from app import transit as tr
+from app import sample
+from app.providers import citydata
+from app.providers.places import places as live_places
+from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
+from app.models import Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, User
+from app.providers import seoul
+from app.providers.ocr import get_ocr
+from app.seed import default_event_end, reset, seed
+
+BASE = Path(__file__).resolve().parent
+load_dotenv(BASE.parent / ".env")
+COOKIE = "siso_uid"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    with Session(engine) as s:
+        try:
+            seed(s)
+        except IntegrityError:  # 서버 두 개(8000·8443)가 같은 DB를 동시에 처음 만들 때: 먼저 넣은 쪽을 쓴다
+            s.rollback()
+    yield
+
+
+def _sync_rules(session: Session = Depends(get_session)) -> None:
+    rules.sync(session)  # 운영자가 바꾼 규칙(가안 수치)을 요청마다 반영
+
+
+app = FastAPI(title="SISO", lifespan=lifespan, dependencies=[Depends(_sync_rules)])
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
+templates = Jinja2Templates(directory=BASE / "templates")
+
+
+# ── 템플릿 도우미 ─────────────────────────────────────────
+def _won(n) -> str:
+    return f"{int(n):,}"
+
+
+def _pct(bp) -> str:
+    return pb.RateBreakdown.pct(int(bp))
+
+
+def _hm(dt: Optional[datetime]) -> str:
+    return dt.strftime("%H:%M") if dt else "-"
+
+
+def _mdhm(dt: Optional[datetime]) -> str:
+    return dt.strftime("%m.%d %H:%M:%S") if dt else "-"
+
+
+def _remain(td) -> str:
+    if not td:
+        return ""
+    m = int(td.total_seconds() // 60)
+    return f"{m // 60}시간 {m % 60}분" if m >= 60 else f"{m}분"
+
+
+templates.env.filters.update(won=_won, pct=_pct, hm=_hm, mdhm=_mdhm, remain=_remain)
+templates.env.globals.update(STATUS={"pending": "점주 승인 대기", "approved": "승인", "rejected": "거절",
+                                     "refunded": "환불·회수"},
+                             ACTION_LABELS=pb.ACTION_LABELS, STEP_LABELS=sv.STEP_LABELS)
+
+
+def tmap_attr() -> Markup:
+    """지도 페이지 <html>에 붙일 TMAP 스크립트 주소. 키가 없으면 빈 문자열(Leaflet만 씀)."""
+    key = os.getenv("TMAP_APP_KEY", "").strip()
+    if not key:
+        return Markup("")
+    v2 = f"https://apis.openapi.sk.com/tmap/jsv2?version=1&appKey={quote(key)}"
+    if os.getenv("TMAP_VECTOR", "1").strip().lower() in ("0", "false", "no", "off"):
+        return Markup(' data-tmap-src="{}"').format(v2)
+    v3 = f"https://apis.openapi.sk.com/tmap/vectorjs?version=1&appKey={quote(key)}"  # 벡터 지도(먼저 시도)
+    return Markup(' data-tmap3-src="{}" data-tmap-src="{}"').format(v3, v2)
+
+
+templates.env.globals["tmap_attr"] = tmap_attr
+
+
+def sample_count(request: Request) -> int:
+    """예시 데이터가 들어 있으면 그 인원 수(화면에 '예시 데이터' 표시용). 테스트의 DB 바꿔치기도 따른다."""
+    dep = request.app.dependency_overrides.get(get_session, get_session)
+    gen = dep()
+    try:
+        return sample.count(next(gen))
+    finally:
+        gen.close()
+
+
+templates.env.globals["sample_count"] = sample_count
+templates.env.globals["is_laptop"] = lambda request: ops.is_local(request.client.host if request.client else None)
+
+
+# ── 휴대폰 홈 화면에 앱처럼 추가(PWA) ─────────────────────────
+MANIFEST = {
+    "name": "SISO 시소 · 서울 밤 골목 페이백", "short_name": "SISO", "lang": "ko",
+    "description": "행사 끝나고 골목으로. 지금 페이백률이 높은 가게를 보고 시소를 모아 교통에 써요.",
+    "start_url": "/?src=home", "scope": "/", "display": "standalone", "orientation": "portrait",
+    "background_color": "#F5F7FB", "theme_color": "#1E2A4A",
+    "icons": [
+        {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    ],
+}
+# 서비스 워커: 오프라인 캐시는 하지 않는다(시연 중 옛 화면이 남지 않게). 네트워크 그대로 통과만 한다.
+SW_JS = """self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', () => {});
+"""
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return JSONResponse(MANIFEST, media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return Response(SW_JS, media_type="text/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
+
+
+@app.middleware("http")
+async def device_login(request: Request, call_next):
+    """기기마다 쿠키 토큰을 주고, 처음 보는 토큰이면 새 이용자('방문자 N')를 만든다."""
+    token = request.cookies.get(COOKIE, "")
+    if not (16 <= len(token) <= 64 and token.isalnum()):
+        token = secrets.token_hex(16)
+    request.state.siso_token = token
+    response = await call_next(request)
+    token = getattr(request.state, "siso_token", token)  # /join 이 다른 계정으로 바꿨을 수 있다
+    if request.cookies.get(COOKIE) != token:
+        response.set_cookie(COOKIE, token, max_age=60 * 60 * 24 * 30, samesite="lax")
+    return response
+
+
+def current_user(request: Request, session: Session = Depends(get_session)) -> User:
+    return sv.user_for_token(session, request.state.siso_token)
+
+
+ADMIN_COOKIE = "siso_admin"
+
+
+def _admin_pin() -> str:
+    return os.getenv("ADMIN_PIN", "").strip()
+
+
+def _pin_digest(pin: str) -> str:
+    return hashlib.sha256(f"siso:{pin}".encode()).hexdigest()
+
+
+def require_staff(request: Request) -> None:
+    """.env에 ADMIN_PIN이 있으면 점주·운영 화면에 PIN을 요구한다(없으면 열림)."""
+    pin = _admin_pin()
+    if pin and request.cookies.get(ADMIN_COOKIE) != _pin_digest(pin):
+        raise HTTPException(303, headers={"Location": f"/pin?next={request.url.path}"})
+
+
+@app.get("/pin", response_class=HTMLResponse)
+def pin_form(request: Request, next: str = "/owner", err: str = ""):
+    return render(request, "pin.html", next=next if next.startswith("/") else "/owner", err=err)
+
+
+@app.post("/pin")
+def pin_submit(pin: str = Form(...), next: str = Form("/owner")):
+    target = next if next.startswith("/") and not next.startswith("//") else "/owner"
+    if not _admin_pin() or pin.strip() != _admin_pin():
+        return RedirectResponse(f"/pin?next={target}&err=1", status_code=303)
+    resp = RedirectResponse(target, status_code=303)
+    resp.set_cookie(ADMIN_COOKIE, _pin_digest(_admin_pin()), max_age=60 * 60 * 12, samesite="lax")
+    return resp
+
+
+def render(request: Request, name: str, **ctx):
+    return templates.TemplateResponse(request, name, ctx)
+
+
+def _all_sales(session: Session) -> list[int]:
+    return [s.quarterly_night_sales for s in session.exec(select(Store)).all()]
+
+
+def _live(cache) -> dict:
+    data, at, source = cache.get()
+    return dict(data=data, at=at, source=source)
+
+
+def home_guide(session: Session, user: User) -> dict:
+    """귀가 안내: 마지막 결제 점포(없으면 DDP) 기준 가까운 따릉이와 지하철 다음 열차.
+    오늘 주점 결제가 있으면 따릉이는 빼고 대중교통·택시만 안내한다(기획안 4-3)."""
+    today = datetime.now().date()
+    mine = session.exec(select(Receipt).where(Receipt.user_id == user.id, Receipt.status != "rejected")
+                        .order_by(Receipt.created_at.desc())).all()
+    stores = {s.id: s for s in session.exec(select(Store)).all()}
+    last = stores.get(mine[0].store_id) if mine else None
+    drank = any(r.paid_at.date() == today and stores.get(r.store_id) and stores[r.store_id].category == "주점"
+                for r in mine)
+    lat, lng = (last.lat, last.lng) if last else seoul.DDP
+    bike = _live(seoul.bikes)
+    sub = _live(seoul.subway)
+    return dict(origin=last.name if last else "DDP", drank=drank,
+                bikes=[] if drank else seoul.nearest_bikes(lat, lng, 3), bike_at=bike["at"], bike_src=bike["source"],
+                trains=seoul.next_trains(1), sub_at=sub["at"], sub_src=sub["source"], station=seoul.SUBWAY_STATION)
+
+# ── 1. 홈 = 페이백률 지도 (한 화면) ───────────────────────
+@app.get("/", response_class=HTMLResponse)
+def home(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    now = datetime.now()
+    event = sv.get_event(session)
+    checkin = sv.active_checkin(session, user.id, now)
+    level, source = sv.congestion(session)
+    recent = session.exec(select(Ledger).where(Ledger.user_id == user.id).order_by(Ledger.at.desc()).limit(3)).all()
+    ev = _live(seoul.events)
+    ev_list = seoul.with_details((ev["data"] or {}).get("events", []) if ev["data"] else [])
+    today = now.strftime("%Y-%m-%d")
+    ddp_today = [e for e in ev_list if e["start"] <= today <= e["end"]]
+    ddp_next = [e for e in ev_list if e["start"] > today][:3]
+    rows = _store_rows(session, user, now)
+    sv.log_step(session, user.id, "map_view")
+    bike, sub = _live(seoul.bikes), _live(seoul.subway)
+    return render(request, "home.html", user=user, event=event, now=now, checkin=checkin,
+                  top3=ua.top_alleys(rows), progress=ua.after_progress(session, user, now),
+                  ddp_today=ddp_today, ddp_next=ddp_next, ev_at=ev["at"], ev_src=ev["source"],
+                  after_left=sv.after_remaining(checkin, now), event_ended=now >= event.end_at,
+                  level=level, source=source, recent=recent,
+                  rows=sorted(rows, key=lambda r: -r["rate_bp"]), rows_json=json.dumps(rows, ensure_ascii=False),
+                  categories=sorted({r["category"] for r in rows}),
+                  bikes_json=json.dumps(bike["data"] or [], ensure_ascii=False),
+                  trains_json=json.dumps(seoul.next_trains(2), ensure_ascii=False),
+                  station=dict(name=seoul.SUBWAY_STATION, lat=seoul.SUBWAY_POS[0], lng=seoul.SUBWAY_POS[1]),
+                  bike_at=bike["at"], bike_src=bike["source"], sub_at=sub["at"], sub_src=sub["source"])
+
+
+# ── 2. 관람 QR 인증 ──────────────────────────────────────
+@app.get("/verify", response_class=HTMLResponse)
+def verify(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    event = sv.get_event(session)
+    checkin = sv.active_checkin(session, user.id, datetime.now())
+    return render(request, "verify.html", user=user, event=event, checkin=checkin)
+
+
+@app.post("/api/checkin")
+async def api_checkin(request: Request, session: Session = Depends(get_session),
+                      user: User = Depends(current_user)):
+    body = await request.json()
+    event = sv.get_event(session)
+    qr = str(body.get("qr", "")).strip()
+    if qr != event.qr_code:
+        sv.log_step(session, user.id, "fraud", f"잘못된 관람 QR: {qr[:30]}")
+        return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
+    demo = bool(body.get("demo_location"))
+    lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
+    dist = pb.haversine_m(lat, lng, event.lat, event.lng)
+    if dist > event.radius_m:
+        sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
+        return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
+                                                     "행사장 1km 안에서 인증해 주세요(시연은 '데모 위치' 사용)."}, 400)
+    c = Checkin(user_id=user.id, event_id=event.id, qr_code=qr, lat=lat, lng=lng, demo_location=demo)
+    session.add(c)
+    session.commit()
+    sv.log_step(session, user.id, "checkin", f"{'데모 위치' if demo else f'{dist:.0f}m'}")
+    return {"ok": True, "message": "관람 인증 완료! 지금부터 2시간 동안 애프터 이벤트 +2%p가 적용돼요."}
+
+
+# ── 3. 페이백률 지도 ─────────────────────────────────────
+def _store_rows(session: Session, user: User, now: datetime) -> list[dict]:
+    level, _ = sv.congestion(session)
+    sales = _all_sales(session)
+    rows = []
+    for s in session.exec(select(Store).order_by(Store.id)).all():
+        rate, scores, checkin = sv.rate_for_store(session, s, user.id, now, set(), level, sales)
+        best, _, _ = sv.rate_for_store(session, s, user.id, now, sv.enabled_actions(s), level, sales)
+        rows.append(dict(id=s.id, name=s.name, alley=s.alley, category=s.category, lat=s.lat, lng=s.lng,
+                         rate_bp=rate.total_bp, best_bp=best.total_bp, s=scores["s"], a=scores["a"],
+                         b=scores["b"], c=scores["c"], after=rate.after_bp > 0,
+                         franchise=s.is_franchise, dist_m=scores["dist_m"], slot=fin.best_slot(session, s, now)))
+    return rows
+
+
+@app.get("/phone", response_class=HTMLResponse)
+def phone_view(request: Request, u: str = "/"):
+    """노트북에서 고객용 앱을 휴대폰 크기 화면으로 보여 준다(앱 화면은 iframe 안에서 휴대폰 너비로 그려짐)."""
+    if not u.startswith("/") or u.startswith("//") or u.startswith("/phone"):
+        u = "/"
+    return templates.TemplateResponse(request, "phone.html", {"u": u})
+
+
+@app.get("/map")
+def map_page():
+    """예전 주소(인쇄물·대본): 홈이 지도를 겸한다."""
+    return RedirectResponse("/#now", status_code=307)
+
+
+# ── 4. 점포 상세 ─────────────────────────────────────────
+@app.get("/store/{store_id}", response_class=HTMLResponse)
+def store_page(store_id: int, request: Request, session: Session = Depends(get_session),
+               user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404, "점포를 찾을 수 없어요.")
+    now = datetime.now()
+    enabled = sv.enabled_actions(store)
+    rate, scores, checkin = sv.rate_for_store(session, store, user.id, now, enabled)
+    level, source = sv.congestion(session)
+    sv.log_step(session, user.id, "store_view", store.name)
+    reviews = session.exec(select(Review).where(Review.store_id == store.id).order_by(Review.created_at.desc())
+                           .limit(10)).all()
+    names = {u.id: u.name for u in session.exec(select(User)).all()}
+    return render(request, "store.html", user=user, store=store, rate=rate, scores=scores, enabled=enabled,
+                  event=sv.get_event(session), slot=fin.best_slot(session, store, now),
+                  reviews=reviews, names=names, msg=request.query_params.get("msg", ""),
+                  err=request.query_params.get("err", ""),
+                  my_resv=ua.my_reservation_today(session, user.id, store.id, now),
+                  default_visit=(now + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M"),
+                  checkin=checkin, level=level, source=source, example=pb.siso_for(40_000, rate.total_bp),
+                  min_bp=rate.total_bp - rate.action_bp, pb=pb)
+
+
+# ── 5. 영수증 인증 ───────────────────────────────────────
+@app.get("/receipt", response_class=HTMLResponse)
+def receipt_form(request: Request, store: Optional[int] = None, session: Session = Depends(get_session),
+                 user: User = Depends(current_user)):
+    stores = session.exec(select(Store).order_by(Store.id)).all()
+    mine = session.exec(select(Receipt).where(Receipt.user_id == user.id)
+                        .order_by(Receipt.created_at.desc()).limit(5)).all()
+    names = {s.id: s.name for s in stores}
+    return render(request, "receipt.html", user=user, stores=stores, selected=store, mine=mine, names=names)
+
+
+@app.post("/receipt/ocr", response_class=HTMLResponse)
+async def receipt_ocr(request: Request, store_id: int = Form(...), photo: Optional[UploadFile] = File(None),
+                      used_reservation: bool = Form(False), crew_size: int = Form(1),
+                      wrote_review: bool = Form(False), session: Session = Depends(get_session),
+                      user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404, "점포를 찾을 수 없어요.")
+    photo_name = None
+    if photo is not None and photo.filename:
+        ext = Path(photo.filename).suffix.lower()[:5] or ".jpg"
+        photo_name = f"{uuid.uuid4().hex}{ext}"
+        (UPLOAD_DIR / photo_name).write_bytes(await photo.read())
+    result = get_ocr().extract(str(UPLOAD_DIR / photo_name) if photo_name else None)
+    resv = ua.my_reservation_today(session, user.id, store.id, datetime.now())
+    if resv:  # 앱으로 예약한 점포면 예약 방문·인원을 미리 채운다
+        used_reservation = True
+        crew_size = max(crew_size, resv.party_size)
+    return render(request, "receipt_confirm.html", user=user, store=store, result=result, photo=photo_name,
+                  used_reservation=used_reservation, crew_size=crew_size, wrote_review=wrote_review,
+                  enabled=sv.enabled_actions(store), error=None)
+
+
+@app.post("/receipt/submit")
+def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Form(...),
+                   approval_no: str = Form(...), paid_at: str = Form(...), photo: str = Form(""),
+                   used_reservation: bool = Form(False), crew_size: int = Form(1),
+                   wrote_review: bool = Form(False), session: Session = Depends(get_session),
+                   user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404, "점포를 찾을 수 없어요.")
+    try:
+        amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
+        paid = datetime.fromisoformat(paid_at)
+        r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
+                              paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
+                              crew_size=crew_size, wrote_review=wrote_review)
+    except (sv.SisoError, ValueError) as e:
+        if isinstance(e, sv.DuplicateApprovalError):
+            sv.log_step(session, user.id, "fraud", f"승인번호 중복 거절: {approval_no} ({store.name})")
+        from app.providers.ocr import OcrResult
+        msg = str(e) if isinstance(e, sv.SisoError) else "결제 시각 형식을 확인해 주세요."
+        try:
+            paid_dt = datetime.fromisoformat(paid_at)
+        except ValueError:
+            paid_dt = datetime.now()
+        result = OcrResult(amount=int("".join(ch for ch in amount if ch.isdigit()) or 0),
+                           approval_no=approval_no, paid_at=paid_dt, note="")
+        return render(request, "receipt_confirm.html", user=user, store=store, result=result, photo=photo,
+                      used_reservation=used_reservation, crew_size=crew_size, wrote_review=wrote_review,
+                      enabled=sv.enabled_actions(store), error=msg)
+    resv = ua.my_reservation_today(session, user.id, store.id, paid)
+    if resv and used_reservation:
+        resv.status = "visited"
+        session.add(resv)
+        session.commit()
+    return RedirectResponse(f"/receipt/{r.id}", status_code=303)
+
+
+# ── 6. 적립 결과 ─────────────────────────────────────────
+@app.get("/receipt/{receipt_id}", response_class=HTMLResponse)
+def receipt_result(receipt_id: int, request: Request, session: Session = Depends(get_session),
+                   user: User = Depends(current_user)):
+    r = session.get(Receipt, receipt_id)
+    if not r:
+        raise HTTPException(404, "영수증을 찾을 수 없어요.")
+    store = session.get(Store, r.store_id)
+    return render(request, "receipt_result.html", guide=home_guide(session, user), user=user, r=r, store=store, rate=sv.breakdown_of(r),
+                  scores=json.loads(r.scores_json))
+
+
+@app.get("/api/receipt/{receipt_id}")
+def receipt_status(receipt_id: int, session: Session = Depends(get_session)):
+    r = session.get(Receipt, receipt_id)
+    if not r:
+        raise HTTPException(404)
+    return {"status": r.status}
+
+
+# ── 7. 시소 월렛 ─────────────────────────────────────────
+@app.get("/wallet", response_class=HTMLResponse)
+def wallet(request: Request, msg: str = "", err: str = "", session: Session = Depends(get_session),
+           user: User = Depends(current_user)):
+    ledger = session.exec(select(Ledger).where(Ledger.user_id == user.id).order_by(Ledger.at.desc())).all()
+    stores = session.exec(select(Store).order_by(Store.id)).all()
+    earned = sum(l.amount for l in ledger if l.kind in ua.EARN_KINDS)
+    used = -sum(l.amount for l in ledger if l.kind == "use")
+    clawed = -sum(l.amount for l in ledger if l.kind == "clawback")
+    now = datetime.now()
+    guide = home_guide(session, user)
+    bike = _live(seoul.bikes)
+    return render(request, "wallet.html", guide=guide, user=user, ledger=ledger, stores=stores, earned=earned, used=used,
+                  summary=ua.wallet_summary(session, user, now), pb=pb, clawed=clawed, msg=msg, err=err,
+                  card=tr.card_of(session, user.id), fares=tr.FARES, card_types=tr.CARD_TYPES, bike_site=tr.BIKE_SITE, fare_ok=tr.CONFIRMED,
+                  drank=tr.drank_today(session, user.id, now), code=request.query_params.get("code", ""),
+                  near_bikes=seoul.nearest_bikes(*seoul.DDP, 3), bike_src=bike["source"], bike_at=bike["at"],
+                  transit_used=-sum(l.amount for l in ledger if l.memo.startswith(tr.MEMO_PREFIX)))
+
+
+@app.post("/wallet/transit/card")
+def wallet_card(card_type: str = Form(...), nickname: str = Form(""), last4: str = Form(...),
+                session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        c = tr.register_card(session, user, card_type, nickname, last4)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
+    return RedirectResponse(f"/wallet?msg={quote(f'{c.card_type} ****{c.last4}를 등록했어요(모의).')}#transit", status_code=303)
+
+
+@app.post("/wallet/transit/auto")
+def wallet_auto(on: str = Form(""), session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        c = tr.set_auto_pay(session, user, on == "1")
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
+    msg = "지하철·버스 탈 때 시소로 자동 차감(모의)을 켰어요." if c.auto_pay else "자동 차감을 껐어요."
+    return RedirectResponse(f"/wallet?msg={quote(msg)}#transit", status_code=303)
+
+
+@app.post("/wallet/transit/pay")
+def wallet_transit_pay(item: str = Form(...), session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        entry, code = tr.pay(session, user, item)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
+    name = tr.FARES[item][0]
+    done = f"{name} 결제 완료(모의). 실제 대여·충전은 공식 앱에서 해요." if code else f"{name} 결제 완료(모의)."
+    return RedirectResponse(f"/wallet?msg={quote(done)}&code={code}#transit", status_code=303)
+
+
+@app.post("/wallet/use")
+def wallet_use(store_id: int = Form(...), amount: int = Form(...), session: Session = Depends(get_session),
+               user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404)
+    try:
+        sv.use_coupon(session, user, store, amount)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet?err={e}", status_code=303)
+    return RedirectResponse(f"/wallet?msg={store.name} 할인권 {amount:,}원을 사용했어요(모의).", status_code=303)
+
+
+# ── 7-1. 이용자 앱 확장: 이벤트·명소·예약·리뷰·내 활동 ────────────
+@app.get("/app")
+def app_root():
+    return RedirectResponse("/", status_code=303)
+
+
+@app.get("/app/events", response_class=HTMLResponse)
+def app_events(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    now = datetime.now()
+    today = now.strftime("%Y-%m-%d")
+    event = sv.get_event(session)
+    ev = _live(seoul.events)
+    ddp = seoul.with_details(list((ev["data"] or {}).get("events", [])) if ev["data"] else [])
+    near = seoul.with_details([e for e in ua.events_near(event.lat, event.lng, 1500, today, 40)
+                               if not any(k in e["place"] + e["title"] for k in ("DDP", "동대문디자인플라자"))])
+    return render(request, "events.html", user=user, event=event, now=now, today=today,
+                  progress=ua.after_progress(session, user, now), event_ended=now >= event.end_at,
+                  spots_today=ua.spot_visits_today(session, user.id, now), ddp=ddp, near=near[:15],
+                  ev_src=ev["source"], ev_at=ev["at"], pb=pb)
+
+
+@app.get("/app/spots", response_class=HTMLResponse)
+def app_spots(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    now = datetime.now()
+    event = sv.get_event(session)
+    spots = sorted((dict(s, dist_m=round(pb.haversine_m(event.lat, event.lng, s["lat"], s["lng"])))
+                    for s in ua.spots()), key=lambda s: s["dist_m"])
+    done = ua.spot_visits_today(session, user.id, now)
+    return render(request, "spots.html", user=user, spots=spots, spots_json=json.dumps(spots, ensure_ascii=False),
+                  done_ids=[v.spot_id for v in done], left=max(0, pb.SPOT_DAILY_MAX - len(done)), pb=pb)
+
+
+@app.get("/app/spots/{spot_id}", response_class=HTMLResponse)
+def app_spot(spot_id: int, request: Request, session: Session = Depends(get_session),
+             user: User = Depends(current_user)):
+    s = ua.spot(spot_id)
+    if not s:
+        raise HTTPException(404, "명소를 찾을 수 없어요.")
+    now = datetime.now()
+    done = ua.spot_visits_today(session, user.id, now)
+    visited = next((v for v in done if v.spot_id == spot_id), None)
+    return render(request, "spot.html", user=user, s=s, qr=ua.spot_qr(spot_id), visited=visited,
+                  left=max(0, pb.SPOT_DAILY_MAX - len(done)), pb=pb,
+                  stores=ua.stores_near(session, s["lat"], s["lng"], pb.SPOT_STORE_RADIUS_M, user.id, now))
+
+
+@app.post("/api/spot-checkin")
+async def api_spot_checkin(request: Request, session: Session = Depends(get_session),
+                           user: User = Depends(current_user)):
+    body = await request.json()
+    try:
+        v = ua.visit_spot(session, user, int(body.get("spot_id", 0)), str(body.get("qr", "")),
+                          float(body.get("lat", 0) or 0), float(body.get("lng", 0) or 0),
+                          bool(body.get("demo_location")))
+    except (sv.SisoError, ValueError) as e:
+        msg = str(e) if isinstance(e, sv.SisoError) else "값을 확인해 주세요."
+        return JSONResponse({"ok": False, "message": msg}, 400)
+    return {"ok": True, "message": f"{v.spot_name} 방문 인증! {v.siso:,}시소를 적립했어요."}
+
+
+@app.post("/store/{store_id}/reserve")
+def store_reserve(store_id: int, party_size: int = Form(...), visit_at: str = Form(...),
+                  session: Session = Depends(get_session), user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404)
+    try:
+        r = ua.reserve(session, user, store, party_size, datetime.fromisoformat(visit_at))
+    except (sv.SisoError, ValueError) as e:
+        msg = str(e) if isinstance(e, sv.SisoError) else "시각을 확인해 주세요."
+        return RedirectResponse(f"/store/{store_id}?err={msg}", status_code=303)
+    crew = " · 4인 이상 크루" if r.party_size >= pb.CREW_MIN else ""
+    return RedirectResponse(f"/store/{store_id}?msg={r.visit_at:%H:%M} {r.party_size}명 예약했어요{crew}. "
+                            "영수증 인증 때 예약 방문으로 자동 체크돼요.", status_code=303)
+
+
+@app.post("/store/{store_id}/review")
+def store_review(store_id: int, rating: int = Form(5), text: str = Form(""),
+                 session: Session = Depends(get_session), user: User = Depends(current_user)):
+    store = session.get(Store, store_id)
+    if not store:
+        raise HTTPException(404)
+    try:
+        ua.add_review(session, user, store, rating, text)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/store/{store_id}?err={e}#reviews", status_code=303)
+    return RedirectResponse(f"/store/{store_id}?msg=리뷰를 남겼어요.#reviews", status_code=303)
+
+
+@app.get("/app/me", response_class=HTMLResponse)
+def app_me(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    return render(request, "me.html", user=user, act=ua.my_activity(session, user))
+
+
+# ── 8. 점주 ──────────────────────────────────────────────
+@app.get("/owner", response_class=HTMLResponse, dependencies=[Depends(require_staff)])
+def owner(request: Request, store: str = "", msg: str = "", session: Session = Depends(get_session)):
+    store = int(store) if store.isdigit() else None
+    stores = session.exec(select(Store).order_by(Store.id)).all()
+    q = select(Receipt).order_by(Receipt.created_at.desc())
+    if store:
+        q = q.where(Receipt.store_id == store)
+    receipts = session.exec(q).all()
+    names = {s.id: s.name for s in stores}
+    pending = [r for r in receipts if r.status == "pending"]
+    done = [r for r in receipts if r.status != "pending"][:20]
+    current = session.get(Store, store) if store else None
+    users = {u.id: u.name for u in session.exec(select(User)).all()}
+    ctx = dict(stores=stores, pending=pending, done=done, names=names, users=users, current=current, msg=msg,
+               vacancy_levels=pb.VACANCY_LEVELS, pb=pb)
+    if current:
+        ctx.update(_owner_dashboard(session, current))
+    return render(request, "owner.html", **ctx)
+
+
+def _chart(series: dict, w: int = 480, h: int = 220) -> dict:
+    """페이백률 변화 선 그래프의 좌표(서버에서 계산해 SVG로 그린다)."""
+    pts = series["points"]
+    if not pts:
+        return {}
+    pad_l, pad_r, pad_t, pad_b = 40, 12, 36, 26
+    lo = 0
+    hi = max(700, max(p["bp"] for p in pts) + 50)
+    xs = lambda i: pad_l + (w - pad_l - pad_r) * i / max(1, len(pts) - 1)  # noqa: E731
+    ys = lambda bp: pad_t + (h - pad_t - pad_b) * (1 - (bp - lo) / (hi - lo))  # noqa: E731
+    idx = {p["t"]: i for i, p in enumerate(pts)}
+
+    def step_path(sel):
+        d = ""
+        for i in sel:
+            x, y = xs(i), ys(pts[i]["bp"])
+            d += (f"M{x:.1f},{y:.1f}" if not d else f"H{x:.1f}V{y:.1f}")
+        return d
+    past = [i for i, p in enumerate(pts) if p["past"]]
+    future = [i for i, p in enumerate(pts) if not p["past"]]
+    if past and future:
+        future = [past[-1]] + future
+    def x_for(t):
+        hh, mm = map(int, t.split(":"))
+        first_h, first_m = map(int, pts[0]["t"].split(":"))
+        i = ((hh * 60 + mm) - (first_h * 60 + first_m)) / 15
+        return xs(i) if 0 <= i <= len(pts) - 1 else None
+    marks = [dict(m, x=x_for(m["t"])) for m in series["marks"]]
+    return dict(w=w, h=h, past=step_path(past), future=step_path(future),
+                yticks=[dict(y=ys(v), label=pb.RateBreakdown.pct(v)) for v in range(0, hi + 1, 200)],
+                xticks=[dict(x=xs(i), label=p["t"]) for i, p in enumerate(pts) if p["t"].endswith(":00")
+                        and int(p["t"][:2]) % 2 == 1],
+                marks=[m for m in marks if m["x"] is not None], now_x=x_for(series["now"]),
+                pts=[dict(x=xs(i), y=ys(p["bp"]), t=p["t"], v=pb.RateBreakdown.pct(p["bp"]), level=p["level"],
+                          post=p["post"]) for i, p in enumerate(pts)], base_y=ys(0), left=pad_l, right=w - pad_r)
+
+
+def _owner_dashboard(session: Session, store: Store) -> dict:
+    now = datetime.now()
+    event = sv.get_event(session)
+    level, source = sv.congestion(session)
+    sales = _all_sales(session)
+    sc = sv.store_scores(session, store, now, level, sales)
+    enabled = sv.enabled_actions(store)
+    promo = sv.promo_for(store, now)
+    now_rate = pb.compute_rate(is_franchise=store.is_franchise, s=sc["s"], actions_used=set(),
+                               actions_enabled=enabled, promo_bp=promo)
+    best = pb.compute_rate(is_franchise=store.is_franchise, s=sc["s"], actions_used=enabled,
+                           actions_enabled=enabled, after=sc["in_venue"], promo_bp=promo)
+    series = fin.rate_series(session, store, now, start_hour=min(15, now.hour))
+    to_end = event.end_at - now
+    base = pb.BASE_BP["franchise" if store.is_franchise else "indie"]
+    return dict(
+        sc=sc, now_rate=now_rate, best=best, enabled=enabled, level=level, source=source,
+        pop=citydata.last_population(), event=event, now=now,
+        after_in=to_end if to_end.total_seconds() > 0 else None, post_event=sv.in_post_event_window(event, now),
+        rank=areas.area_rank(store.sales_area), shares=areas.time_shares(store.sales_area),
+        near_events=ua.events_near(store.lat, store.lng, 1000, now.strftime("%Y-%m-%d"), 5),
+        reservations=ua.store_reservations(session, store.id, now), month=fin.store_month(session, store, now),
+        chart=_chart(series), series=series, burden_base=base,
+        promo_max=max(0, min(pb.PROMO_MAX_BP, pb.STORE_BURDEN_MAX_BP - base - pb.ACTION_BP * len(enabled))),
+        users_all={u.id: u.name for u in session.exec(select(User)).all()},
+    )
+
+
+def _back(store: Optional[int], msg: str) -> RedirectResponse:
+    q = f"?store={store}&msg={msg}" if store else f"?msg={msg}"
+    return RedirectResponse(f"/owner{q}", status_code=303)
+
+
+@app.post("/owner/receipt/{receipt_id}/{action}", dependencies=[Depends(require_staff)])
+def owner_action(receipt_id: int, action: str, back_store: str = Form(""),
+                 session: Session = Depends(get_session)):
+    r = session.get(Receipt, receipt_id)
+    if not r:
+        raise HTTPException(404)
+    try:
+        if action == "approve":
+            r = sv.approve_receipt(session, r)
+            msg = f"영수증 #{r.id} 승인, {r.siso + r.multi_bonus:,}시소 지급"
+        elif action == "reject":
+            sv.reject_receipt(session, r)
+            msg = f"영수증 #{r.id} 거절"
+        elif action == "refund":
+            sv.refund_receipt(session, r)
+            msg = f"영수증 #{r.id} 환불 처리, 시소 회수"
+        else:
+            raise HTTPException(400)
+    except sv.SisoError as e:
+        msg = str(e)
+    return _back(int(back_store) if back_store.isdigit() else None, msg)
+
+
+@app.post("/owner/store/{store_id}", dependencies=[Depends(require_staff)])
+def owner_store(store_id: int, vacancy: str = Form(...), reservations: str = Form(""),
+                opt_reservation: bool = Form(False), opt_crew: bool = Form(False), opt_review: bool = Form(False),
+                promo_bp: str = Form(""), promo_from: str = Form(""), promo_to: str = Form(""),
+                session: Session = Depends(get_session)):
+    s = session.get(Store, store_id)
+    if not s:
+        raise HTTPException(404)
+    if vacancy in pb.VACANCY_LEVELS:
+        s.vacancy = vacancy
+    s.reservations = int(reservations) if reservations.strip().isdigit() else None
+    s.opt_reservation, s.opt_crew, s.opt_review = opt_reservation, opt_crew, opt_review
+    note = ""
+    if promo_bp.strip().isdigit():
+        base = pb.BASE_BP["franchise" if s.is_franchise else "indie"]
+        room = pb.STORE_BURDEN_MAX_BP - base - pb.ACTION_BP * len(sv.enabled_actions(s))
+        want = int(promo_bp)
+        s.promo_bp = max(0, min(want, pb.PROMO_MAX_BP, room))
+        if s.promo_bp < want:
+            note = f" (점포 부담 상한 5% 때문에 직접 가산을 {pb.RateBreakdown.pct(s.promo_bp)}p로 맞췄어요)"
+    if promo_from.isdigit() and promo_to.isdigit() and 0 <= int(promo_from) < int(promo_to) <= 24:
+        s.promo_from, s.promo_to = int(promo_from), int(promo_to)
+    session.add(s)
+    session.commit()
+    return _back(store_id, f"{s.name} 설정을 저장했어요{note}")
+
+
+
+# ── 9. 시연 운영 보조(/ops): 노트북에서만 ────────────────────
+def require_ops(request: Request) -> None:
+    """현장 와이파이의 다른 기기가 시소를 넣지 못하게 노트북(localhost)에서만 연다. PIN이 있으면 PIN도."""
+    if not ops.is_local(request.client.host if request.client else None):
+        raise HTTPException(403, "운영 보조 화면은 노트북에서 http://localhost:8000/ops 로만 열 수 있어요.")
+    require_staff(request)
+
+
+def _ops(msg: str = "", err: str = "", **extra) -> RedirectResponse:
+    q = "&".join(f"{k}={quote(str(v))}" for k, v in dict(msg=msg, err=err, **extra).items() if v)
+    return RedirectResponse(f"/ops{'?' + q if q else ''}", status_code=303)
+
+
+# ── 9. 예전 운영 대시보드(/admin): 노트북이면 운영 보조, 그 밖은 사장님 화면으로 ─────────
+@app.get("/admin", dependencies=[Depends(require_staff)])
+def admin(request: Request):
+    if not ops.is_local(request.client.host if request.client else None):
+        return RedirectResponse("/owner", status_code=307)
+    keep = {k: v for k, v in request.query_params.items() if k in ("msg", "rule_err")}
+    tab = "rules" if "rule_err" in keep else "perf"
+    q = "&".join(f"{k}={quote(v)}" for k, v in keep.items())
+    return RedirectResponse(f"/ops?tab={tab}{'&' + q if q else ''}", status_code=307)
+
+
+def _ops_data(request: Request, session: Session) -> dict:
+    """운영 보조의 성과·정산 / 규칙·부정 방지 / 점포 점수 탭에 쓰는 값(예전 운영 대시보드)."""
+    now = datetime.now()
+    event = sv.get_event(session)
+    level, source = sv.congestion(session)
+    sales = _all_sales(session)
+    stores = session.exec(select(Store).order_by(Store.id)).all()
+    receipts = session.exec(select(Receipt)).all()
+    ledger = session.exec(select(Ledger)).all()
+
+    rows, alleys = [], {}
+    for s in stores:
+        sc = sv.store_scores(session, s, now, level, sales)
+        normal = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set())
+        after = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set(), after=sc["in_venue"])
+        mine = [r for r in receipts if r.store_id == s.id and r.status == "approved"]
+        row = dict(store=s, sc=sc, normal=normal.total_bp, after=after.total_bp,
+                   month_bonus=sv.store_bonus_in_month(session, s.id, now), receipts=len(mine),
+                   amount=sum(r.amount for r in mine))
+        rows.append(row)
+        alleys.setdefault(s.alley, []).append(row)
+    alley_rows = [dict(alley=a, n=len(v), s=sum(r["sc"]["s"] for r in v) / len(v),
+                       normal=sum(r["normal"] for r in v) / len(v), receipts=sum(r["receipts"] for r in v),
+                       amount=sum(r["amount"] for r in v)) for a, v in alleys.items()]
+    alley_rows.sort(key=lambda x: -x["s"])
+
+    approved = [r for r in receipts if r.status == "approved"]
+    budget = sv.daily_budget(session)
+    spent = sv.budget_spent_on(session, now.date())
+    totals = dict(
+        submitted=len(receipts), pending=sum(1 for r in receipts if r.status == "pending"), approved=len(approved),
+        amount=sum(r.amount for r in approved), fee=sum(pb.fee_for(r.amount) for r in approved),
+        issued=sum(l.amount for l in ledger if l.kind in ua.EARN_KINDS),
+        used=-sum(l.amount for l in ledger if l.kind == "use"),
+        clawed=-sum(l.amount for l in ledger if l.kind == "clawback"),
+        bonus=sum(r.bonus_siso + r.multi_bonus for r in approved),
+    )
+    funnel = sv.funnel(session)
+    top = funnel[0]["users"] or 0
+    for i, f in enumerate(funnel):
+        prev = funnel[i - 1]["users"] if i else None
+        f["from_prev"] = (f["users"] / prev * 100) if prev else None
+        f["from_top"] = (f["users"] / top * 100) if top else None
+    logs = session.exec(select(StepLog).order_by(StepLog.at.desc()).limit(30)).all()
+    return dict(rows=rows, alley_rows=alley_rows, totals=totals, budget=budget, spent=spent, funnel=funnel,
+                  step_logs=logs, now=now, user_count=len(session.exec(select(User.id)).all()),
+                  users={u.id: u.name for u in session.exec(select(User)).all()},
+                  api_on=bool(os.getenv("SEOUL_API_KEY", "").strip()),
+                  kpi=fin.kpis(session, now), targets=fin.TARGETS, funding=fin.funding(session, now),
+                  funders=fin.FUNDERS, settle=fin.settlement(session, now), fee_waived=fin.fee_waived(session),
+                  rules_vals=rules.load(session), rule_fields=rules.FIELDS, fraud=fin.fraud(session),
+                  rule_err=request.query_params.get("rule_err", ""),
+                  break_even=fin.BREAK_EVEN_NEW_SHARE)
+
+
+@app.get("/owner/layers/areas.geojson", dependencies=[Depends(require_staff)])
+def owner_layer_areas():
+    p = BASE.parent / "data" / "derived" / "areas_seoul.geojson"
+    if not p.exists():
+        raise HTTPException(404, "scripts/build_area_layer.py를 먼저 실행해 주세요.")
+    return FileResponse(p, media_type="application/geo+json")
+
+
+@app.get("/owner/layers/live.json", dependencies=[Depends(require_staff)])
+def owner_layer_live(session: Session = Depends(get_session)):
+    """사장님 지도용. 다른 가게는 고객 앱에도 보이는 공개 정보(이름·골목·위치·지금 페이백률)만 준다."""
+    now = datetime.now()
+    level, _ = sv.congestion(session)
+    sales = _all_sales(session)
+    stores = []
+    for s in session.exec(select(Store).order_by(Store.id)).all():
+        sc = sv.store_scores(session, s, now, level, sales)
+        rate = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set(),
+                               promo_bp=sv.promo_for(s, now))
+        stores.append(dict(id=s.id, name=s.name, alley=s.alley, lat=s.lat, lng=s.lng, rate=rate.total_bp))
+    pl = _live(live_places)
+    today = now.strftime("%Y-%m-%d")
+    events = [dict(e, ongoing=e["start"] <= today) for e in ua.events_all(today)]
+    return dict(stores=stores, places=pl["data"] or [], places_src=pl["source"],
+                places_at=pl["at"].strftime("%H:%M") if pl["at"] else None,
+                events=events, spots=ua.spots(), event=dict(lat=sv.get_event(session).lat,
+                                                             lng=sv.get_event(session).lng,
+                                                             r=sv.get_event(session).radius_m))
+
+
+@app.post("/admin/rules", dependencies=[Depends(require_ops)])
+async def admin_rules(request: Request, session: Session = Depends(get_session)):
+    form = dict(await request.form())
+    if form.get("action") == "reset":
+        rules.reset(session)
+        return _ops(msg="규칙을 기획안 가안 값으로 되돌렸어요", tab="rules")
+    errs = rules.save(session, form)
+    if errs:
+        return _ops(tab="rules", rule_err=" / ".join(errs))
+    return _ops(msg="규칙을 바꿨어요. 지금부터 모든 화면에 반영돼요", tab="rules")
+
+
+@app.post("/admin/fee", dependencies=[Depends(require_ops)])
+def admin_fee(waived: str = Form("0"), session: Session = Depends(get_session)):
+    set_setting(session, "fee_waived", "1" if waived == "1" else "0")
+    return _admin("SISO 수수료 1.5%를 " + ("시범 4주 면제로 바꿨어요" if waived == "1" else "받는 것으로 바꿨어요"))
+
+
+def _admin(msg: str, tab: str = "perf") -> RedirectResponse:
+    return _ops(msg=msg, tab=tab)
+
+
+@app.post("/admin/congestion", dependencies=[Depends(require_ops)])
+def admin_congestion(level: str = Form(...), session: Session = Depends(get_session)):
+    if level in pb.CONGESTION_LEVELS:
+        set_setting(session, "congestion_mock", level)
+    return _admin(f"혼잡도 모의 값을 '{level}'(으)로 바꿨어요", tab="demo")
+
+
+@app.post("/admin/budget", dependencies=[Depends(require_ops)])
+def admin_budget(budget: str = Form(...), session: Session = Depends(get_session)):
+    digits = "".join(ch for ch in budget if ch.isdigit())
+    if digits:
+        set_setting(session, "daily_budget", digits)
+    return _admin(f"하루 가산 예산을 {int(digits or 0):,}시소로 바꿨어요")
+
+
+@app.post("/admin/end-event-now", dependencies=[Depends(require_ops)])
+def admin_end_event(session: Session = Depends(get_session)):
+    event = sv.get_event(session)
+    event.end_at = datetime.now().replace(microsecond=0)
+    session.add(event)
+    session.commit()
+    return _admin("행사 종료를 지금으로 바꿨어요. 2시간 동안 행사장 1km 안 B = 1이에요", tab="demo")
+
+
+@app.post("/admin/restore-event", dependencies=[Depends(require_ops)])
+def admin_restore_event(session: Session = Depends(get_session)):
+    event = sv.get_event(session)
+    event.end_at = default_event_end()
+    session.add(event)
+    session.commit()
+    return _admin("행사 종료 시각을 오늘 21:00으로 되돌렸어요", tab="demo")
+
+
+@app.post("/admin/reset", dependencies=[Depends(require_ops)])
+def admin_reset():
+    reset(engine)
+    return _admin("데이터를 초기화했어요(점포·행사·데모 이용자 다시 생성, 잔액 0)", tab="demo")
+
+OPS_TABS = {"demo": "시연 조작", "perf": "성과·정산", "rules": "규칙·부정 방지", "stores": "점포 점수"}
+
+
+@app.get("/ops", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
+def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get_session),
+             user: User = Depends(current_user)):
+    tab = tab if tab in OPS_TABS else "demo"
+    join = request.query_params.get("join", "")
+    join_user = ops.redeem_join(session, join) if join else None
+    join_url = ops.app_url(f"/join/{join}") if join_user else ""
+    level, source = sv.congestion(session)
+    event = sv.get_event(session)
+    now = datetime.now()
+    return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=ops.app_url("/"),
+                  app_qr=Markup(ops.qr_svg(ops.app_url("/"))), join_user=join_user, join_url=join_url,
+                  join_qr=Markup(ops.qr_svg(join_url)) if join_url else "", ip=ops.lan_ip(),
+                  logs=session.exec(select(OpsLog).order_by(OpsLog.id.desc()).limit(15)).all(),
+                  stores=session.exec(select(Store).order_by(Store.id)).all(), levels=pb.CONGESTION_LEVELS,
+                  level=level, source=source, event=event, post_event=sv.in_post_event_window(event, now),
+                  pending=len(session.exec(select(Receipt.id).where(Receipt.status == "pending")).all()),
+                  msg=request.query_params.get("msg", ""), err=request.query_params.get("err", ""),
+                  tab=tab, tabs=OPS_TABS, **(_ops_data(request, session) if tab != "demo" else {}))
+
+
+@app.get("/ops/print", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
+def ops_print(request: Request):
+    url = ops.app_url("/")
+    return render(request, "ops_print.html", url=url, qr=Markup(ops.qr_svg(url)))
+
+
+@app.post("/ops/adjust", dependencies=[Depends(require_ops)])
+def ops_adjust(user_id: int = Form(...), amount: str = Form(...), sign: str = Form("+"), memo: str = Form(""),
+               session: Session = Depends(get_session)):
+    u = session.get(User, user_id)
+    digits = "".join(ch for ch in amount if ch.isdigit())
+    if not u or not digits:
+        return _ops(err="계정과 금액을 확인해 주세요.")
+    n = int(digits) * (-1 if sign == "-" else 1)
+    try:
+        ops.adjust(session, u, n, memo)
+    except sv.SisoError as e:
+        return _ops(err=str(e))
+    return _ops(msg=f"{u.name} {n:+,}시소 (잔액 {u.balance:,})")
+
+
+@app.post("/ops/undo", dependencies=[Depends(require_ops)])
+def ops_undo(session: Session = Depends(get_session)):
+    try:
+        what = ops.undo_last_adjust(session)
+    except sv.SisoError as e:
+        return _ops(err=str(e))
+    return _ops(msg=f"되돌렸어요: {what}")
+
+
+@app.post("/ops/rename", dependencies=[Depends(require_ops)])
+def ops_rename(user_id: int = Form(...), name: str = Form(...), session: Session = Depends(get_session)):
+    u = session.get(User, user_id)
+    try:
+        ops.rename(session, u, name)
+    except (sv.SisoError, AttributeError):
+        return _ops(err="별명을 확인해 주세요.")
+    return _ops(msg=f"별명을 '{u.name}'(으)로 바꿨어요")
+
+
+@app.post("/ops/demo-user", dependencies=[Depends(require_ops)])
+def ops_demo_user(name: str = Form(""), session: Session = Depends(get_session)):
+    u = ops.create_demo_user(session, name)
+    return _ops(msg=f"'{u.name}' 계정을 만들었어요. 아래 QR을 휴대폰으로 찍으면 이 계정으로 붙어요.", join=ops.join_code(session, u))
+
+
+@app.post("/ops/link", dependencies=[Depends(require_ops)])
+def ops_link(user_id: int = Form(...), session: Session = Depends(get_session)):
+    u = session.get(User, user_id)
+    if not u:
+        return _ops(err="계정을 찾을 수 없어요.")
+    ops.record(session, "접속 링크 만들기", u.name)
+    return _ops(msg=f"'{u.name}' 접속 QR이에요.", join=ops.join_code(session, u))
+
+
+@app.get("/join/{code}")
+def join(code: str, request: Request, session: Session = Depends(get_session)):
+    """운영 보조에서 만든 QR: 이 기기를 그 계정에 붙인다(12시간 안)."""
+    u = ops.redeem_join(session, code)
+    if not u:
+        return HTMLResponse("<p style='font:16px sans-serif;padding:24px'>링크가 만료됐어요. 운영 보조 화면에서 새 QR을 만들어 주세요.</p>", 410)
+    request.state.siso_token = u.token  # 기기 쿠키는 미들웨어가 이 값으로 새로 심는다
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/ops/scenario", dependencies=[Depends(require_ops)])
+def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int = Form(1), amount: str = Form("40000"),
+                 level: str = Form(""), ride: str = Form("subway"), confirm: str = Form(""),
+                 session: Session = Depends(get_session)):
+    u = session.get(User, user_id) if user_id else None
+    need_user = {"checkin", "receipt", "ride"}
+    if action in need_user and not u:
+        return _ops(err="계정을 먼저 골라 주세요.")
+    try:
+        if action == "checkin":
+            ops.demo_checkin(session, u)
+            return _ops(msg=f"{u.name}: 관람 QR 인증 완료(데모 위치). 2시간 동안 애프터 +2%p")
+        if action == "end_event":
+            ev = sv.get_event(session); ev.end_at = datetime.now().replace(microsecond=0); session.add(ev); session.commit()
+            ops.record(session, "행사 종료를 지금으로")
+            return _ops(msg="행사 종료를 지금으로 바꿨어요. 애프터 2시간 시작")
+        if action == "restore_event":
+            ev = sv.get_event(session); ev.end_at = default_event_end(); session.add(ev); session.commit()
+            ops.record(session, "행사 종료 21:00로 되돌리기")
+            return _ops(msg="행사 종료를 오늘 21:00으로 되돌렸어요")
+        if action == "receipt":
+            store = session.get(Store, store_id)
+            amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
+            r = sv.submit_receipt(session, user_id=u.id, store=store, amount=amt,
+                                  approval_no=f"OPS{secrets.randbelow(10**8):08d}", paid_at=datetime.now())
+            ops.record(session, "영수증 대기 만들기", f"{u.name} · {store.name} {amt:,}원")
+            return _ops(msg=f"{u.name} · {store.name} {amt:,}원 영수증이 점주 승인 대기로 들어갔어요(예정 {_pct(r.rate_bp)})")
+        if action == "approve_all":
+            rs = session.exec(select(Receipt).where(Receipt.status == "pending")).all()
+            for r in rs:
+                sv.approve_receipt(session, r)
+            ops.record(session, "점주 승인 모두", f"{len(rs)}건")
+            return _ops(msg=f"대기 영수증 {len(rs)}건을 모두 승인했어요")
+        if action == "ride":
+            entry, _ = tr.pay(session, u, ride)
+            ops.record(session, "교통 탑승 발생", f"{u.name} · {entry.memo}")
+            return _ops(msg=f"{u.name}: {tr.FARES[ride][0]} 탑승 → {-entry.amount:,}시소 차감(잔액 {u.balance:,})")
+        if action == "sample_on":
+            n = sample.seed(session)
+            ops.record(session, "예시 데이터 넣기", f"예시 이용자 {n}명 · 오늘 저녁 하루치")
+            return _ops(msg=f"예시 데이터 {n}명분을 넣었어요. 운영자·사장님 화면에 '예시 데이터' 표시가 붙어요.")
+        if action == "sample_off":
+            n = sample.remove(session)
+            ops.record(session, "예시 데이터 빼기", f"{n}명분 삭제")
+            return _ops(msg=f"예시 데이터 {n}명분을 뺐어요. 실제 체험 기록만 남았어요.")
+        if action == "congestion":
+            if level in pb.CONGESTION_LEVELS:
+                set_setting(session, "congestion_mock", level)
+                ops.record(session, "혼잡도 바꾸기", level)
+            return _ops(msg=f"DDP 혼잡도를 '{level}'(으)로 바꿨어요")
+        if action in ("reset", "prepare"):
+            if confirm != "yes":
+                return _ops(err="확인 창에서 '확인'을 눌러야 초기화돼요.")
+            reset(engine)
+            with Session(engine) as s2:
+                ops.record(s2, "시연 준비" if action == "prepare" else "데이터 초기화",
+                           "점포·행사·규칙 기본값, 행사 종료 21:00, 이용자·잔액 0")
+            return _ops(msg="시연 준비 완료: 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞췄어요. 대본 0:00부터 시작하면 돼요."
+                        if action == "prepare" else "데이터를 초기화했어요")
+    except sv.SisoError as e:
+        return _ops(err=str(e))
+    return _ops(err="알 수 없는 동작이에요.")

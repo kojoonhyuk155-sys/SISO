@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+jinja2
+sqlmodel
+python-multipart
+httpx
+python-dotenv
+pytest
+cryptography
+qrcode[pil]

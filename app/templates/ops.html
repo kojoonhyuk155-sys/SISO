@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}SISO 운영 (노트북 전용){% endblock %}
+{% block wrapclass %}{{ 'wide' if tab == 'demo' else 'wide xwide' }}{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2">{% endblock %}
+{% block content %}
+<div class="own-head">
+  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(노트북 전용)</span></h1><span class="muted">노트북에서만 열려요 · 앱 주소 <b>{{ app_url }}</b>{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
+  <div class="row" style="gap:8px"><a class="btn ghost small" href="/owner?store=1">사장님 화면</a><a class="btn ghost small" href="/ops/print" target="_blank">접속 QR 인쇄</a></div>
+</div>
+<nav class="ops-tabs" aria-label="운영 메뉴">
+  {% for k, label in tabs.items() %}<a href="/ops?tab={{ k }}"{% if k == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+
+{% if tab == "demo" %}
+
+<div class="kpis">
+  <div class="kpi kpi-main"><span>행사</span><b style="font-size:22px">{{ '애프터 진행 중' if post_event else event.end_at|hm ~ ' 종료 예정' }}</b><small>{{ event.name }}</small></div>
+  <div class="kpi"><span>DDP 혼잡도</span><b>{{ level }}</b><small>{{ source }}</small></div>
+  <div class="kpi"><span>승인 대기</span><b>{{ pending }}<em>건</em></b><small>점주 화면에서 처리하거나 아래 '승인 모두'</small></div>
+  <div class="kpi"><span>계정</span><b>{{ accounts|length }}<em>개</em></b><small>기기마다 1개 · 이 노트북은 {{ me.name }}</small></div>
+</div>
+
+{% if join_url %}
+<section class="card own-sec ops-join">
+  <div class="ops-qr">{{ join_qr }}</div>
+  <div>
+    <h2>{{ join_user.name }} 계정으로 휴대폰 붙이기</h2>
+    <p>휴대폰 카메라로 QR을 찍으면 이 기기가 <b>{{ join_user.name }}</b> 계정이 돼요(12시간 안). 휴대폰은 노트북과 같은 와이파이·핫스팟에 있어야 해요.</p>
+    <code class="ops-url">{{ join_url }}</code>
+  </div>
+</section>
+{% endif %}
+
+<div class="own-grid">
+  <section class="card own-sec">
+    <div class="sec-h"><h2>시소 넣기 · 빼기</h2><form method="post" action="/ops/undo"><button class="btn ghost small">마지막 조정 되돌리기</button></form></div>
+    <form method="post" action="/ops/adjust" class="ops-form">
+      <label for="au">계정</label>
+      <select name="user_id" id="au">{% for a in accounts %}<option value="{{ a.user.id }}" {{ 'selected' if a.user.id == me.id }}>{{ a.user.name }} · {{ a.user.balance|won }}시소{{ ' (이 노트북)' if a.user.id == me.id }}</option>{% endfor %}</select>
+      <label for="aa">금액</label>
+      <div class="chips" style="padding:0 0 6px">{% for v in (1000, 3000, 5000, 10000) %}<button type="button" class="fchip" onclick="document.getElementById('aa').value='{{ v }}'">{{ v|won }}</button>{% endfor %}</div>
+      <input name="amount" id="aa" inputmode="numeric" value="3000">
+      <label for="am">메모 (장부에 '운영 조정(시연)'으로 남아요)</label>
+      <input name="memo" id="am" placeholder="예: 시연용 시작 잔액">
+      <div class="grid2" style="margin-top:12px">
+        <button class="btn" name="sign" value="+">넣기 +</button>
+        <button class="btn ghost" name="sign" value="-">빼기 −</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="card own-sec">
+    <div class="sec-h"><h2>시나리오 버튼</h2><span class="muted">대본 순서대로</span></div>
+    <form method="post" action="/ops/scenario" class="ops-form" id="scn">
+      <label for="su">대상 계정 (인증·영수증·탑승)</label>
+      <select name="user_id" id="su">{% for a in accounts %}<option value="{{ a.user.id }}" {{ 'selected' if a.user.id == me.id }}>{{ a.user.name }} · {{ a.user.balance|won }}시소</option>{% endfor %}</select>
+      <div class="ops-btns">
+        <button class="btn secondary" name="action" value="end_event">행사 종료를 지금으로</button>
+        <button class="btn secondary" name="action" value="restore_event">21:00로 되돌리기</button>
+        <button class="btn secondary" name="action" value="checkin">관람 QR 인증 완료로</button>
+        <button class="btn secondary" name="action" value="approve_all">점주 승인 모두 ({{ pending }})</button>
+      </div>
+      <div class="grid2" style="grid-template-columns:2fr 1fr auto;margin-top:10px;align-items:end">
+        <div><label for="ss">영수증 대기 만들기</label><select name="store_id" id="ss">{% for s in stores %}<option value="{{ s.id }}">{{ s.name }} · {{ s.category }}</option>{% endfor %}</select></div>
+        <div><label for="sa">금액</label><input name="amount" id="sa" value="40000" inputmode="numeric"></div>
+        <button class="btn secondary" name="action" value="receipt">만들기</button>
+      </div>
+      <div class="grid2" style="grid-template-columns:2fr auto;margin-top:10px;align-items:end">
+        <div><label for="sr">교통 탑승 발생 (등록 카드 자동 차감)</label><select name="ride" id="sr"><option value="subway">지하철 1,550</option><option value="bus">시내버스 1,500</option></select></div>
+        <button class="btn secondary" name="action" value="ride">탑승</button>
+      </div>
+      <div class="grid2" style="grid-template-columns:2fr auto;margin-top:10px;align-items:end">
+        <div><label for="sl">DDP 혼잡도 (지금 {{ level }})</label><select name="level" id="sl">{% for l in levels %}<option {{ 'selected' if l == level }}>{{ l }}</option>{% endfor %}</select></div>
+        <button class="btn secondary" name="action" value="congestion">바꾸기</button>
+      </div>
+      <div class="ops-sample">
+        <div><b>예시 데이터 (하루치)</b> {% if sample_count(request) %}<span class="tag">들어 있음 · {{ sample_count(request) }}명</span>{% else %}<span class="tag gray">없음</span>{% endif %}
+          <div class="muted">표본이 1~2건이면 성과 지표가 100%처럼 어색해요. 가상의 관람객 120명 하루치를 넣으면 화면에 '예시 데이터' 표시가 붙고, 빼면 실제 기록만 남아요.</div></div>
+        <div class="row" style="gap:6px"><button class="btn small" name="action" value="sample_on">{{ '다시 넣기' if sample_count(request) else '넣기' }}</button><button class="btn ghost small" name="action" value="sample_off" {{ 'disabled' if not sample_count(request) }}>빼기</button></div>
+      </div>
+      <input type="hidden" name="confirm" id="cf" value="">
+      <div class="grid2" style="margin-top:14px">
+        <button class="btn accent-btn" name="action" value="prepare" onclick="return ask('시연 준비: 모든 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞춰요. 계정·잔액도 0이 돼요. 진행할까요?')">시연 준비 (처음 상태로)</button>
+        <button class="btn bad" name="action" value="reset" onclick="return ask('데이터를 모두 지우고 처음부터 다시 만들어요. 진행할까요?')">데이터 초기화</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<div class="own-grid">
+  <section class="card own-sec" style="overflow-x:auto">
+    <div class="sec-h"><h2>계정</h2>
+      <form method="post" action="/ops/demo-user" class="row" style="gap:6px"><input name="name" placeholder="예: 심사위원 1" style="width:150px;padding:8px"><button class="btn small">데모 계정 + QR</button></form></div>
+    <table class="own-tbl">
+      <tr><th>별명</th><th class="num">잔액</th><th>최근 활동</th><th></th></tr>
+      {% for a in accounts %}
+      <tr>
+        <td><form method="post" action="/ops/rename" class="row" style="gap:4px;justify-content:flex-start"><input type="hidden" name="user_id" value="{{ a.user.id }}"><input name="name" value="{{ a.user.name }}" style="padding:6px 8px;font-size:14px;width:130px"><button class="btn ghost small">저장</button></form>{% if a.user.id == me.id %}<span class="tag blue">이 노트북</span>{% endif %}</td>
+        <td class="num"><b>{{ a.user.balance|won }}</b>{% if a.pending %}<div class="muted">대기 {{ a.pending }}</div>{% endif %}</td>
+        <td class="muted">{% if a.last_at %}{{ STEP_LABELS.get(a.last, a.last) }}<br>{{ a.last_at|hm }}{% else %}-{% endif %}</td>
+        <td class="num"><form method="post" action="/ops/link"><input type="hidden" name="user_id" value="{{ a.user.id }}"><button class="btn ghost small">휴대폰 QR</button></form></td>
+      </tr>
+      {% endfor %}
+    </table>
+  </section>
+
+  <section class="card own-sec">
+    <div class="sec-h"><h2>앱 접속 QR</h2><a class="muted" href="/ops/print" target="_blank">인쇄 ›</a></div>
+    <div class="ops-join" style="padding:0">
+      <div class="ops-qr">{{ app_qr }}</div>
+      <div><p>지금 노트북 IP <b>{{ ip }}</b> 기준이에요. 와이파이를 바꾸면 이 화면을 새로고침해 다시 인쇄해 주세요.</p><code class="ops-url">{{ app_url }}</code></div>
+    </div>
+    <h3>실행 기록</h3>
+    <table class="own-tbl">
+      {% for l in logs %}<tr><td class="muted" style="white-space:nowrap">{{ l.at|hm }}</td><td>{{ l.action }}{% if l.undone %} <span class="tag gray">되돌림</span>{% endif %}<div class="muted">{{ l.detail }}</div></td></tr>
+      {% else %}<tr><td class="empty">아직 없어요.</td></tr>{% endfor %}
+    </table>
+  </section>
+</div>
+{% else %}
+{% include "_ops_tabs.html" %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+function ask(t) { if (!confirm(t)) return false; document.getElementById('cf').value = 'yes'; return true; }
+</script>
+{% endblock %}

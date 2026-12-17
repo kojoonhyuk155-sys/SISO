@@ -1,0 +1,293 @@
+"""화면과 산식 사이의 업무 규칙: 점수 계산, 영수증 제출·승인·환불, 시소 사용, 단계 기록."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta
+from typing import Optional
+
+from sqlmodel import Session, select
+
+from app import payback as pb
+from app.db import get_setting
+from app.models import Checkin, CongestionLog, Event, Ledger, Receipt, StepLog, Store, User
+from app.providers.citydata import get_congestion
+
+STEPS = [
+    ("checkin", "관람 QR 인증"),
+    ("map_view", "지도 조회"),
+    ("receipt_submit", "영수증 제출"),
+    ("earn", "시소 적립"),
+    ("use", "시소 사용"),
+]
+STEP_LABELS = dict(STEPS) | {"store_view": "점포 상세 조회", "spot": "명소 방문 적립", "reserve": "예약", "fraud": "부정 의심", "transit": "교통카드 등록"}
+
+
+class SisoError(Exception):
+    pass
+
+
+class DuplicateApprovalError(SisoError):
+    pass
+
+
+# ── 공통 ────────────────────────────────────────────────
+def log_step(session: Session, user_id: int, step: str, detail: str | None = None) -> None:
+    session.add(StepLog(user_id=user_id, step=step, detail=detail))
+    session.commit()
+
+
+def get_event(session: Session) -> Event:
+    return session.exec(select(Event)).first()
+
+
+def user_for_token(session: Session, token: str) -> User:
+    """기기 쿠키 토큰으로 이용자를 찾고, 없으면 '방문자 N'을 새로 만든다."""
+    user = session.exec(select(User).where(User.token == token)).first()
+    if user:
+        return user
+    n = len(session.exec(select(User.id)).all()) + 1
+    user = User(name=f"방문자 {n}", token=token)
+    session.add(user)
+    try:
+        session.commit()
+    except Exception:  # 같은 기기의 동시 첫 요청: 먼저 만든 이용자를 쓴다
+        session.rollback()
+        return session.exec(select(User).where(User.token == token)).one()
+    session.refresh(user)
+    return user
+
+
+def congestion(session: Session) -> tuple[str, str]:
+    level, source = get_congestion(get_setting(session, "congestion_mock", "보통"))
+    last = session.exec(select(CongestionLog).order_by(CongestionLog.at.desc())).first()
+    if not last or last.level != level:  # 값이 바뀐 시각만 남긴다
+        session.add(CongestionLog(level=level, source=source))
+        session.commit()
+    return level, source
+
+
+def store_full(store: Store) -> bool:
+    """좌석이 다 찼으면 저수요 가산을 멈춘다. 예약 자료가 있으면 예약 ≥ 좌석, 없으면 점주 입력 빈자리 '없음'."""
+    if store.reservations is not None:
+        return store.seats > 0 and store.reservations >= store.seats
+    return store.vacancy == "없음"
+
+
+def promo_for(store: Store, at: datetime) -> int:
+    return store.promo_bp if store.promo_bp and store.promo_from <= at.hour < store.promo_to else 0
+
+
+def active_checkin(session: Session, user_id: int, at: datetime) -> Optional[Checkin]:
+    stmt = (
+        select(Checkin)
+        # 영수증 결제 시각은 분 단위라, 같은 분 안의 체크인도 인정한다.
+        .where(Checkin.user_id == user_id, Checkin.at < at + timedelta(minutes=1),
+               Checkin.at >= at - pb.AFTER_WINDOW)
+        .order_by(Checkin.at.desc())
+    )
+    return session.exec(stmt).first()
+
+
+def after_remaining(checkin: Optional[Checkin], now: datetime) -> Optional[timedelta]:
+    if not checkin:
+        return None
+    left = checkin.at + pb.AFTER_WINDOW - now
+    return left if left.total_seconds() > 0 else None
+
+
+def in_post_event_window(event: Event, at: datetime) -> bool:
+    # 결제 시각은 분 단위라, 행사가 끝난 그 분에 한 결제도 종료 후로 본다.
+    end = event.end_at.replace(second=0, microsecond=0)
+    return end <= at <= event.end_at + pb.POST_EVENT_WINDOW
+
+
+def enabled_actions(store: Store) -> set[str]:
+    return {k for k, on in (("reservation", store.opt_reservation), ("crew", store.opt_crew),
+                            ("review", store.opt_review)) if on}
+
+
+# ── 점수와 페이백률 ─────────────────────────────────────────
+def store_scores(session: Session, store: Store, at: datetime, level: str | None = None,
+                 all_sales: list[int] | None = None) -> dict:
+    event = get_event(session)
+    if level is None:
+        level, _ = congestion(session)
+    if all_sales is None:
+        all_sales = [s.quarterly_night_sales for s in session.exec(select(Store)).all()]
+    a, pct = pb.score_a(store.quarterly_night_sales, all_sales)
+    dist = pb.haversine_m(store.lat, store.lng, event.lat, event.lng)
+    in_venue = dist <= event.radius_m
+    in_live = dist <= pb.LIVE_PLACE_RADIUS_M
+    post = in_venue and in_post_event_window(event, at)
+    b, b_reason = pb.score_b(level, in_live, post)
+    c, c_reason = pb.score_c(store.reservations, store.seats, store.vacancy)
+    s = pb.score_s(a, b, c)
+    full = store_full(store)
+    if full:
+        s = 0.0
+    a_reason = (f"분기 야간 매출 약 {store.quarterly_night_sales / 10_000:,.0f}만 원, "
+                f"시드 점포 {len(all_sales)}곳 중 백분위 {pct * 100:.0f} → A = 1 − {pct:.2f} = {a:.2f} "
+                f"(출처: {store.sales_source}{', ' + store.sales_area if store.sales_area else ''})")
+    return dict(a=a, b=b, c=c, s=s, pct=pct, a_reason=a_reason, b_reason=b_reason, c_reason=c_reason, full=full,
+                dist_m=round(dist), in_venue=in_venue, in_live=in_live, post_event=post, level=level)
+
+
+def rate_for_store(session: Session, store: Store, user_id: int, at: datetime,
+                   actions_used: set[str] | None = None, level: str | None = None,
+                   all_sales: list[int] | None = None):
+    scores = store_scores(session, store, at, level, all_sales)
+    checkin = active_checkin(session, user_id, at)
+    after = bool(checkin) and scores["in_venue"]
+    rate = pb.compute_rate(is_franchise=store.is_franchise, s=scores["s"], actions_used=actions_used,
+                           actions_enabled=enabled_actions(store), after=after, promo_bp=promo_for(store, at))
+    return rate, scores, (checkin if after else None)
+
+
+# ── 예산 ────────────────────────────────────────────────
+def _approved_like(session: Session) -> list[Receipt]:
+    """지급이 된 적 있는 영수증(승인·환불)."""
+    return list(session.exec(select(Receipt).where(Receipt.status.in_(["approved", "refunded"]))).all())
+
+
+def budget_spent_on(session: Session, day) -> int:
+    return sum(r.bonus_siso + r.multi_bonus for r in _approved_like(session)
+               if r.status == "approved" and r.decided_at and r.decided_at.date() == day)
+
+
+def store_bonus_in_month(session: Session, store_id: int, at: datetime) -> int:
+    return sum(r.bonus_siso for r in _approved_like(session)
+               if r.status == "approved" and r.store_id == store_id and r.decided_at
+               and (r.decided_at.year, r.decided_at.month) == (at.year, at.month))
+
+
+def daily_budget(session: Session) -> int:
+    return int(get_setting(session, "daily_budget", "300000"))
+
+
+# ── 영수증 ──────────────────────────────────────────────
+def submit_receipt(session: Session, *, user_id: int, store: Store, amount: int, approval_no: str,
+                   paid_at: datetime, photo_path: str | None = None, used_reservation: bool = False,
+                   crew_size: int = 1, wrote_review: bool = False) -> Receipt:
+    approval_no = "".join(ch for ch in approval_no if ch.isalnum())
+    if not approval_no:
+        raise SisoError("승인번호를 입력해 주세요.")
+    if amount <= 0:
+        raise SisoError("결제 금액을 확인해 주세요.")
+    dup = session.exec(select(Receipt).where(Receipt.approval_no == approval_no,
+                                             Receipt.status != "rejected")).first()
+    if dup:
+        raise DuplicateApprovalError(f"승인번호 {approval_no}는 이미 제출된 영수증이에요. 같은 승인번호는 한 번만 적립돼요.")
+    used = set()
+    if used_reservation:
+        used.add("reservation")
+    if crew_size >= pb.CREW_MIN:
+        used.add("crew")
+    if wrote_review:
+        used.add("review")
+    rate, scores, checkin = rate_for_store(session, store, user_id, paid_at, used)
+    receipt = Receipt(
+        user_id=user_id, store_id=store.id, amount=amount, approval_no=approval_no, paid_at=paid_at,
+        photo_path=photo_path, used_reservation=used_reservation, crew_size=crew_size,
+        wrote_review=wrote_review, after_applied=rate.after_bp > 0,
+        checkin_id=checkin.id if checkin else None,
+        breakdown_json=json.dumps(rate.to_dict(), ensure_ascii=False),
+        scores_json=json.dumps(scores, ensure_ascii=False), rate_bp=rate.total_bp,
+    )
+    session.add(receipt)
+    session.commit()
+    session.refresh(receipt)
+    log_step(session, user_id, "receipt_submit", f"영수증 #{receipt.id} {store.name} {amount:,}원")
+    return receipt
+
+
+def breakdown_of(receipt: Receipt) -> pb.RateBreakdown:
+    return pb.RateBreakdown(**json.loads(receipt.breakdown_json))
+
+
+def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = None) -> Receipt:
+    if receipt.status != "pending":
+        raise SisoError("대기 중인 영수증만 승인할 수 있어요.")
+    now = now or datetime.now()
+    store = session.get(Store, receipt.store_id)
+    user = session.get(User, receipt.user_id)
+    rate = breakdown_of(receipt)
+    budget_left = daily_budget(session) - budget_spent_on(session, now.date())
+    cap_left = store.monthly_bonus_cap - store_bonus_in_month(session, store.id, now)
+    p = pb.payout(receipt.amount, rate, budget_left, cap_left)
+    receipt.siso, receipt.bonus_siso, receipt.base_only_reason = p.siso, p.bonus_siso, p.base_only_reason
+    receipt.status, receipt.decided_at = "approved", now
+    user.balance += p.siso
+    pct = pb.RateBreakdown.pct(rate.base_bp if p.base_only_reason else rate.total_bp)
+    session.add(Ledger(user_id=user.id, kind="earn", amount=p.siso, receipt_id=receipt.id, store_id=store.id,
+                       memo=f"{store.name} {receipt.amount:,}원 × {pct} 적립", at=now))
+    session.add_all([receipt, user])
+    session.commit()
+
+    # 애프터 이벤트: 같은 애프터 시간(같은 체크인) 안에 2곳 이상 결제하면 1,000시소 추가(1회)
+    if receipt.after_applied and receipt.checkin_id and not p.base_only_reason:
+        same = session.exec(select(Receipt).where(Receipt.checkin_id == receipt.checkin_id,
+                                                  Receipt.user_id == user.id)).all()
+        stores_paid = {r.store_id for r in same if r.status == "approved" and r.after_applied}
+        already = any(r.multi_bonus > 0 for r in same)
+        left = daily_budget(session) - budget_spent_on(session, now.date())
+        if len(stores_paid) >= 2 and not already and left >= pb.MULTI_STORE_BONUS:
+            receipt.multi_bonus = pb.MULTI_STORE_BONUS
+            user.balance += pb.MULTI_STORE_BONUS
+            session.add(Ledger(user_id=user.id, kind="bonus", amount=pb.MULTI_STORE_BONUS, receipt_id=receipt.id,
+                               store_id=store.id, memo="애프터 이벤트 2곳 이상 결제 보너스", at=now))
+            session.add_all([receipt, user])
+            session.commit()
+    log_step(session, user.id, "earn", f"영수증 #{receipt.id} {receipt.siso + receipt.multi_bonus:,}시소")
+    session.refresh(receipt)
+    return receipt
+
+
+def reject_receipt(session: Session, receipt: Receipt) -> Receipt:
+    if receipt.status != "pending":
+        raise SisoError("대기 중인 영수증만 거절할 수 있어요.")
+    receipt.status, receipt.decided_at = "rejected", datetime.now()
+    session.add(receipt)
+    session.commit()
+    return receipt
+
+
+def refund_receipt(session: Session, receipt: Receipt) -> Receipt:
+    """결제 취소(환불) 시 지급한 시소(보너스 포함)를 회수한다."""
+    if receipt.status != "approved":
+        raise SisoError("승인된 영수증만 환불 처리할 수 있어요.")
+    user = session.get(User, receipt.user_id)
+    store = session.get(Store, receipt.store_id)
+    amount = receipt.siso + receipt.multi_bonus
+    user.balance -= amount
+    receipt.status = "refunded"
+    session.add(Ledger(user_id=user.id, kind="clawback", amount=-amount, receipt_id=receipt.id, store_id=store.id,
+                       memo=f"{store.name} 결제 취소로 회수"))
+    session.add_all([receipt, user])
+    session.commit()
+    return receipt
+
+
+# ── 시소 사용 ────────────────────────────────────────────
+def use_coupon(session: Session, user: User, store: Store, amount: int) -> Ledger:
+    if amount <= 0:
+        raise SisoError("사용할 시소를 확인해 주세요.")
+    if amount > user.balance:
+        raise SisoError("잔액이 부족해요.")
+    user.balance -= amount
+    entry = Ledger(user_id=user.id, kind="use", amount=-amount, store_id=store.id,
+                   memo=f"{store.name} 할인권 {amount:,}원 사용(모의). 할인분은 SISO 정산 계정이 점포에 보전")
+    session.add_all([user, entry])
+    session.commit()
+    log_step(session, user.id, "use", f"{store.name} {amount:,}시소")
+    return entry
+
+
+# ── 대시보드 집계 ────────────────────────────────────────
+def funnel(session: Session) -> list[dict]:
+    logs = session.exec(select(StepLog).order_by(StepLog.at)).all()
+    rows = []
+    for key, label in STEPS:
+        mine = [l for l in logs if l.step == key]
+        rows.append(dict(step=key, label=label, users=len({l.user_id for l in mine}), events=len(mine),
+                         first=mine[0].at if mine else None, last=mine[-1].at if mine else None))
+    return rows

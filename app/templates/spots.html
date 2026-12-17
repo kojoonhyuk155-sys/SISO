@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}야경명소 방문 적립{% endblock %}
+{% block wrapclass %}wide{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/explore.css">{% endblock %}
+{% block htmlattrs %}{{ tmap_attr() }}{% endblock %}
+{% block head %}{% include "_map_head.html" %}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="night-heading">
+  <a class="text-link" href="/app/events">{{ icon("back", 17) }} 이벤트</a>
+  <h1>야경명소 방문 적립</h1>
+</div>
+<div class="card row">
+  <div><b>오늘 {{ left }}회 남음</b><div class="muted">1곳 {{ pb.SPOT_SISO|won }}시소 · 하루 {{ pb.SPOT_DAILY_MAX }}곳 <span class="tag">가안</span></div></div>
+  <span class="pill siso">{{ user.balance|won }}시소</span>
+</div>
+<div class="night-map">
+<div id="map"></div>
+<div class="card list">
+  <h2>DDP에서 가까운 순</h2>
+  {% for s in spots %}
+  <a class="item" href="/app/spots/{{ s.id }}">
+    <div><b>{{ s.name }}</b>{% if s.id in done_ids %} <span class="tag blue">오늘 적립</span>{% endif %}
+      <div class="muted">{{ s.kind }} · {{ s.free }} · {{ '%.1f'|format(s.dist_m / 1000) }}km</div></div>
+    <span class="muted">›</span></a>
+  {% endfor %}
+</div>
+</div>
+<div class="muted night-source">자료: 서울시 야경명소 정보(OA-22579)</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const spots = {{ spots_json|safe }};
+const done = new Set({{ done_ids|tojson }});
+SisoMap.create('map', { center: [37.5671, 127.0095], zoom: 12 }).then((m) => {
+  m.pin([37.5671, 127.0095], '#1E2A4A', 'venue', 'DDP');
+  spots.forEach((s) => m.pin([s.lat, s.lng], done.has(s.id) ? '#98A2B3' : '#F59F00', 'spot', '')
+    .pop(`<b>${s.name}</b><br>${s.kind} · ${s.free}<br>${done.has(s.id) ? '오늘 적립 완료' : `<a href="/app/spots/${s.id}">방문 인증하기 ›</a>`}`));
+  m.legend([
+    { label: '야경명소(오늘 적립 가능)', swatch: SisoMap.pinSvg('#F59F00', 'spot') },
+    { label: '오늘 적립한 곳', swatch: SisoMap.pinSvg('#98A2B3', 'spot') },
+  ]);
+});</script>
+{% endblock %}

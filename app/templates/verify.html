@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}관람 QR 인증{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/verification.css">{% endblock %}
+{% block head %}<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>{% endblock %}
+{% block content %}
+{% from "components/_verification.html" import scanner_preview, verify_links %}
+{% from "components/_icons.html" import icon %}
+<h1>관람 QR 인증</h1>
+{{ verify_links("qr") }}
+{% if checkin %}
+<div class="alert ok">이미 인증했어요 ({{ checkin.at|hm }}). 애프터 이벤트가 진행 중이에요. 다시 인증하면 2시간이 새로 시작돼요.</div>
+{% endif %}
+<div id="msg"></div>
+
+<div class="card stack">
+  <h2>1. {{ event.name }} 관람 QR 스캔</h2>
+  <div id="reader"></div>
+  {{ scanner_preview() }}
+  <div class="scan-actions">
+    <button class="btn secondary" id="startScan">{{ icon("camera", 18) }} 카메라로 스캔</button>
+    <input type="file" id="qrFile" aria-label="QR 사진 찍어서 읽기" accept="image/*" capture="environment">
+  </div>
+  <button class="btn ghost" id="demoQr">데모 QR 코드 입력</button>
+  <div class="muted">실시간 스캔은 HTTPS(https://노트북IP:8443)나 노트북 화면에서만 켜져요. http로 접속했다면 'QR 사진 찍어서 읽기'나 '데모 QR 코드 입력'을 쓰세요.</div>
+  <div class="muted" id="qrState">스캔한 코드: 없음</div>
+</div>
+
+<div class="card stack">
+  <h2>2. 위치 확인 (행사장 1km 안)</h2>
+  <button class="btn secondary" id="geo">내 위치로 확인</button>
+  <button class="btn ghost" id="demoGeo">데모 위치(DDP) 사용</button>
+  <div class="muted" id="geoState">위치: 확인 전</div>
+</div>
+
+<button class="btn accent-btn" id="submit" disabled>인증 완료하기 {{ icon("arrow", 17) }}</button>
+{% endblock %}
+{% block scripts %}
+<script>
+const DEMO_QR = {{ event.qr_code|tojson }};
+let qr = null, pos = null, demoLoc = false, scanner = null;
+const $ = (id) => document.getElementById(id);
+const show = (text, kind) => { $('msg').innerHTML = `<div class="alert ${kind}">${text}</div>`; };
+const refresh = () => {
+  $('qrState').textContent = '스캔한 코드: ' + (qr || '없음');
+  $('geoState').textContent = '위치: ' + (demoLoc ? '데모 위치(DDP)' : pos ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}` : '확인 전');
+  $('submit').disabled = !(qr && (pos || demoLoc));
+};
+$('startScan').onclick = async () => {
+  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 데모 입력을 쓰세요.', 'bad'); return; }
+  try {
+    scanner = new Html5Qrcode('reader');
+    await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, async (text) => {
+      qr = text; refresh(); await scanner.stop(); show('QR을 읽었어요.', 'ok');
+    });
+  } catch (e) { show('카메라를 열 수 없어요(HTTPS가 아니거나 권한 거부). 데모 QR 코드 입력을 쓰세요.', 'bad'); }
+};
+$('qrFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 데모 입력을 쓰세요.', 'bad'); return; }
+  try { const text = await new Html5Qrcode('reader').scanFile(f, false); qr = text; refresh(); show('사진에서 QR을 읽었어요.', 'ok'); }
+  catch (err) { show('사진에서 QR을 찾지 못했어요. 더 가까이 찍거나 데모 입력을 쓰세요.', 'bad'); }
+};
+$('demoQr').onclick = () => { qr = DEMO_QR; refresh(); show('데모 QR 코드를 넣었어요.', 'info'); };
+$('geo').onclick = () => {
+  if (!navigator.geolocation) { show('이 브라우저는 위치를 지원하지 않아요. 데모 위치를 쓰세요.', 'bad'); return; }
+  navigator.geolocation.getCurrentPosition(
+    (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; demoLoc = false; refresh(); },
+    () => show('위치를 가져오지 못했어요(HTTPS가 아니거나 권한 거부). 데모 위치를 쓰세요.', 'bad'),
+    { enableHighAccuracy: true, timeout: 8000 });
+};
+$('demoGeo').onclick = () => { demoLoc = true; pos = null; refresh(); };
+$('submit').onclick = async () => {
+  $('submit').disabled = true;
+  const res = await fetch('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ qr, lat: pos?.lat, lng: pos?.lng, demo_location: demoLoc }) });
+  const data = await res.json();
+  if (data.ok) { show(data.message, 'ok'); setTimeout(() => location.href = '/map', 1200); }
+  else { show(data.message, 'bad'); $('submit').disabled = false; }
+};
+refresh();
+</script>
+{% endblock %}

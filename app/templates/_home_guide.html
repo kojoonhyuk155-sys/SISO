@@ -1,0 +1,21 @@
+<div class="card">
+  <div class="row"><h2>귀가 안내</h2><span class="muted">{{ guide.origin }} 기준</span></div>
+  {% if guide.drank %}
+  <div class="alert bad" style="margin-bottom:10px">오늘 주점 결제가 있어 따릉이는 안내하지 않아요. 음주 후에는 대중교통이나 택시로 귀가해 주세요.</div>
+  {% else %}
+  <div class="muted" style="margin-bottom:4px">가까운 따릉이 대여소</div>
+  {% for b in guide.bikes %}
+  <div class="row" style="padding:4px 0"><span>{{ b.name }} <span class="muted">{{ b.d }}m</span></span><b>{{ b.bikes }}대</b></div>
+  {% else %}
+  <div class="muted">따릉이 정보를 불러오지 못했어요.</div>
+  {% endfor %}
+  <div class="muted" style="font-size:12px;margin-bottom:10px">따릉이 {{ guide.bike_src }}{% if guide.bike_at %} · {{ guide.bike_at|hm }} 갱신{% endif %}</div>
+  {% endif %}
+  <div class="muted" style="margin-bottom:4px">{{ guide.station }}역 다음 열차</div>
+  {% for t in guide.trains %}
+  <div class="row" style="padding:4px 0"><span><span class="pill gray" style="font-size:11px;padding:2px 8px">{{ t.line }}</span> {{ t.heading.replace(' - ', ' · ') if t.heading else t.direction }}</span><b>{{ t.msg }}</b></div>
+  {% else %}
+  <div class="muted">도착 정보를 불러오지 못했어요.</div>
+  {% endfor %}
+  <div class="muted" style="font-size:12px;margin-top:4px">지하철 {{ guide.sub_src }}{% if guide.sub_at %} · {{ guide.sub_at|hm }} 갱신{% endif %} · 택시는 앱으로 호출 · 시소 교통 결제는 월렛 '교통에 쓰기'(모의)</div>
+</div>

@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}홈{% endblock %}
+{% block bodyclass %}home-page{% endblock %}
+{% block wrapclass %}wide{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/explore.css">{% endblock %}
+{% block htmlattrs %}{{ tmap_attr() }}{% endblock %}
+{% block head %}{% include "_map_head.html" %}{% endblock %}
+{% block content %}
+{% import "_event_sheet.html" as evs with context %}
+{% from "components/_icons.html" import icon %}
+<div class="page-heading">
+  <h1>시소 홈</h1>
+  <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }}</span>
+</div>
+<section class="card first-guide" id="firstGuide" hidden aria-labelledby="fgTitle">
+  <div class="row"><h2 id="fgTitle" style="margin:0">처음이면 이렇게 써요</h2><button type="button" class="a2hs-x" id="fgClose" aria-label="안내 닫기">✕</button></div>
+  <ol class="first-steps">
+    <li><b>관람 QR 인증</b><span>행사장 포스터 QR을 찍으면 끝난 뒤 2시간 페이백 +2%p</span></li>
+    <li><b>골목 가게에서 결제</b><span>지도에서 페이백률이 높은 한산한 가게를 골라요</span></li>
+    <li><b>영수증 인증</b><span>사장님이 확인하면 바로 시소가 쌓여요</span></li>
+    <li><b>시소 쓰기</b><span>제휴점 할인권, 따릉이·교통에 1시소 = 1원</span></li>
+  </ol>
+</section>
+<script>
+(function () {
+  var g = document.getElementById('firstGuide');
+  try { if (localStorage.getItem('siso_guide') === 'closed') return; } catch (e) { return; }
+  g.hidden = false;
+  document.getElementById('fgClose').addEventListener('click', function () { g.hidden = true; try { localStorage.setItem('siso_guide', 'closed'); } catch (e) { /* 무시 */ } });
+})();
+</script>
+<div class="home-overview">
+  <section class="card hero home-event" aria-labelledby="home-event-title">
+    <div class="home-event-copy">
+      <div class="muted home-event-label"><i></i>{{ '지금은 애프터 타임' if event_ended else '오늘의 행사' }}</div>
+      <h2 id="home-event-title">{{ event.name }}</h2>
+      <div class="muted">{% if event_ended %}{{ event.end_at|hm }} 행사 끝 · 관람 인증하면 2시간 동안 페이백 +2%p{% else %}{{ event.end_at|hm }} 종료 예정 · 끝난 뒤 2시간은 페이백 +2%p{% endif %} · 혼잡도 {{ level }}</div>
+      <div class="home-event-actions">
+        <a class="btn accent-btn" href="{{ '/#now' if after_left else '/verify' }}">{{ '혜택 지도 보기' if after_left else '관람 QR 인증 · +2%p' }} {{ icon("arrow", 17) }}</a>
+        {% if after_left %}<span class="heading-meta">{{ icon("clock", 17) }}<b id="countdown" data-end="{{ (checkin.at.timestamp() + 7200)|int }}">{{ after_left|remain }}</b></span>{% endif %}
+      </div>
+    </div>
+    <img class="home-event-image" src="/static/images/siso-night.webp" alt="">
+  </section>
+  <section class="card balance-card" aria-labelledby="home-wallet-title">
+    <div>
+      <h2 id="home-wallet-title" class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2>
+      <div class="balance-amount">{{ user.balance|won }} <span>시소</span></div>
+      <div class="muted">1시소 = 1원</div>
+    </div>
+    <div class="home-event-actions">
+      <a class="btn" href="/wallet#spend">시소 사용</a>
+      <a class="text-link" href="/wallet">월렛 보기 {{ icon("chevron", 16) }}</a>
+    </div>
+  </section>
+</div>
+{% if after_left %}
+<section class="card home-progress" aria-label="애프터 이벤트 결제 진행">
+  <div class="row"><b>애프터 이벤트 · 다른 매장 2곳 결제</b><span class="pill ok">+2%p 적용 중</span></div>
+  <progress max="2" value="{{ [progress.paid, 2]|min }}" aria-label="다른 매장 결제 횟수"></progress>
+  <div class="muted">2곳 중 {{ progress.paid }}곳 결제{% if progress.bonus_done %} · 1,000시소 보너스 받음{% else %} · 2곳이면 1,000시소 추가{% endif %} <span class="tag">가안</span></div>
+</section>
+{% endif %}
+<nav class="quick-actions" aria-label="빠른 메뉴">
+  {% for url, label, glyph in (('/verify', '관람 QR 인증', 'scan'), ('/receipt', '영수증 인증', 'receipt'), ('/#now', '혜택 지도', 'map'), ('/app/spots', '야경명소', 'moon')) %}
+  <a class="quick-action" href="{{ url }}"><span class="quick-icon">{{ icon(glyph, 23) }}</span><strong>{{ label }}</strong></a>
+  {% endfor %}
+</nav>
+
+<div class="page-heading" id="now"><h2>주변 페이백 지도</h2>
+  {% if after_left %}<span class="pill ok">애프터 {{ after_left|remain }} 남음</span>{% else %}<a class="pill gray" href="/verify">관람 인증하면 +2%p</a>{% endif %}
+</div>
+
+<div class="map-shell">
+<div class="map-toolbar">
+  <label class="map-category" for="mapCategory">{{ icon("map", 18) }} 유형
+    <select id="mapCategory">
+      <option value="">전체</option>
+      {% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="chips" role="group" aria-label="거리 필터">
+    <button type="button" class="fchip on" data-dist="0" aria-pressed="true">거리 전체</button>
+    <button type="button" class="fchip" data-dist="500" aria-pressed="false">500m</button>
+    <button type="button" class="fchip" data-dist="1000" aria-pressed="false">1km</button>
+  </div>
+  <a class="text-link map-spots-link" href="/app/spots">{{ icon("moon", 17) }} 야경명소 지도</a>
+</div>
+
+<div class="map-layout">
+<div id="homeMap" class="home-map"></div>
+
+<section class="card sheet" id="sheet">
+  <button class="sheet-handle" id="sheetBtn" aria-expanded="false"><i></i>
+    <span><b>가까운 제휴점 <span id="cnt">{{ rows|length }}곳</span></b><span class="muted" style="display:block">페이백률 높은 순 · 누르면 점포 상세</span></span>
+    <span class="muted" id="sheetTxt">목록 펼치기 ↑</span></button>
+  <div class="list" id="storeList">
+    {% for r in rows %}
+    <a class="item" href="/store/{{ r.id }}" data-cat="{{ r.category }}" data-dist="{{ r.dist_m }}" data-id="{{ r.id }}">
+      <span class="quick-icon">{{ icon("shop", 19) }}</span>
+      <div><b>{{ r.name }}</b><div class="muted">{{ r.alley }} · {{ r.category }}{% if r.franchise %} · 프랜차이즈{% endif %} · 행사장 {{ r.dist_m }}m</div>{% if r.slot and r.slot.bp > r.rate_bp and not r.slot.is_now %}<div class="slot-hint">{{ icon("clock", 13) }} {{ r.slot.start }}~{{ r.slot.end }} {{ r.slot.bp|pct }} 예상</div>{% endif %}</div>
+      <div style="text-align:right"><div class="rate">{{ r.rate_bp|pct }}</div>{% if r.best_bp > r.rate_bp %}<div class="muted">조건 충족 시 {{ r.best_bp|pct }}</div>{% endif %}</div>
+    </a>
+    {% endfor %}
+    <div class="muted" id="empty" style="display:none;padding:12px 0">조건에 맞는 제휴점이 없어요.</div>
+  </div>
+  <div class="muted" style="margin-top:8px;font-size:12px">사람이 덜 몰리는 골목일수록 높아요 · 조건(예약·크루·리뷰) 제외 · 핀을 누르면 점포·따릉이·열차 정보 · 따릉이 {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %} · 지하철 {{ sub_src }}{% if sub_at %} {{ sub_at|hm }}{% endif %}</div>
+</section>
+</div>
+</div>
+
+<div class="home-links">
+  <a class="card text-link" href="/app/events">{{ icon("calendar") }} 이벤트 {{ icon("chevron", 16) }}</a>
+  <a class="card text-link" href="/app/me">{{ icon("user") }} 내 활동 {{ icon("chevron", 16) }}</a>
+  <a class="card text-link" href="/wallet#transit">{{ icon("wallet") }} 따릉이·교통카드 {{ icon("chevron", 16) }}</a>
+</div>
+
+{% if recent %}
+<div class="card">
+  <div class="row"><h2>최근 시소</h2><a href="/wallet" class="muted">월렛 ›</a></div>
+  <div class="list">
+    {% for l in recent %}<div class="item"><span class="muted">{{ l.memo }}</span><b class="{{ 'plus' if l.amount > 0 else 'minus' }}">{{ '+' if l.amount > 0 }}{{ l.amount|won }}</b></div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="row"><h2>오늘 DDP 행사</h2><span class="muted">누르면 포스터·공지</span></div>
+  {% for e in ddp_today[:5] %}
+  <button type="button" class="ev-row ev-open" {{ evs.ev_attr(e) }}>{% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}<span class="ev-row-t"><b>{{ e.title }}</b><span class="muted">{{ e.kind }} · {{ e.start }} ~ {{ e.end }}</span></span><i class="ev-go" aria-hidden="true">›</i></button>
+  {% else %}
+  <div class="muted">오늘 진행 중인 DDP 행사 정보가 없어요.</div>
+  {% endfor %}
+  {% if ddp_next %}<div class="muted" style="margin-top:8px">예정: {% for e in ddp_next %}<a href="#" class="ev-open" {{ evs.ev_attr(e) }}>{{ e.title }}</a> ({{ e.start }}){{ ", " if not loop.last }}{% endfor %}</div>{% endif %}
+  <div class="muted" style="font-size:12px;margin-top:6px">{{ ev_src }}{% if ev_at %} · {{ ev_at|mdhm }} 갱신{% endif %} · DDP 혼잡도 '{{ level }}' ({{ source }})</div>
+</div>
+{% include "_event_sheet.html" %}
+{% endblock %}
+{% block scripts %}
+<script>
+const el = document.getElementById('countdown');
+if (el) {
+  const end = Number(el.dataset.end) * 1000;
+  const tick = () => {
+    const s = Math.max(0, Math.floor((end - Date.now()) / 1000));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60;
+    el.textContent = (h ? h + '시간 ' : '') + m + '분 ' + String(ss).padStart(2, '0') + '초 남음';
+    if (s === 0) location.reload();
+  };
+  tick(); setInterval(tick, 1000);
+}
+
+const rows = {{ rows_json|safe }};
+const ev = { lat: {{ event.lat }}, lng: {{ event.lng }}, r: {{ event.radius_m }}, name: {{ event.name|tojson }} };
+// 페이백률 4단계: 한 가지 색(주황)의 옅은→진한 단계
+const RAMP = ['#F9C9A9', '#F39A61', '#E8590C', '#A93D06'];
+const color = (bp) => bp >= 600 ? RAMP[3] : bp >= 450 ? RAMP[2] : bp >= 300 ? RAMP[1] : RAMP[0];
+const pct = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+const bikes = {{ bikes_json|safe }};
+const trains = {{ trains_json|safe }};
+const st = {{ station|tojson }};
+const tags = {};
+const sheet = document.getElementById('sheet'), sbtn = document.getElementById('sheetBtn');
+const filt = { cat: '', dist: 0 };
+
+// 지도는 홈 안에 있어서 아래 탭은 늘 홈이 선택돼요(지도 탭 없음).
+
+function applyFilter() {
+  let n = 0;
+  document.querySelectorAll('#storeList a.item').forEach((a) => {
+    const ok = (!filt.cat || a.dataset.cat === filt.cat) && (!filt.dist || Number(a.dataset.dist) <= filt.dist);
+    a.style.display = ok ? '' : 'none';
+    if (ok) n++;
+    a.classList.toggle('more', ok && n > 5);
+    const t = tags[a.dataset.id]; if (t) t.show(ok);
+  });
+  document.getElementById('cnt').textContent = n + '곳';
+  if (!sheet.classList.contains('up')) document.getElementById('sheetTxt').textContent = n > 5 ? `${n - 5}곳 더 보기 ↑` : '';
+  document.getElementById('empty').style.display = n ? 'none' : '';
+}
+function setSheet(up) {
+  sheet.classList.toggle('up', up);
+  document.body.classList.toggle('sheet-up', up);
+  sbtn.setAttribute('aria-expanded', up);
+  document.getElementById('sheetTxt').textContent = up ? '목록 접기 ↓' : '';
+  if (!up) applyFilter();
+}
+document.getElementById('mapCategory').addEventListener('change', (event) => {
+  filt.cat = event.target.value;
+  setSheet(true);
+  applyFilter();
+});
+const distanceButtons = document.querySelectorAll('.fchip[data-dist]');
+distanceButtons.forEach((button) => button.addEventListener('click', () => {
+  distanceButtons.forEach((option) => {
+    option.classList.toggle('on', option === button);
+    option.setAttribute('aria-pressed', option === button);
+  });
+  filt.dist = Number(button.dataset.dist);
+  applyFilter();
+}));
+applyFilter();
+
+// 끌어올리는 목록: 펼치면 지도는 줄고 목록 전체가 보임
+sbtn.addEventListener('click', () => {
+  const up = !sheet.classList.contains('up');
+  setSheet(up);
+  if (window.matchMedia('(max-width: 859px)').matches) {
+    (up ? sheet : document.getElementById('now')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
+let y0 = null;
+sbtn.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+sbtn.addEventListener('touchend', (e) => {
+  if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
+  if ((dy < -30 && !sheet.classList.contains('up')) || (dy > 30 && sheet.classList.contains('up'))) sbtn.click();
+});
+
+SisoMap.create('homeMap', { center: [ev.lat, ev.lng], zoom: 14 }).then((m) => {
+  m.circle([ev.lat, ev.lng], { radius: ev.r, stroke: '#1E2A4A', weight: 1.5, dash: true, fillOpacity: 0.03 });
+  m.pin([ev.lat, ev.lng], '#1E2A4A', 'venue', '').pop(`<b>${ev.name}</b><br>행사장 · 반경 1km 안이 애프터 대상`);
+  const bikeG = m.group(true);
+  bikes.forEach((b) => m.dot([b.lat, b.lng], { r: 4.5, fill: b.bikes > 0 ? '#2F9E44' : '#98A2B3', strokeWidth: 1.5 }, bikeG)
+    .pop(`<b>따릉이 ${b.name}</b><br>대여 가능 ${b.bikes}대 · DDP에서 ${b.dist_m}m<br><a href="/wallet#transit">시소로 이용권 결제 ›</a>`));
+  const tr = trains.map((t) => `${t.line} ${t.heading ? t.heading.replace(' - ', ' · ') : t.direction}: <b>${t.msg}</b>`).join('<br>') || '도착 정보 없음';
+  m.pin([st.lat, st.lng], '#0F766E', 'metro', '').pop(`<b>${st.name}역</b><br>${tr}`);
+  const storeG = m.group(true);
+  rows.forEach((r) => { tags[r.id] = m.tag([r.lat, r.lng], color(r.rate_bp), pct(r.rate_bp), r.rate_bp >= 450, storeG)
+    .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)}${r.after ? ' (애프터 포함)' : ''}<br><a href="/store/${r.id}">자세히 보기 ›</a>`); });
+  const ramp = `<span class="smap-ramp">${RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`;
+  m.legend([
+    { label: '제휴점 지금 페이백률 3% 미만 → 6% 이상', swatch: ramp, group: storeG },
+    { label: '따릉이 대여소', swatch: '<i style="background:#2F9E44;border-radius:50%"></i>', group: bikeG },
+    { label: '지하철역 · 행사장', swatch: SisoMap.pinSvg('#0F766E', 'metro') },
+  ]);
+  applyFilter();
+});
+</script>
+{% endblock %}

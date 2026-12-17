@@ -1,0 +1,133 @@
+{# 운영 보조(/ops)의 성과·정산 / 규칙·부정 방지 / 점포 점수 탭. 예전 운영자 대시보드(/admin)에서 옮겨 왔어요. #}
+{% if tab == "perf" %}
+<div class="card">
+      <div class="row"><h2 style="margin:0">성과 지표 <span class="tag">가안</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</h2><span class="muted">기획안 8</span></div>
+      <div class="admin-kpis">
+        {% macro tile(label, val, target, ok, sub) %}
+        <div class="t"><div class="g">{{ label }}</div><div class="v" style="color:{{ 'var(--muted)' if val == '-' else 'var(--ok)' if ok else 'var(--ink)' }}">{{ val }}</div><div class="g">{{ target }}{% if sub %} · {{ sub }}{% endif %}</div></div>
+        {% endmacro %}
+        {{ tile('골목 방문 전환율', '%.0f%%'|format(kpi.conversion.value * 100) if kpi.conversion.value is not none else '-', '목표 30%', kpi.conversion.value and kpi.conversion.value >= targets.conversion, kpi.conversion.num ~ '/' ~ kpi.conversion.den ~ '명') }}
+        {{ tile('골목 체류(중앙값)', ('%.0f분'|format(kpi.dwell.value)) if kpi.dwell.value is not none else '-', '목표 60분', kpi.dwell.value and kpi.dwell.value >= targets.dwell_min, kpi.dwell.n ~ '건') }}
+        {{ tile('저수요 시간대 방문 비중', '%.0f%%'|format(kpi.low_share.value * 100) if kpi.low_share.value is not none else '-', 'S ≥ 0.6 점포 결제', false, kpi.low_share.num ~ '/' ~ kpi.low_share.den ~ '건') }}
+        {{ tile('제휴점 야간 매출 변화', '+%.1f%%'|format(kpi.sales_change.value * 100) if kpi.sales_change.value else '-', '시드 기준선 대비 오늘', false, (kpi.sales_change.today|won) ~ '원') }}
+        {{ tile("시소 사용률", '%.0f%%'|format(kpi.use_rate.value * 100) if kpi.use_rate.value is not none else '-', '목표 50%', kpi.use_rate.value and kpi.use_rate.value >= targets.use_rate, (kpi.use_rate.used|won) ~ '/' ~ (kpi.use_rate.issued|won)) }}
+        {{ tile('제휴점 비용 대비 이익', ('%.1f배'|format(kpi.roi.value)) if kpi.roi.value is not none else '-', '목표 1.5배', kpi.roi.value and kpi.roi.value >= targets.roi, '신규 고객 ' ~ (('%.0f%%'|format(kpi.roi.new_share * 100)) if kpi.roi.new_share is not none else '-')) }}
+      </div>
+      <div class="muted" style="margin-top:8px">전환율 = 인증 후 2시간 안에 1km 제휴점 결제한 인증자 ÷ 인증자. 비용 대비 이익 = 신규 고객(가게 첫 방문) 결제 × (1 − 변동비 60%) ÷ 점포 부담(기본·행동·직접 + 수수료). 본전 기준: 앱 결제 중 신규 고객 {{ (break_even[0] * 100)|int }}~{{ (break_even[1] * 100)|int }}%.</div>
+</div>
+<div class="cols3" id="budget" style="margin-top:14px">
+  <div class="card">
+    <h2>오늘 가산 예산</h2>
+    {% set pctv = (spent / budget * 100) if budget else 0 %}
+    <div class="big">{{ spent|won }} <span style="font-size:15px;color:var(--muted)">/ {{ budget|won }}시소</span></div>
+    <div class="bar" style="margin:8px 0"><i style="width:{{ [pctv,100]|min }}%;background:{{ 'var(--bad)' if pctv >= 90 else 'var(--brand)' }}"></i></div>
+    <div class="muted">소진 {{ '%.1f'|format(pctv) }}% · 넘으면 가산 없이 기본만 지급</div>
+    <form method="post" action="/admin/budget" class="row" style="margin-top:8px"><input name="budget" value="{{ budget }}" inputmode="numeric" aria-label="하루 가산 예산"><button class="btn small">변경</button></form>
+  </div>
+  <div class="card">
+    <h2>재원별 지급 (누적)</h2>
+    {% set ftot = funding.values()|sum %}
+    {% for k, label in funders.items() %}
+    <div style="margin:6px 0"><div class="row" style="font-size:14px"><span>{{ label }}</span><b>{{ funding[k]|won }}</b></div>
+      <div class="bar"><i style="width:{{ (funding[k] / ftot * 100) if ftot else 0 }}%;background:#3D5AD6"></i></div></div>
+    {% endfor %}
+    <div class="muted">합계 {{ ftot|won }}시소 · 구성 비율대로 나눈 값</div>
+  </div>
+  <div class="card">
+    <h2>점포 월 가산 상한 사용</h2>
+    {% for r in rows|sort(attribute='month_bonus', reverse=True) %}{% if loop.index <= 6 %}
+    <div style="margin:5px 0"><div class="row" style="font-size:13px"><span>{{ r.store.name }}</span><span class="muted">{{ r.month_bonus|won }} / {{ r.store.monthly_bonus_cap|won }}</span></div>
+      <div class="bar" style="height:6px"><i style="width:{{ [100, r.month_bonus / r.store.monthly_bonus_cap * 100]|min if r.store.monthly_bonus_cap else 0 }}%;background:var(--brand)"></i></div></div>
+    {% endif %}{% endfor %}
+  </div>
+</div>
+
+<div class="card" style="overflow-x:auto">
+    <div class="row"><h2 style="margin:0">정산 (이번 달, 월 1회 · 1원 = 1원)</h2>
+      <form method="post" action="/admin/fee" class="row" style="gap:6px"><span class="muted">수수료 1.5%</span>
+        <button name="waived" value="{{ '0' if fee_waived else '1' }}" class="btn small {{ 'secondary' if fee_waived else '' }}">{{ '시범 4주 면제 중 → 받기' if fee_waived else '받는 중 → 면제' }}</button></form></div>
+    <table style="margin-top:8px">
+      <tr><th>점포</th><th class="num">SISO 경유 매출</th><th class="num">지급 부담분(정산 계정 적립)</th><th class="num">다른 점포 시소 사용 보전</th><th class="num">수수료</th><th class="num">차액</th></tr>
+      {% for s in settle %}<tr><td>{{ s.store.name }}</td><td class="num">{{ s.sales|won }}</td><td class="num">{{ s.burden|won }}</td><td class="num">{{ s.redeemed|won }}</td><td class="num">{{ s.fee|won }}</td><td class="num {{ 'plus' if s.net > 0 else 'minus' if s.net < 0 }}">{{ s.net|won }}</td></tr>{% endfor %}
+      <tr class="total"><td>합계</td><td class="num">{{ settle|sum(attribute='sales')|won }}</td><td class="num">{{ settle|sum(attribute='burden')|won }}</td><td class="num">{{ settle|sum(attribute='redeemed')|won }}</td><td class="num">{{ settle|sum(attribute='fee')|won }}</td><td class="num">{{ settle|sum(attribute='net')|won }}</td></tr>
+    </table>
+    <div class="muted" style="margin-top:6px">점포 부담분(기본·행동·직접 가산)은 정산 계정에 쌓고, 다른 점포에서 받은 시소로 결제된 금액은 월 1회 보전해요. 차액 = 보전 − 부담 − 수수료.</div>
+</div>
+<div class="cols">
+  <div class="card">
+    <div class="row"><h2>단계별 전환</h2><span class="pill">접속 기기 {{ user_count }}대</span></div>
+    <table>
+      <tr><th>단계</th><th class="num">이용자</th><th class="num">횟수</th><th class="num">이전 대비</th><th class="num">첫 단계 대비</th><th>마지막</th></tr>
+      {% for f in funnel %}
+      <tr><td>{{ loop.index }}. {{ f.label }}</td><td class="num">{{ f.users }}</td><td class="num">{{ f.events }}</td>
+        <td class="num">{{ '%.0f%%'|format(f.from_prev) if f.from_prev is not none else '-' }}</td>
+        <td class="num">{{ '%.0f%%'|format(f.from_top) if f.from_top is not none else '-' }}</td><td>{{ f.last|hm }}</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h2>정산 요약 (누적)</h2>
+    <table>
+      <tr><td>영수증 제출 / 대기 / 승인</td><td class="num">{{ totals.submitted }} / {{ totals.pending }} / {{ totals.approved }}</td></tr>
+      <tr><td>승인 결제액</td><td class="num">{{ totals.amount|won }}원</td></tr>
+      <tr><td>시소 지급(적립·보너스·명소)</td><td class="num">{{ totals.issued|won }}</td></tr>
+      <tr><td>시소 사용(할인권)</td><td class="num">{{ totals.used|won }}</td></tr>
+      <tr><td>환불 회수</td><td class="num">{{ totals.clawed|won }}</td></tr>
+    </table>
+  </div>
+</div>
+
+
+{% elif tab == "rules" %}
+<form class="card" id="rules" method="post" action="/admin/rules">
+  <div class="row"><h2 style="margin:0">규칙 관리 <span class="tag">가안</span></h2><span class="muted">바꾸면 바로 모든 화면에 반영 · bp는 0.01%</span></div>
+  {% if rule_err %}<div class="alert bad" style="margin-top:8px">{{ rule_err }}</div>{% endif %}
+  <div class="rules" style="margin-top:6px">
+    {% for k, f in rule_fields.items() %}
+    <div><label for="r_{{ k }}">{{ f[0] }} {% if f[1] %}<span class="muted">({{ f[1] }}{% if f[1] == 'bp' %} = {{ rules_vals[k]|pct }}{% endif %})</span>{% endif %}</label>
+      <input id="r_{{ k }}" name="{{ k }}" value="{{ rules_vals[k] }}" inputmode="decimal"></div>
+    {% endfor %}
+  </div>
+  <div class="row" style="margin-top:12px;justify-content:flex-start;gap:8px">
+    <button class="btn small">저장하고 반영</button>
+    <button class="btn ghost small" name="action" value="reset" onclick="return confirm('기획안 가안 값으로 되돌릴까요?')">기획안 값으로 되돌리기</button>
+  </div>
+</form>
+
+
+<div class="card">
+    <h2>부정 방지</h2>
+    <div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:6px;margin-bottom:8px">
+      {% for k in ('승인번호 중복', '환불 회수', '1km 밖 인증', '잘못된 QR', '짧은 시간 연속 제출') %}<span class="pill {{ 'bad' if fraud.counts.get(k) else 'gray' }}">{{ k }} {{ fraud.counts.get(k, 0) }}</span>{% endfor %}
+    </div>
+    <table>
+      {% for f in fraud['items'] %}<tr><td style="white-space:nowrap">{{ f.at|hm }}</td><td>{{ f.user }}</td><td><b>{{ f.kind }}</b><div class="muted">{{ f.detail }}</div></td></tr>
+      {% else %}<tr><td class="muted">의심 기록이 없어요.</td></tr>{% endfor %}
+    </table>
+  </div>
+
+{% elif tab == "stores" %}
+<div class="card" id="stores" style="overflow-x:auto">
+  <h2>점포별 S와 페이백률</h2>
+  <table>
+    <tr><th>점포</th><th>골목</th><th>매출 근거 상권</th><th class="num">A</th><th class="num">B</th><th class="num">C</th><th class="num">S</th><th class="num">평소</th><th class="num">애프터</th><th class="num">승인</th></tr>
+    {% for r in rows|sort(attribute='sc.s', reverse=True) %}
+    <tr>
+      <td><a href="/owner?store={{ r.store.id }}">{{ r.store.name }}</a>{% if r.store.is_franchise %} <span class="muted">F</span>{% endif %}{% if r.sc.full %} <span class="tag">만석</span>{% endif %}</td>
+      <td>{{ r.store.alley }}</td><td class="muted">{{ r.store.sales_area or '기획안 예시' }}</td>
+      <td class="num">{{ '%.2f'|format(r.sc.a) }}</td><td class="num">{{ '%.2f'|format(r.sc.b) }}</td><td class="num">{{ '%.2f'|format(r.sc.c) }}</td>
+      <td class="num"><b>{{ '%.2f'|format(r.sc.s) }}</b></td><td class="num">{{ r.normal|pct }}</td><td class="num">{{ r.after|pct }}</td><td class="num">{{ r.receipts }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>최근 단계 기록</h2>
+  <table>
+    <tr><th>시각</th><th>이용자</th><th>단계</th><th>내용</th></tr>
+    {% for l in step_logs %}<tr><td>{{ l.at|mdhm }}</td><td>{{ users.get(l.user_id, "#" ~ l.user_id) }}</td><td>{{ STEP_LABELS.get(l.step, l.step) }}</td><td class="muted">{{ l.detail or '' }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">아직 기록이 없어요.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}

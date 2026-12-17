@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}시소 월렛{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<h1>시소 월렛</h1>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<div class="card balance-card">
+  <div>
+    <h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2>
+    <div class="balance-amount">{{ user.balance|won }} <span>시소</span></div>
+    <div class="muted">누적 적립 {{ earned|won }} · 사용 {{ used|won }} · 환불로 회수 {{ clawed|won }}</div>
+  </div>
+  <a class="btn accent-btn" href="#spend">시소 사용 {{ icon("arrow", 17) }}</a>
+</div>
+
+<div class="card">
+  <div class="grid2">
+    <div><div class="muted">이번 달 적립</div><div class="rate plus">+{{ summary.month_earned|won }}</div></div>
+    <div><div class="muted">이번 달 사용</div><div class="rate minus">−{{ summary.month_used|won }}</div></div>
+  </div>
+  <div class="kv" style="margin-top:12px">
+    <dt>유효기간</dt><dd>적립일로부터 1년 <span class="tag">가안</span></dd>
+    <dt>가장 빠른 만료</dt><dd>{{ summary.next_expiry.strftime('%Y.%m.%d') if summary.next_expiry else '-' }}</dd>
+    <dt>30일 안 만료 예정</dt><dd>{% if summary.expiring_soon %}<span class="minus">{{ summary.expiring_soon|won }}시소</span>{% else %}없음{% endif %}</dd>
+  </div>
+  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 제휴점 할인권과 교통(모의)에 쓸 수 있어요.</div>
+</div>
+
+<form class="card" id="spend" action="/wallet/use" method="post">
+  <h2>제휴점 할인권으로 쓰기 (모의)</h2>
+  <label for="ws">사용할 점포</label>
+  <select name="store_id" id="ws">{% for s in stores %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select>
+  <label for="wa">할인권 금액</label>
+  <select name="amount" id="wa">{% for a in (1000, 2000, 3000, 5000) %}<option value="{{ a }}" {{ 'disabled' if a > user.balance }}>{{ a|won }}원{{ ' (잔액 부족)' if a > user.balance }}</option>{% endfor %}</select>
+  <div style="height:12px"></div>
+  <button class="btn accent-btn" {{ 'disabled' if user.balance < 1000 }}>할인권 사용</button>
+  <div class="muted" style="margin-top:8px">A점포에서 받은 시소를 B점포에서 써도, 할인분은 SISO 정산 계정이 B점포에 보전해요(시범은 모의 정산).</div>
+</form>
+
+<section class="card" id="transit">
+  <div class="row"><h2 style="margin:0">교통에 쓰기</h2><span class="tag">시연용 모의 결제</span></div>
+  <div class="muted" style="margin:4px 0 10px">지금은 시연용 모의 결제예요. 실제 교통 결제는 시범 운영 뒤 카드사 캐시백 방식으로 붙여요(기획안). 이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
+  {% if code %}<div class="alert ok tr-code">모의 이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
+
+  <div class="tr-block">
+    <div class="row"><b>🚲 따릉이</b><a class="btn ghost small" href="{{ bike_site }}" target="_blank" rel="noopener">따릉이 앱 열기 ↗</a></div>
+    {% if not drank %}
+    <div class="muted" style="margin:2px 0 6px">DDP 가까운 대여소 · {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %}</div>
+    {% for b in near_bikes %}<div class="tr-row"><span>{{ b.name }} <span class="muted">{{ b.dist_m }}m</span></span><b class="{{ '' if b.bikes else 'muted' }}">{{ b.bikes }}대</b></div>{% else %}<div class="muted">대여소 정보를 불러오지 못했어요.</div>{% endfor %}
+    {% endif %}
+    {% if drank %}
+    <div class="alert bad" style="margin:8px 0 0">오늘 주점 결제가 있어 따릉이는 시소로 결제할 수 없어요. 술을 마신 날은 지하철·버스·택시로 귀가해 주세요.</div>
+    {% else %}
+    <form method="post" action="/wallet/transit/pay" class="grid2" style="margin-top:8px">
+      <button class="btn secondary" name="item" value="bike1" {{ 'disabled' if user.balance < 1000 }}>1시간권 1,000시소</button>
+      <button class="btn secondary" name="item" value="bike2" {{ 'disabled' if user.balance < 2000 }}>2시간권 2,000시소</button>
+    </form>
+    <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 결제하면 모의 이용권 번호가 나오고, 실제 대여는 따릉이 앱에서 해요.</div>
+    {% endif %}
+  </div>
+
+  <div class="tr-block">
+    <b>💳 교통카드 등록 (모의)</b>
+    {% if card %}
+    <div class="tr-row" style="margin-top:6px"><span>{{ card.card_type }} · {{ card.nickname }} <span class="muted">****{{ card.last4 }}</span></span>
+      <form method="post" action="/wallet/transit/auto"><input type="hidden" name="on" value="{{ '0' if card.auto_pay else '1' }}"><button class="btn small {{ 'ok' if card.auto_pay else 'ghost' }}">{{ '자동 차감 켜짐' if card.auto_pay else '자동 차감 꺼짐' }}</button></form></div>
+    <div class="muted" style="font-size:12px">지하철(서울 구간 기본 1,550원)·서울 시내버스(1,500원) 탈 때 시소에서 먼저 차감(모의). 서울 밖 구간은 차감하지 않아요.</div>
+    <details style="margin-top:6px"><summary class="muted">다른 카드로 바꾸기</summary>{% endif %}
+    <form method="post" action="/wallet/transit/card" class="tr-card">
+      <select name="card_type" aria-label="카드 종류">{% for t in card_types %}<option>{{ t }}</option>{% endfor %}</select>
+      <input name="nickname" placeholder="별칭 (예: 출근 카드)" maxlength="20">
+      <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
+      <button class="btn small">등록</button>
+    </form>
+    <div class="muted" style="font-size:12px">카드 번호 전체는 받지도 저장하지도 않아요. 끝 4자리로만 구분해요.</div>
+    {% if card %}</details>{% endif %}
+  </div>
+
+  <div class="tr-block">
+    <b>🌿 기후동행카드 단기권 (모의 충전)</b>
+    <div class="muted" style="margin:2px 0 6px">1·2·3·5·7일권, 여행객·단기 방문자용, 서울 지하철·버스</div>
+    <form method="post" action="/wallet/transit/pay" class="tr-pass">
+      {% for k in ('climate1', 'climate2', 'climate3', 'climate5', 'climate7') %}<button class="btn ghost small" name="item" value="{{ k }}" {{ 'disabled' if user.balance < fares[k][1] }}>{{ fares[k][0][-2:] }} {{ fares[k][1]|won }}{% if k not in fare_ok %} <span class="tag">가안</span>{% endif %}</button>{% endfor %}
+    </form>
+    <div class="muted" style="font-size:12px">2026.10.1부터 서울 지하철·인천공항 하차·서울 시내·마을·심야버스에서 써요(경기도 제외). <b>따릉이는 포함되지 않아요.</b> 30일권 선불 충전만 2026.8.31에 끝났고 단기권은 계속 운영해요. 7일권 20,000원만 공식 확인, 나머지 가격은 가안이에요.<br>출처: 서울시 미디어허브 기후동행카드 Q&amp;A(2026.8.12, 9.17 수정) · 서울시 교통 누리집 기후동행카드 FAQ</div>
+  </div>
+
+  <div class="tr-block">
+    <b>시소 쓰는 곳</b>
+    <div class="chips" style="flex-wrap:wrap;padding:6px 0 0">
+      <span class="chip">제휴점 할인권</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip" style="opacity:.6">제휴 택시 · 준비 중</span>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:4px">1시소 = 1원 · 현금 환급 불가</div>
+  </div>
+</section>
+
+{% include "_home_guide.html" %}
+
+<div class="card list">
+  <h2>내역</h2>
+  {% for l in ledger %}
+  <div class="item"><div><div>{{ l.memo }}</div><div class="muted">{{ l.at|mdhm }}</div></div><b class="{{ 'plus' if l.amount > 0 else 'minus' }}">{{ '+' if l.amount > 0 }}{{ l.amount|won }}</b></div>
+  {% else %}
+  <div class="muted">아직 내역이 없어요.</div>
+  {% endfor %}
+</div>
+{% endblock %}

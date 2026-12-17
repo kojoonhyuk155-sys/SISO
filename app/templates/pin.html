@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}PIN 확인{% endblock %}
+{% block content %}
+<h1>점주·운영 화면</h1>
+{% if err %}<div class="alert bad">PIN이 맞지 않아요.</div>{% endif %}
+<form class="card" method="post" action="/pin">
+  <label for="pin">PIN</label>
+  <input type="password" name="pin" id="pin" inputmode="numeric" autofocus required>
+  <input type="hidden" name="next" value="{{ next }}">
+  <div style="height:12px"></div>
+  <button class="btn">들어가기</button>
+</form>
+{% endblock %}

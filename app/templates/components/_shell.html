@@ -1,0 +1,28 @@
+{% from "components/_icons.html" import icon, mark %}
+{% macro nav_link(href, label, glyph, active=false) %}
+<a href="{{ href }}"{% if active %} class="on" aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
+{% endmacro %}
+{% macro shell(path, staff_page, laptop=false) %}
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="logo" href="/" aria-label="SISO 홈"><span class="logo-mark">{{ mark() }}</span><span>SISO</span></a>
+    <nav class="role-nav" aria-label="서비스 전환">
+      {{ nav_link("/", "고객 앱", "user", not staff_page) }}
+      {{ nav_link("/owner", "사장님", "shop", path.startswith("/owner")) }}
+      {% if laptop %}{{ nav_link("/ops", "운영", "grid", path.startswith("/ops")) }}{% endif %}
+    </nav>
+    <span class="site-mode"><i></i>시연 모드</span>
+  </div>
+</header>
+{% if not staff_page %}
+<div class="nav-shell">
+  <nav class="nav" aria-label="이용자 메뉴">
+    {{ nav_link("/", "홈", "home", path == "/" or path == "/app" or path.startswith("/store") or path.startswith("/map")) }}
+    {{ nav_link("/app/events", "이벤트", "star", path.startswith("/app/events")) }}
+    {{ nav_link("/verify", "인증", "scan", path.startswith("/verify") or path.startswith("/receipt")) }}
+    {{ nav_link("/wallet", "월렛", "wallet", path.startswith("/wallet")) }}
+    {{ nav_link("/app/me", "마이", "user", path.startswith("/app/me") or path.startswith("/app/spots")) }}
+  </nav>
+</div>
+{% endif %}
+{% endmacro %}

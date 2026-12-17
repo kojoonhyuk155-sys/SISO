@@ -1,0 +1,13 @@
+{# 미니맵: 가게 위치, 행사장과 반경 1km, (사장님 화면) 근처 행사. store, event 필요, near 선택 #}
+<div id="miniMap" class="mini-map"></div>
+<script>
+SisoMap.create('miniMap', { center: [{{ store.lat }}, {{ store.lng }}], zoom: 15 }).then((m) => {
+  const ev = [{{ event.lat }}, {{ event.lng }}], st = [{{ store.lat }}, {{ store.lng }}];
+  m.circle(ev, { radius: {{ event.radius_m }}, stroke: '#1E2A4A', weight: 1.5, dash: true, fillOpacity: 0.03 });
+  m.pin(ev, '#1E2A4A', 'venue', '').pop({{ (event.name ~ ' · 행사장')|tojson }});
+  {% for e in (near or []) %}{% if e.lat and e.lng %}m.pin([{{ e.lat }}, {{ e.lng }}], '#7048E8', 'event', '').pop({{ ('<b>' ~ (e.title|e) ~ '</b><br>' ~ (e.place|e))|tojson }});
+  {% endif %}{% endfor %}
+  m.pin(st, '#E8590C', 'store', {{ store.name|tojson }});
+  m.fit([st, ev], 36);
+});
+</script>

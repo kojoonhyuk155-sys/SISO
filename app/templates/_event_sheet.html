@@ -1,0 +1,48 @@
+﻿{# 행사 상세 시트: .ev-open[data-ev] 를 누르면 포스터·날짜·장소·요금·대상과 공식 링크를 보여 준다.
+   포스터는 문화행사 API의 원본 이미지 주소를 그대로 불러온다(저장·재배포하지 않음). 링크는 http(s)만, 새 탭 + noopener. #}
+{% macro ev_attr(e) %}data-ev="{{ dict(title=e.title, start=e.start, end=e.end, place=e.place, kind=e.kind, fee=e.fee or e.free or '', target=e.target or '', org=e.org or '', time=e.time or '', poster=e.poster or '', org_link=e.org_link or '', portal=e.portal or '')|tojson|forceescape }}"{% endmacro %}
+<dialog class="ev-sheet" id="evSheet" aria-labelledby="evTitle">
+  <form method="dialog" class="ev-close-f"><button class="ev-close" aria-label="닫기">✕</button></form>
+  <div class="ev-poster" id="evPoster"></div>
+  <div class="ev-body">
+    <span class="chip" id="evKind"></span>
+    <h2 id="evTitle"></h2>
+    <dl class="kv" id="evKv"></dl>
+    <div class="ev-links">
+      <a class="btn" id="evOrg" target="_blank" rel="noopener noreferrer">공식 공지 보기 ↗</a>
+      <a class="btn secondary" id="evPortal" target="_blank" rel="noopener noreferrer">문화포털에서 보기 ↗</a>
+    </div>
+    <div class="muted" id="evNone" hidden>공식 링크 정보가 없어요.</div>
+    <div class="muted ev-src">서울시 문화행사 정보(OA-15486) · 포스터·내용의 권리는 주최 측에 있어요</div>
+  </div>
+</dialog>
+<script>
+(function () {
+  var dlg = document.getElementById('evSheet'); if (!dlg) return;
+  var web = function (u) { return /^https?:\/\//.test(u || '') ? u : ''; };
+  function text(el, t) { el.textContent = t || ''; }
+  function fallback(box, e) { box.innerHTML = ''; var d = document.createElement('div'); d.className = 'ev-ph'; d.innerHTML = '<span>SISO</span><b></b>'; d.querySelector('b').textContent = e.title; box.appendChild(d); }
+  function open(e) {
+    var box = document.getElementById('evPoster');
+    if (web(e.poster)) {
+      box.innerHTML = ''; var img = new Image(); img.alt = e.title + ' 포스터'; img.referrerPolicy = 'no-referrer'; img.loading = 'eager';
+      img.onerror = function () { fallback(box, e); }; img.src = e.poster; box.appendChild(img);
+    } else fallback(box, e);
+    text(document.getElementById('evTitle'), e.title); text(document.getElementById('evKind'), e.kind);
+    document.getElementById('evKind').hidden = !e.kind;
+    var kv = document.getElementById('evKv'); kv.innerHTML = '';
+    [['날짜', e.start === e.end ? e.start : e.start + ' ~ ' + e.end], ['시간', e.time], ['장소', e.place], ['요금', e.fee], ['대상', e.target], ['주최', e.org]]
+      .forEach(function (p) { if (!p[1]) return; var dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = p[0]; dd.textContent = p[1]; kv.appendChild(dt); kv.appendChild(dd); });
+    var any = false;
+    [['evOrg', e.org_link], ['evPortal', e.portal]].forEach(function (p) { var a = document.getElementById(p[0]), u = web(p[1]); a.hidden = !u; if (u) { a.href = u; any = true; } else a.removeAttribute('href'); });
+    document.getElementById('evNone').hidden = any;
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('.ev-open'); if (!t) return;
+    ev.preventDefault();
+    try { open(JSON.parse(t.dataset.ev)); } catch (err) { /* 자료가 깨지면 아무것도 안 함 */ }
+  });
+  dlg.addEventListener('click', function (ev) { if (ev.target === dlg) dlg.close(); });  // 바깥 누르면 닫기
+})();
+</script>

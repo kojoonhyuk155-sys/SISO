@@ -1,0 +1,27 @@
+{% from "components/_icons.html" import icon %}
+{% macro scanner_preview() %}
+<div class="qr-scan-preview">
+  <div class="qr-scan-frame">
+    <span class="qr-scan-corner tl"></span><span class="qr-scan-corner tr"></span>
+    <span class="qr-scan-corner bl"></span><span class="qr-scan-corner br"></span>
+    <svg class="qr-scan-symbol" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+      <rect x="3" y="3" width="9" height="9" rx=".8"/><rect x="20" y="3" width="9" height="9" rx=".8"/><rect x="3" y="20" width="9" height="9" rx=".8"/>
+      <path d="M7 7h1v1H7zM24 7h1v1h-1zM7 24h1v1h-1zM16 3v5m0 4v4h4m-17 0h5m4 0v2m4 3v8m4-9h5v5h4v4h-9v-4m9-9v4"/>
+    </svg>
+  </div>
+  <p class="muted">현장 포스터의 QR을 점선 영역에 맞춰 주세요.</p>
+</div>
+{% endmacro %}
+{% macro receipt_steps(stage) %}
+<ol class="receipt-steps" aria-label="영수증 인증 진행 단계">
+  {% for label in ("촬영", "정보 확인", "점주 승인", "적립 완료") %}
+  <li{% if loop.index <= stage %} class="on"{% endif %}{% if loop.index == stage %} aria-current="step"{% endif %}>{{ loop.index }}. {{ label }}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+{% macro verify_links(path) %}
+<nav class="verify-links" aria-label="인증 방법">
+  <a href="/verify"{% if path == "qr" %} aria-current="page"{% endif %}>{{ icon("scan") }} 관람 QR 인증</a>
+  <a href="/receipt"{% if path == "receipt" %} aria-current="page"{% endif %}>{{ icon("receipt") }} 영수증 인증</a>
+</nav>
+{% endmacro %}

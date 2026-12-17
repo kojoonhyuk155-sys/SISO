@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}내 활동{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="page-heading"><h1>내 활동</h1><span class="heading-meta">{{ icon("user", 18) }} {{ user.name }}</span></div>
+<div class="card balance-card">
+  <div><h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2><div class="balance-amount">{{ user.balance|won }} <span>시소</span></div></div>
+  <a class="btn secondary" href="/wallet">월렛 보기 {{ icon("chevron", 17) }}</a>
+</div>
+
+<div class="grid2" style="margin-bottom:14px">
+  <div class="card" style="margin:0"><div class="muted">관람 인증</div><div class="big">{{ act.checkins|length }}</div></div>
+  <div class="card" style="margin:0"><div class="muted">영수증 인증</div><div class="big">{{ act.receipts|length }}</div></div>
+</div>
+
+<div class="card">
+  <h2>골목 체류</h2>
+  {% for s in act.stays %}
+  <div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)">
+    <div><b>{{ s.checkin.at|hm }} 인증 → {{ s.last|hm }} 마지막 결제</b><div class="muted">{{ s.n }}곳 결제</div></div>
+    <b>{{ s.minutes }}분</b></div>
+  {% else %}
+  <div class="muted">관람 인증 뒤 결제한 기록이 생기면 체류 시간이 보여요.</div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>방문한 골목</h2>
+  {% for a, n in act.alleys %}<span class="chip" style="font-size:14px;color:var(--ink)">{{ a }} · {{ n }}회</span>{% else %}<div class="muted">아직 없어요.</div>{% endfor %}
+</div>
+
+<div class="card list">
+  <h2>예약</h2>
+  {% for r in act.reservations %}
+  <div class="item"><div><b>{{ act.stores[r.store_id].name }}</b><div class="muted">{{ r.visit_at|mdhm }} · {{ r.party_size }}명</div></div>
+    <span class="pill {{ 'ok' if r.status == 'visited' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약됨','visited':'방문','cancelled':'취소'}[r.status] }}</span></div>
+  {% else %}<div class="muted">예약 내역이 없어요.</div>{% endfor %}
+</div>
+
+<div class="card list">
+  <h2>명소 방문</h2>
+  {% for v in act.visits %}
+  <div class="item"><div><b>{{ v.spot_name }}</b><div class="muted">{{ v.at|mdhm }}{{ ' · 데모 위치' if v.demo_location }}</div></div><b class="plus">+{{ v.siso|won }}</b></div>
+  {% else %}<div class="muted">명소 방문 적립 내역이 없어요. <a href="/app/spots">명소 보기</a></div>{% endfor %}
+</div>
+
+<div class="card list">
+  <h2>관람 인증</h2>
+  {% for c in act.checkins[:10] %}
+  <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '데모 위치' if c.demo_location else '위치 확인' }}</span></div>
+  {% else %}<div class="muted">아직 없어요.</div>{% endfor %}
+</div>
+<p class="me-staff-links">시연용 · <a href="/owner">사장님 화면</a>{% if is_laptop(request) %} · <a href="/ops">운영 (노트북 전용)</a>{% endif %}</p>
+{% endblock %}

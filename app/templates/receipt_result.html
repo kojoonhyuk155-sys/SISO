@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}적립 결과{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/verification.css">{% endblock %}
+{% block content %}
+{% from "components/_verification.html" import receipt_steps %}
+{% from "components/_icons.html" import icon %}
+<h1>적립 결과</h1>
+{{ receipt_steps(4 if r.status == 'approved' else 3 if r.status == 'pending' else 2) }}
+<div class="card stack receipt-result">
+  {% if r.status == 'pending' %}
+    <span class="pill warn" style="align-self:center">점주 승인 대기</span>
+    <div class="status-big">{{ store.name }}에서 확인 중이에요</div>
+    <div class="muted">사장님이 확인하면 바로 적립되고, 이 화면도 자동으로 바뀌어요. 따로 받으러 갈 곳은 없어요.</div>
+    <div class="formula" style="color:var(--muted)">{{ r.amount|won }}원 × {{ r.rate_bp|pct }} = 예정 {{ (r.amount * r.rate_bp // 10000)|won }}시소</div>
+  {% elif r.status == 'approved' %}
+    <span class="result-icon">{{ icon("check", 25) }}</span>
+    <span class="pill ok" style="align-self:center">승인 · 적립 완료</span>
+    <div class="formula">{{ r.amount|won }}원 × {{ (rate.base_bp if r.base_only_reason else r.rate_bp)|pct }} = <span style="color:var(--siso)">{{ r.siso|won }}시소</span></div>
+    {% if r.multi_bonus %}<div class="alert ok">애프터 이벤트 2곳 이상 결제 보너스 +{{ r.multi_bonus|won }}시소</div>{% endif %}
+    {% if r.base_only_reason %}<div class="alert bad">{{ r.base_only_reason }}</div>{% endif %}
+    <a class="btn" href="/wallet">월렛에서 확인</a>
+  {% elif r.status == 'rejected' %}
+    <span class="pill bad" style="align-self:center">거절</span>
+    <div class="status-big">점주가 영수증을 확인하지 못했어요</div>
+    <a class="btn secondary" href="/receipt?store={{ store.id }}">다시 제출하기</a>
+  {% else %}
+    <span class="pill bad" style="align-self:center">환불·회수</span>
+    <div class="status-big">결제가 취소돼 {{ (r.siso + r.multi_bonus)|won }}시소를 회수했어요</div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>계산 내역</h2>
+  <table>
+    <tr><td>결제</td><td class="num">{{ store.name }} · {{ r.amount|won }}원 · {{ r.paid_at|hm }}</td></tr>
+    <tr><td>승인번호</td><td class="num">{{ r.approval_no }}</td></tr>
+    <tr><td>기본</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
+    <tr><td>저수요 가산 3%p × {{ '%.2f'|format(rate.s) }}</td><td class="num">{{ rate.low_demand_bp|pct }}</td></tr>
+    <tr><td>행동 가산 {% for a in rate.actions %}{{ ACTION_LABELS[a] }}{{ ', ' if not loop.last }}{% endfor %}</td><td class="num">{{ rate.action_bp|pct }}</td></tr>
+    <tr><td>애프터 이벤트</td><td class="num">{{ rate.after_bp|pct }}</td></tr>
+    <tr class="total"><td>합계{% if rate.capped %} (상한 {{ rate.cap_bp|pct }} 적용){% endif %}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
+  </table>
+  <div class="muted" style="margin-top:8px">A {{ '%.2f'|format(scores.a) }} · B {{ '%.2f'|format(scores.b) }} · C {{ '%.2f'|format(scores.c) }} (결제 시각 기준으로 고정)</div>
+</div>
+{% if r.status == 'approved' %}{% include "_home_guide.html" %}{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if r.status == 'pending' %}
+<script>
+setInterval(async () => {
+  const res = await fetch('/api/receipt/{{ r.id }}');
+  const d = await res.json();
+  if (d.status !== 'pending') location.reload();
+}, 2000);
+</script>
+{% endif %}
+{% endblock %}

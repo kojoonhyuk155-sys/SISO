@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko"{% block htmlattrs %}{% endblock %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>{% block title %}SISO{% endblock %} · SISO</title>
+  <script>
+  // 노트북(넓은 화면)에서 고객용 화면을 열면 휴대폰 크기 앱 화면(/phone)으로 보여 준다.
+  // 점주·운영 화면, 휴대폰, 이미 /phone 안에 들어 있는 경우, '넓은 화면으로 보기'를 고른 경우는 그대로 둔다.
+  (function () {
+    try {
+      var p = location.pathname, q = location.search;
+      if (/[?&]web=1/.test(q)) sessionStorage.setItem('siso_web', '1');
+      if (window.top !== window || /^\/(owner|admin|ops|phone)/.test(p)) return;
+      if (sessionStorage.getItem('siso_web') === '1' || !window.matchMedia('(min-width: 900px)').matches) return;
+      location.replace('/phone?u=' + encodeURIComponent(p + q + location.hash));
+    } catch (e) { /* 그대로 보여 준다 */ }
+  })();
+  </script>
+  <meta name="theme-color" content="#18234a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="SISO">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="preload" href="/static/fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=18">
+  <link rel="stylesheet" href="/static/css/v52.css?v=5">
+  {% block page_styles %}{% endblock %}
+  {% block head %}{% endblock %}
+</head>
+{% from "components/_shell.html" import shell %}
+{% set path = request.url.path %}
+{% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') %}
+<body class="{{ 'staff-page' if staff_page else 'user-page' }} {% block bodyclass %}{% endblock %}">
+{{ shell(path, staff_page, is_laptop(request)) }}
+<main class="wrap {% block wrapclass %}{% endblock %}" id="content">
+  {% block content %}{% endblock %}
+  <footer class="foot">시연용 MVP · 페이백률·적립액은 기획안 <span class="tag">가안</span></footer>
+</main>
+{% if not staff_page %}
+<div class="a2hs" id="a2hs" hidden>
+  <img src="/static/icons/icon-192.png" alt="" width="40" height="40">
+  <div class="a2hs-txt">
+    <b>홈 화면에 추가하면 앱처럼 열려요</b>
+    <span class="a2hs-how" data-os="android">Chrome 메뉴(⋮) → <b>홈 화면에 추가</b></span>
+    <span class="a2hs-how" data-os="ios">Safari 공유(□↑) → <b>홈 화면에 추가</b></span>
+  </div>
+  <button type="button" class="btn small" id="a2hsGo" hidden>추가</button>
+  <button type="button" class="a2hs-x" id="a2hsX" aria-label="닫기">✕</button>
+</div>
+<script>
+(function () {
+  // 홈 화면에서 연 경우·한 번 닫은 경우에는 안내하지 않는다.
+  var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('/sw.js').catch(function () { /* 자체 서명 인증서에서는 실패할 수 있다: 홈 화면 추가는 그대로 된다 */ });
+  }
+  if (standalone) { document.documentElement.classList.add('standalone'); return; }
+  var box = document.getElementById('a2hs'); if (!box) return;
+  try { if (localStorage.getItem('siso_a2hs') === 'closed') return; } catch (e) { return; }
+  var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
+  if (!ios && !android) return;  // 노트북 화면에서는 띄우지 않는다
+  box.querySelectorAll('.a2hs-how').forEach(function (el) { el.hidden = el.dataset.os !== (ios ? 'ios' : 'android'); });
+  var deferred = null, go = document.getElementById('a2hsGo');
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; go.hidden = false; });
+  go.addEventListener('click', function () { if (deferred) { deferred.prompt(); deferred = null; } close(); });
+  function close() { box.hidden = true; try { localStorage.setItem('siso_a2hs', 'closed'); } catch (e) { /* 무시 */ } }
+  document.getElementById('a2hsX').addEventListener('click', close);
+  setTimeout(function () { box.hidden = false; }, 1200);
+})();
+</script>
+{% endif %}
+{% block scripts %}{% endblock %}
+</body>
+</html>

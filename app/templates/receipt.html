@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}영수증 인증{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/verification.css">{% endblock %}
+{% block content %}
+{% from "components/_verification.html" import receipt_steps, verify_links %}
+{% from "components/_icons.html" import icon %}
+<h1>영수증 인증</h1>
+{{ verify_links("receipt") }}
+{{ receipt_steps(1) }}
+<div class="alert ok receipt-promise">사장님이 확인하면 <b>그 자리에서 바로</b> 시소가 쌓여요. 환급 장소에 가거나 서류를 낼 필요가 없어요.</div>
+<form class="card" action="/receipt/ocr" method="post" enctype="multipart/form-data">
+  <label for="store_id">결제한 점포</label>
+  <select name="store_id" id="store_id" required>
+    {% for s in stores %}<option value="{{ s.id }}" {{ 'selected' if selected == s.id }}>{{ s.name }} ({{ s.alley }})</option>{% endfor %}
+  </select>
+  <div class="receipt-camera">
+    {{ icon("receipt", 38) }}
+    <label for="photo">영수증 사진</label>
+    <input type="file" name="photo" id="photo" accept="image/*" capture="environment">
+    <p class="muted">매장명·결제일·합계가 보이도록 찍어 주세요. 사진이 없어도 데모 값으로 다음 단계로 넘어가요.</p>
+  </div>
+  <label>추가 혜택 <span class="muted">(가게가 켠 항목만 더해져요)</span></label>
+  <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1"><label for="r1" style="margin:0;color:inherit">예약하고 방문했어요</label></div>
+  <div class="check"><input type="checkbox" name="wrote_review" value="true" id="r3"><label for="r3" style="margin:0;color:inherit">리뷰를 남겼어요</label></div>
+  <label for="crew">함께 온 인원(4인 이상 크루 가산)</label>
+  <input type="number" name="crew_size" id="crew" min="1" max="20" value="1">
+  <div style="height:12px"></div>
+  <button class="btn accent-btn">영수증 읽기 {{ icon("arrow", 17) }}</button>
+</form>
+{% if mine %}
+<div class="card list">
+  <h2>최근 제출</h2>
+  {% for r in mine %}
+  <a class="item" href="/receipt/{{ r.id }}"><span>{{ names[r.store_id] }} · {{ r.amount|won }}원</span><span class="pill {{ 'ok' if r.status == 'approved' else 'bad' if r.status in ('rejected','refunded') else 'warn' }}">{{ STATUS[r.status] }}</span></a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

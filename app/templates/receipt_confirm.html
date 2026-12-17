@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}영수증 확인{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/verification.css">{% endblock %}
+{% block content %}
+{% from "components/_verification.html" import receipt_steps %}
+<h1>읽은 내용 확인</h1>
+{{ receipt_steps(2) }}
+{% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
+{% if result.note %}<div class="alert info">{{ result.note }}</div>{% endif %}
+<form class="card" action="/receipt/submit" method="post">
+  <div class="row"><b>{{ store.name }}</b><span class="muted">{{ store.alley }}</span></div>
+  {% if photo %}<img src="/uploads/{{ photo }}" alt="영수증" style="width:100%;max-height:220px;object-fit:contain;margin-top:8px;border-radius:10px;border:1px solid var(--line)">{% endif %}
+  <input type="hidden" name="store_id" value="{{ store.id }}">
+  <input type="hidden" name="photo" value="{{ photo or '' }}">
+  <label for="amount">결제 금액(원)</label>
+  <input name="amount" id="amount" inputmode="numeric" value="{{ result.amount }}" required>
+  <label for="approval_no">카드 승인번호</label>
+  <input name="approval_no" id="approval_no" value="{{ result.approval_no }}" required>
+  <label for="paid_at">결제 시각</label>
+  <input type="datetime-local" name="paid_at" id="paid_at" value="{{ result.paid_at.strftime('%Y-%m-%dT%H:%M') }}" required>
+  <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1" {{ 'checked' if used_reservation }}><label for="r1" style="margin:0;color:inherit">예약 방문 {% if 'reservation' not in enabled %}<span class="muted">(이 점포는 가산 없음)</span>{% endif %}</label></div>
+  <div class="check"><input type="checkbox" name="wrote_review" value="true" id="r3" {{ 'checked' if wrote_review }}><label for="r3" style="margin:0;color:inherit">리뷰 작성 {% if 'review' not in enabled %}<span class="muted">(이 점포는 가산 없음)</span>{% endif %}</label></div>
+  <label for="crew">인원 {% if 'crew' not in enabled %}<span>(이 점포는 크루 가산 없음)</span>{% endif %}</label>
+  <input type="number" name="crew_size" id="crew" min="1" max="20" value="{{ crew_size }}">
+  <div style="height:12px"></div>
+  <button class="btn accent-btn">제출하고 점주 승인 기다리기</button>
+</form>
+<div class="muted">같은 승인번호는 한 번만 적립돼요. 결제가 취소되면 적립한 시소는 회수돼요.</div>
+{% endblock %}

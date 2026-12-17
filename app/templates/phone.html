@@ -1,0 +1,45 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SISO 고객용 앱 · 휴대폰 화면</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="stylesheet" href="/static/style.css?v=18">
+  <style>
+    body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 20% 10%, #2B3D78, #11182B 60%); color: #fff; display: flex; align-items: center; justify-content: center; gap: 48px; padding: 24px; box-sizing: border-box; }
+    .side { max-width: 300px; }
+    .side h1 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; color: #fff; }
+    .side p { color: #C9D1E8; font-size: 14px; line-height: 1.6; margin: 0 0 18px; }
+    .side .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .side a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+    .side a.main { background: #FFA733; color: #11182B; }
+    .phone { --h: min(844px, calc(100vh - 48px)); height: var(--h); width: calc(var(--h) * 390 / 844); border-radius: 44px; padding: 12px; background: #05070D; box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 0 2px #2A3147; flex: none; }
+    .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 34px; background: #F5F7FB; display: block; }
+    @media (max-width: 899px) { .side { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="side">
+    <h1>SISO 고객용 앱</h1>
+    <p>노트북에서는 휴대폰 화면 크기로 보여 줘요. 실제 휴대폰에서는 같은 주소가 바로 앱 화면으로 열려요.</p>
+    <div class="row">
+      <a class="main" href="#" id="reload">처음 화면으로</a>
+      <a href="#" id="wide">넓은 화면으로 보기</a>
+    </div>
+    <p style="margin-top:22px">시연용 전환</p>
+    <div class="row"><a href="/owner">사장님 화면</a><a href="/ops">운영 (노트북 전용)</a></div>
+  </div>
+  <div class="phone"><iframe id="app" src="{{ u }}" title="SISO 고객용 앱" allow="camera; geolocation; clipboard-write"></iframe></div>
+  <script>
+    var f = document.getElementById('app');
+    document.getElementById('reload').onclick = function (e) { e.preventDefault(); f.src = '/'; };
+    document.getElementById('wide').onclick = function (e) {
+      e.preventDefault();
+      try { sessionStorage.setItem('siso_web', '1'); } catch (err) { /* 무시 */ }
+      var p = '/'; try { p = f.contentWindow.location.pathname + f.contentWindow.location.search + f.contentWindow.location.hash; } catch (err) { /* 무시 */ }
+      location.href = p;
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+.own-head { margin-top: 2px; }
+.staff-page .kpi, .own-sec { border-radius: 12px; }
+.kpi-main > b { color: var(--accent-light); }
+.own-grid > *, .staff-page .cols > *, .staff-page .cols3 > * { min-width: 0; }
+.staff-page th { background: var(--bg); }
+.own-pick { min-width: min(260px, 100%); max-width: 100%; }
+.own-pick label { margin-top: 0; }
+.own-sec .sec-h { padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+.staff-page #approve, .admin-content [id] { scroll-margin-top: 12px; }
+.admin-layout { display: grid; align-items: start; gap: 16px; }
+.admin-content { min-width: 0; }
+.dashboard-nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.dashboard-nav a { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 7px 9px; border-radius: 7px; font-size: 14px; font-weight: 700; }
+.dashboard-nav svg { flex: none; }
+.dashboard-nav a:hover { background: var(--accent-soft); }
+.adm-top { display: grid; gap: 14px; align-items: start; }
+.adm-top > * { min-width: 0; }
+#amap { height: clamp(310px, 59vh, 630px); border-radius: var(--radius); border: 1px solid var(--line); }
+.admin-kpis, .admin-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.admin-kpis { margin-top: 10px; }
+.admin-kpis .t { border: 1px solid var(--line); border-radius: 9px; padding: 10px; background: var(--bg); }
+.admin-kpis .v { font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
+.admin-kpis .g { font-size: 12px; color: var(--muted); }
+.lg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); margin: 8px 0 14px; }
+.lg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 4px 14px; }
+@media (min-width: 600px) {
+  .admin-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .admin-layout { grid-template-columns: 178px minmax(0, 1fr); }
+  .dashboard-nav { position: sticky; top: 16px; flex-direction: column; }
+  .adm-top { grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); }
+}
+
+/* 사장님 '우리 동네 수요' 지도 · 운영 보조 탭 */
+.own-map { height: clamp(320px, 52vh, 560px); border-radius: var(--radius); border: 1px solid var(--line); }
+.ops-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; padding: 4px; border-radius: 12px; background: var(--surface-2, #F1F3F7); width: fit-content; max-width: 100%; }
+.ops-tabs a { padding: 8px 14px; border-radius: 9px; font-weight: 700; font-size: 14px; color: var(--muted); text-decoration: none; }
+.ops-tabs a.on { background: #fff; color: var(--navy, #1E2A4A); box-shadow: 0 1px 3px rgba(16, 24, 40, .12); }
+#budget form .btn { white-space: nowrap; flex: none; }

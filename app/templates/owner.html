@@ -1,0 +1,338 @@
+{% extends "base.html" %}
+{% block title %}사장님 대시보드{% endblock %}
+{% block wrapclass %}{{ 'wide' if current }}{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2">{% endblock %}
+{% block htmlattrs %}{% if current %}{{ tmap_attr() }}{% endif %}{% endblock %}
+{% block head %}{% if current %}{% include "_map_head.html" %}{% endif %}{% if pending %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="own-head">
+  <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
+  <form method="get" action="/owner" class="own-pick">
+    <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
+    <select name="store" id="st" onchange="this.form.submit()">
+      <option value="">가게 고르기 (시연)</option>
+      {% for s in stores %}<option value="{{ s.id }}" {{ 'selected' if current and current.id == s.id }}>{{ s.name }} · {{ s.alley }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+
+{% if current %}
+{% set mine = pending|selectattr('store_id', 'equalto', current.id)|list %}
+{% set others = pending|length - mine|length %}
+<!-- 한눈에 보는 숫자 4개 -->
+<div class="kpis">
+  <div class="kpi kpi-main">
+    <span class="heading-meta">{{ icon("wallet", 17) }} 지금 페이백률</span>
+    <b>{{ now_rate.total_bp|pct }}</b>
+    <small>예약·크루·애프터까지 받으면 최대 {{ best.total_bp|pct }}</small>
+  </div>
+  <div class="kpi">
+    <span class="heading-meta">{{ icon("map", 17) }} 이 지역 수요</span>
+    <b class="lv lv-{{ {'여유':'ok','보통':'mid','약간 붐빔':'warn','붐빔':'bad'}.get(level, 'mid') }}">{{ level }}</b>
+    <small>{% if after_in %}행사 끝까지 {{ after_in|remain }}{% elif post_event %}행사 끝 · 애프터 손님 오는 중{% else %}{{ event.end_at|hm }} 행사 종료{% endif %}</small>
+  </div>
+  <a class="kpi" href="#approve">
+    <span class="heading-meta">{{ icon("receipt", 17) }} 승인 대기</span>
+    <b>{{ mine|length }}<em>건</em></b>
+    <small>{{ '지금 확인해 주세요' if mine else '밀린 요청 없음' }}</small>
+  </a>
+  <div class="kpi">
+    <span class="heading-meta">{{ icon("calendar", 17) }} 이번 달 정산 예정</span>
+    {% if month.net >= 0 %}<b class="{{ 'plus' if month.net > 0 }}"><em class="kpi-pre">받을 돈</em>{{ month.net|won }}<em>원</em></b>
+    {% else %}<b><em class="kpi-pre">낼 돈(부담)</em>{{ (-month.net)|won }}<em>원</em></b>{% endif %}
+    <small>비용 대비 이익 {{ '%.1f'|format(month.roi) ~ '배' if month.roi else '-' }} · 목표 {{ pb.ROI_TARGET }}배</small>
+    <details class="kpi-calc"><summary>계산 보기</summary>
+      <div>할인권 사용 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
+      <div>이 가게 지급 부담(기본·행동·직접 가산) <b>−{{ month.burden|won }}</b></div>
+      <div>SISO 수수료 1.5%{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
+      <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산(가안)</div>
+    </details>
+  </div>
+</div>
+{% if sc.full %}<div class="alert bad">좌석이 다 찼다고 입력돼 있어 저수요 가산이 멈췄어요. 빈자리가 생기면 아래 '예약·좌석'에서 바꿔 주세요.</div>{% endif %}
+
+<!-- 1. 승인 대기 -->
+<section class="card own-sec" id="approve">
+  <div class="sec-h"><h2>승인 대기 <span class="cnt{{ ' zero' if not mine }}">{{ mine|length }}</span></h2><a class="muted" href="">새로고침</a></div>
+  {% for r in mine %}
+  <div class="appr">
+    <div class="appr-main">
+      <b class="appr-amt">{{ r.amount|won }}원</b>
+      <span class="muted">{{ users.get(r.user_id, "") }} · {{ r.paid_at|hm }} · 승인번호 {{ r.approval_no }}</span>
+      <span class="muted">예정 {{ r.rate_bp|pct }}{% if r.crew_size > 1 %} · {{ r.crew_size }}명{% endif %}{% if r.used_reservation %} · 예약{% endif %}{% if r.wrote_review %} · 리뷰{% endif %}</span>
+    </div>
+    {% if r.photo_path %}<a href="/uploads/{{ r.photo_path }}" target="_blank"><img class="thumb" src="/uploads/{{ r.photo_path }}" alt="영수증"></a>{% endif %}
+    <div class="appr-btn">
+      <form method="post" action="/owner/receipt/{{ r.id }}/approve"><input type="hidden" name="back_store" value="{{ current.id }}"><button class="btn ok small">승인</button></form>
+      <form method="post" action="/owner/receipt/{{ r.id }}/reject"><input type="hidden" name="back_store" value="{{ current.id }}"><button class="btn ghost small">거절</button></form>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty">대기 중인 요청이 없어요.</div>
+  {% endfor %}
+  {% if others %}<div class="muted" style="margin-top:8px">다른 가게 요청 {{ others }}건은 <a href="/owner">전체 보기</a>에서 볼 수 있어요.</div>{% endif %}
+</section>
+
+<div class="own-grid">
+  <!-- 2. 페이백률 구성 -->
+  <section class="card own-sec">
+    <div class="sec-h"><h2>페이백률 구성 <span class="tag">가안</span></h2><span class="muted">지금 {{ now_rate.total_bp|pct }} · 상한 {{ now_rate.cap_bp|pct }}</span></div>
+    {% set parts = [('기본', now_rate.base_bp, '#1E2A4A'), ('저수요', now_rate.low_demand_bp, '#3D5AD6'), ('직접', now_rate.promo_bp, '#98A2B3'), ('행동', best.action_bp, '#C9D2F2'), ('애프터', best.after_bp, '#E8590C')] %}
+    {% set tot = [best.total_bp, 1]|max %}
+    <div class="stack-bar" role="img" aria-label="페이백률 구성">{% for n, v, c in parts if v > 0 %}<i style="width:{{ (v / tot * 100)|round(1) }}%;background:{{ c }}" title="{{ n }} {{ v|pct }}"></i>{% endfor %}</div>
+    <table class="own-tbl">
+      <tr><td><i class="sw" style="background:#1E2A4A"></i>기본 <span class="muted">{{ '프랜차이즈' if current.is_franchise else '개인' }} · 점포 부담</span></td><td class="num">{{ now_rate.base_bp|pct }}</td></tr>
+      <tr><td><i class="sw" style="background:#3D5AD6"></i>저수요 3%p × S {{ '%.2f'|format(sc.s) }} <span class="muted">공공·스폰서</span></td><td class="num">{{ now_rate.low_demand_bp|pct }}</td></tr>
+      <tr><td><i class="sw" style="background:#98A2B3"></i>직접 가산 <span class="muted">{{ current.promo_from }}~{{ current.promo_to }}시{{ ' · 지금 적용' if now_rate.promo_bp else ' · 지금 아님' }}</span></td><td class="num">{{ now_rate.promo_bp|pct }}</td></tr>
+      <tr class="opt"><td><i class="sw" style="background:#C9D2F2"></i>행동 가산 <span class="muted">{% if enabled %}{% for a in enabled|sort %}{{ ACTION_LABELS[a] }}{{ ', ' if not loop.last }}{% endfor %} 충족 시{% else %}켠 항목 없음{% endif %}</span></td><td class="num">+{{ best.action_bp|pct }}</td></tr>
+      <tr class="opt"><td><i class="sw" style="background:#E8590C"></i>애프터 <span class="muted">{{ '관람 인증 손님 · 행사 주최·자치구' if sc.in_venue else '행사장 1km 밖이라 해당 없음' }}</span></td><td class="num">+{{ best.after_bp|pct }}</td></tr>
+      <tr class="total"><td>지금 합계 <span class="muted">조건 없이 결제 시</span></td><td class="num">{{ now_rate.total_bp|pct }}</td></tr>
+    </table>
+    {% if chart %}
+    <h3>오늘 페이백률 흐름 <span class="muted">15분 단위 · 조건 제외</span></h3>
+    <div style="position:relative">
+      <svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" width="100%" role="img" aria-label="오늘 15분 단위 페이백률 변화" id="rateChart" style="display:block;overflow:visible">
+        {% for t in chart.yticks %}<line x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}" stroke="#EEF1F6"/><text x="{{ chart.left - 6 }}" y="{{ t.y + 4 }}" text-anchor="end" font-size="12" fill="#667085">{{ t.label }}</text>{% endfor %}
+        {% for t in chart.xticks %}<text x="{{ t.x }}" y="{{ chart.h - 6 }}" text-anchor="middle" font-size="12" fill="#667085">{{ t.label }}</text>{% endfor %}
+        {% for m in chart.marks %}<line x1="{{ m.x }}" x2="{{ m.x }}" y1="4" y2="{{ chart.base_y }}" stroke="#98A2B3" stroke-dasharray="3 3"/><text x="{{ m.x + 4 }}" y="{{ 12 + (loop.index0 % 2) * 14 }}" font-size="12" fill="#1E2A4A">{{ m.label }} {{ m.t }}</text>{% endfor %}
+        {% if chart.now_x %}<line x1="{{ chart.now_x }}" x2="{{ chart.now_x }}" y1="12" y2="{{ chart.base_y }}" stroke="#1E2A4A" stroke-width="1"/><text x="{{ chart.now_x - 3 }}" y="{{ chart.base_y - 4 }}" text-anchor="end" font-size="12" fill="#1E2A4A">지금</text>{% endif %}
+        <path d="{{ chart.past }}" fill="none" stroke="#3D5AD6" stroke-width="2" stroke-linejoin="round"/>
+        <path d="{{ chart.future }}" fill="none" stroke="#3D5AD6" stroke-width="2" stroke-dasharray="5 4" opacity=".6"/>
+        <line id="cross" x1="0" x2="0" y1="12" y2="{{ chart.base_y }}" stroke="#1E2A4A" stroke-width="1" visibility="hidden"/>
+        <circle id="dot" r="4" fill="#3D5AD6" stroke="#fff" stroke-width="2" visibility="hidden"/>
+        <rect x="{{ chart.left }}" y="0" width="{{ chart.right - chart.left }}" height="{{ chart.base_y }}" fill="transparent" id="hit"/>
+      </svg>
+      <div id="tip" class="card" style="position:absolute;display:none;padding:6px 10px;margin:0;font-size:13px;pointer-events:none;white-space:nowrap"></div>
+    </div>
+    <div class="muted">실선 = 지난 시각, 점선 = 지금 값이 이어진다고 본 예상</div>
+    <details class="own-more"><summary>표로 보기</summary>
+      <table class="own-tbl">{% for p in series.points if p.t.endswith(':00') or p.t.endswith(':30') %}<tr><td>{{ p.t }}</td><td class="num">{{ p.bp|pct }}</td><td class="muted">{{ p.level }}{{ ' · 행사 직후' if p.post }}</td></tr>{% endfor %}</table>
+    </details>
+    {% endif %}
+    <details class="own-more"><summary>저수요 점수 S 계산 보기</summary>
+      <div class="muted">S = 0.5A + 0.3B + 0.2C = 0.5×{{ '%.2f'|format(sc.a) }} + 0.3×{{ '%.2f'|format(sc.b) }} + 0.2×{{ '%.2f'|format(sc.c) }}{{ ' → 만석이라 0' if sc.full }}</div>
+      <ul class="muted" style="padding-left:18px;margin:6px 0 0">
+        <li>A 매출 여유: {{ sc.a_reason }}</li><li>B 혼잡도: {{ sc.b_reason }} ({{ source }})</li><li>C 빈자리: {{ sc.c_reason }}</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- 3. 지역 수요·행사 -->
+  <section class="card own-sec">
+    <div class="sec-h"><h2>이 지역 수요 · 행사</h2><span class="muted">{{ source }}</span></div>
+    <div class="mini-kpis">
+      <div><span>DDP 혼잡도</span><b>{{ level }}</b></div>
+      <div><span>DDP 인구</span><b>{% if pop.min %}{{ pop.min|won }}~{{ pop.max|won }}{% else %}-{% endif %}</b></div>
+      <div><span>행사장까지</span><b>{{ sc.dist_m }}m</b><small>{{ '애프터 대상' if sc.in_venue else '1km 밖' }}</small></div>
+    </div>
+    <div class="ev-line"><b>{{ event.name }}</b> <span class="muted">{% if after_in %}{{ event.end_at|hm }} 종료 · </span><b class="accent">애프터 시작까지 {{ after_in|remain }}</b>{% elif post_event %}종료됨 · </span><b class="accent">애프터 진행 중</b>{% else %}{{ event.end_at|hm }} 종료</span>{% endif %}</div>
+    <h3>근처 진행·예정 행사 <span class="muted">1km</span></h3>
+    {% for e in near_events %}<div class="ev-item"><b>{{ e.title }}</b> <span class="muted">{{ e.start[5:] }}~{{ e.end[5:] }} · {{ e.dist_m }}m</span></div>{% else %}<div class="empty">없음</div>{% endfor %}
+    <a class="muted" href="#nmap" style="display:inline-block;margin-top:8px">아래 '우리 동네 수요' 지도에서 보기 ›</a>
+    {% if rank %}
+    <details class="own-more"><summary>우리 상권 {{ rank.name }} · {{ rank.n }}곳 중 {{ rank.rank }}위</summary>
+      <div class="muted">점포당 분기 야간 매출 {{ (rank.per_q / 10000)|round|int|won }}만 원 (낮을수록 저수요 가산이 커요)</div>
+      <table class="own-tbl">{% for r in rank.neighbors %}<tr style="{{ 'font-weight:800' if r.name == rank.name }}"><td>{{ r.name }}</td><td class="num">{{ (r.per_q / 10000)|round|int|won }}만</td></tr>{% endfor %}</table>
+    </details>
+    {% endif %}
+    {% if shares %}
+    <details class="own-more"><summary>시간대별 매출 비중 (2025 외식 10업종)</summary>
+      {% for s in shares %}
+      <div class="row" style="font-size:13px;margin:3px 0"><span style="width:52px">{{ s.slot }}</span>
+        <div class="bar" style="flex:1"><i style="width:{{ (s.share * 100)|round(1) }}%;background:{{ '#E8590C' if s.night else '#98A2B3' }}"></i></div>
+        <span style="width:44px;text-align:right">{{ (s.share * 100)|round|int }}%</span></div>
+      {% endfor %}
+      <div class="muted">주황 = 야간(17~24시). 출처: 서울시 상권분석서비스 추정매출 2025</div>
+    </details>
+    {% endif %}
+  </section>
+</div>
+
+<!-- 3-1. 우리 동네 수요 지도 (예전 운영자 화면의 지도를 가져옴, 다른 가게는 공개 정보만) -->
+<section class="card own-sec" id="nmap">
+  <div class="sec-h"><h2>우리 동네 수요</h2><span class="muted">내 가게 주변 약 2~3km · 끌어서 서울 전체도 볼 수 있어요</span></div>
+  <div id="ownMap" class="own-map"></div>
+  <div class="muted" id="nmapSrc" style="font-size:12px;margin-top:6px">주황 원이 클수록 상권 야간 매출이 많아요. 확대하면 상권 경계가 나오고 누르면 매출·점포 수가 보여요. 다른 제휴점은 고객 앱에 보이는 이름과 지금 페이백률만 보여요.</div>
+</section>
+
+<div class="own-grid">
+  <!-- 4. 예약·좌석 -->
+  <section class="card own-sec">
+    <div class="sec-h"><h2>예약 · 좌석</h2><span class="muted">좌석 {{ current.seats }}석 · 오늘 {{ reservations|length }}건 {{ reservations|sum(attribute='party_size') }}명</span></div>
+    <table class="own-tbl">
+      {% for r in reservations %}<tr><td>{{ r.visit_at|hm }}</td><td>{{ users_all.get(r.user_id, '') }}</td><td class="num">{{ r.party_size }}명{{ ' · 크루' if r.party_size >= pb.CREW_MIN }}</td><td class="num"><span class="pill {{ 'ok' if r.status == 'visited' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약','visited':'방문','cancelled':'취소'}[r.status] }}</span></td></tr>
+      {% else %}<tr><td class="empty">이용자 앱에서 들어온 예약이 없어요.</td></tr>{% endfor %}
+    </table>
+    <form method="post" action="/owner/store/{{ current.id }}" class="own-form">
+      <div class="grid2">
+        <div><label for="vac">지금 빈자리</label>
+          <select name="vacancy" id="vac">{% for v in vacancy_levels %}<option {{ 'selected' if current.vacancy == v }}>{{ v }}</option>{% endfor %}</select></div>
+        <div><label for="res">오늘 예약 건수</label>
+          <input name="reservations" id="res" inputmode="numeric" placeholder="비우면 빈자리 값" value="{{ current.reservations if current.reservations is not none else '' }}"></div>
+      </div>
+      <div class="muted" style="margin-top:4px">빈자리 '없음'이거나 예약이 좌석 이상이면 만석으로 보고 저수요 가산이 멈춰요.</div>
+      <label>행동 가산 켜기 <span class="muted">각 +{{ pb.ACTION_BP|pct }}p · 점포 부담</span></label>
+      <div class="opt-row">
+        <label class="optc"><input type="checkbox" name="opt_reservation" value="true" {{ 'checked' if current.opt_reservation }}>예약</label>
+        <label class="optc"><input type="checkbox" name="opt_crew" value="true" {{ 'checked' if current.opt_crew }}>4인 이상 크루</label>
+        <label class="optc"><input type="checkbox" name="opt_review" value="true" {{ 'checked' if current.opt_review }}>리뷰</label>
+      </div>
+      <label for="pr">한산 시간대 직접 가산 <span class="muted">최대 {{ pb.PROMO_MAX_BP|pct }}p</span> <span class="tag">가안</span></label>
+      <div class="grid2" style="grid-template-columns:2fr 1fr 1fr">
+        <select name="promo_bp" id="pr">{% for v in (0, 50, 100, 150) %}<option value="{{ v }}" {{ 'selected' if current.promo_bp == v }}>{{ '끔' if not v else '+' ~ (v|pct) ~ 'p' }}{{ ' (상한 초과)' if v > promo_max }}</option>{% endfor %}</select>
+        <select name="promo_from" aria-label="시작 시">{% for h in range(12, 24) %}<option value="{{ h }}" {{ 'selected' if current.promo_from == h }}>{{ h }}시</option>{% endfor %}</select>
+        <select name="promo_to" aria-label="끝 시">{% for h in range(13, 25) %}<option value="{{ h }}" {{ 'selected' if current.promo_to == h }}>{{ h }}시</option>{% endfor %}</select>
+      </div>
+      <div class="muted" style="margin-top:6px">점포 부담 {{ (burden_base + pb.ACTION_BP * enabled|length + current.promo_bp)|pct }} = 기본 {{ burden_base|pct }} + 행동 {{ (pb.ACTION_BP * enabled|length)|pct }} + 직접 {{ current.promo_bp|pct }} (상한 {{ pb.STORE_BURDEN_MAX_BP|pct }})</div>
+      <button class="btn" style="margin-top:12px">저장</button>
+    </form>
+  </section>
+
+  <!-- 5. 월 성과·정산 -->
+  <section class="card own-sec">
+    <div class="sec-h"><h2>이번 달 성과 · 정산 <span class="tag">가안</span></h2></div>
+    <div class="mini-kpis">
+      <div><span>SISO 경유 매출</span><b>{{ month.sales|won }}원</b><small>{{ month.receipts }}건</small></div>
+      <div><span>신규 고객 비중</span><b class="{{ 'plus' if month.new_share is not none and month.new_share >= 0.13 else 'warn-t' if month.new_share is not none and month.new_share >= 0.09 else 'minus' if month.new_share is not none else '' }}">{% if month.new_share is not none %}{{ (month.new_share * 100)|round|int }}%{% else %}-{% endif %}</b><small>본전 9~13%</small></div>
+      <div><span>비용 대비 이익</span><b class="{{ 'plus' if month.roi and month.roi >= pb.ROI_TARGET else '' }}">{{ '%.1f'|format(month.roi) ~ '배' if month.roi else '-' }}</b><small>목표 {{ pb.ROI_TARGET }}배 · 새 손님 결제로 늘어난 이익 기준</small></div>
+    </div>
+    <table class="own-tbl">
+      <tr><td>지급한 시소(전체)</td><td class="num">{{ month.issued|won }}</td></tr>
+      <tr><td class="sub">점포 부담분 (기본·행동·직접)</td><td class="num">{{ month.split.store|won }}</td></tr>
+      <tr><td class="sub">공공·스폰서 (저수요 가산)</td><td class="num">{{ month.split.public|won }}</td></tr>
+      <tr><td class="sub">행사 주최·자치구 (애프터·보너스)</td><td class="num">{{ month.split.event|won }}</td></tr>
+      <tr><td>SISO 수수료 1.5%{{ ' (시범 4주 면제)' if month.fee_waived }}</td><td class="num">{{ month.fee|won }}</td></tr>
+      <tr><td>할인권 사용 보전 예정</td><td class="num plus">+{{ month.redeemed|won }}</td></tr>
+      <tr class="total"><td>월 정산 차액</td><td class="num">{{ month.net|won }}</td></tr>
+    </table>
+    <div style="margin-top:12px"><div class="row muted"><span>월 가산 상한 사용</span><span>{{ month.cap_used|won }} / {{ month.cap|won }}시소</span></div>
+      <div class="bar"><i style="width:{{ [100, month.cap_used / month.cap * 100]|min if month.cap else 0 }}%;background:var(--brand)"></i></div></div>
+    <details class="own-more"><summary>계산 방법</summary>
+      <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 가안이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
+    </details>
+  </section>
+</div>
+{% else %}
+<div class="alert info">가게를 고르면 지금 페이백률, 이 지역 수요, 예약·좌석, 이번 달 정산이 나와요.</div>
+<section class="card own-sec" id="approve">
+  <div class="sec-h"><h2>승인 대기 (전체) <span class="cnt{{ ' zero' if not pending }}">{{ pending|length }}</span></h2><a class="muted" href="">새로고침</a></div>
+  {% for r in pending %}
+  <div class="appr">
+    <div class="appr-main">
+      <b class="appr-amt">{{ names[r.store_id] }} · {{ r.amount|won }}원</b>
+      <span class="muted">{{ users.get(r.user_id, "") }} · {{ r.paid_at|hm }} · 승인번호 {{ r.approval_no }} · 예정 {{ r.rate_bp|pct }}{% if r.crew_size > 1 %} · {{ r.crew_size }}명{% endif %}{% if r.used_reservation %} · 예약{% endif %}{% if r.wrote_review %} · 리뷰{% endif %}</span>
+    </div>
+    {% if r.photo_path %}<a href="/uploads/{{ r.photo_path }}" target="_blank"><img class="thumb" src="/uploads/{{ r.photo_path }}" alt="영수증"></a>{% endif %}
+    <div class="appr-btn">
+      <form method="post" action="/owner/receipt/{{ r.id }}/approve"><input type="hidden" name="back_store" value=""><button class="btn ok small">승인</button></form>
+      <form method="post" action="/owner/receipt/{{ r.id }}/reject"><input type="hidden" name="back_store" value=""><button class="btn ghost small">거절</button></form>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty">대기 중인 요청이 없어요.</div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card own-sec">
+  <div class="sec-h"><h2>처리한 영수증</h2></div>
+  <table class="own-tbl">
+    <tr><th>점포</th><th class="num">금액</th><th class="num">상태</th><th></th></tr>
+    {% for r in done %}
+    <tr>
+      <td>{{ names[r.store_id] }}<div class="muted">{{ r.approval_no }}</div></td>
+      <td class="num">{{ r.amount|won }}<div class="muted">{{ (r.siso + r.multi_bonus)|won }}시소</div></td>
+      <td class="num"><span class="pill {{ 'ok' if r.status == 'approved' else 'bad' }}">{{ STATUS[r.status] }}</span></td>
+      <td class="num">{% if r.status == 'approved' %}<form method="post" action="/owner/receipt/{{ r.id }}/refund" onsubmit="return confirm('결제 취소로 처리하고 시소를 회수할까요?')"><input type="hidden" name="back_store" value="{{ current.id if current else '' }}"><button class="btn ghost small">환불</button></form>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">아직 없어요.</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endblock %}
+{% block scripts %}
+{% if current %}
+<script>
+// 우리 동네 수요: 상권 야간 매출(주황 형광 원), 실시간 혼잡도(파랑), 행사·명소, 제휴점(공개 정보), 내 가게 강조
+(() => {
+  const ME = {{ current.id }}, MY = [{{ current.lat }}, {{ current.lng }}], MYNAME = {{ current.name|tojson }};
+  const LEVEL = { '여유': '#A5D8FF', '보통': '#4DABF7', '약간 붐빔': '#1C7ED6', '붐빔': '#364FC7' };
+  const STORE = '#1E2A4A', MINE = '#E8590C';
+  const won = (n) => Math.round(n).toLocaleString('ko-KR');
+  const pct = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+  const sw = (c, round) => `<i style="background:${c};${round ? 'border-radius:50%' : ''}"></i>`;
+  const centroid = (g) => {
+    const ring = (g.type === 'Polygon' ? g.coordinates[0] : g.type === 'MultiPolygon' ? g.coordinates[0][0] : null);
+    if (!ring) return null;
+    let x = 0, y = 0; ring.forEach((q) => { x += q[0]; y += q[1]; });
+    return [y / ring.length, x / ring.length];
+  };
+  SisoMap.create('ownMap', { center: MY, zoom: 15, tiles: 'light', keepLoading: true }).then(async (m) => {
+    m.loading('우리 동네 수요 불러오는 중…');
+    const G = { heat: m.group(true), areas: m.group(true), places: m.group(true), events: m.group(false), spots: m.group(false), stores: m.group(true) };
+    const [gj, d] = await Promise.all([
+      fetch('/owner/layers/areas.geojson').then((r) => r.json()),
+      fetch('/owner/layers/live.json').then((r) => r.json()),
+    ]);
+    const pts = gj.features.map((f) => {
+      const p = f.properties, c = centroid(f.geometry);
+      return c && p.per_q ? [c[0], c[1], Math.sqrt(p.per_q * (p.stores || 1))] : null;
+    }).filter(Boolean);
+    const sorted = pts.map((q) => q[2]).sort((x, y) => x - y);
+    const top = sorted[Math.floor(sorted.length * 0.98)] || 1;
+    m.glow(pts.map(([la, ln, v]) => [la, ln, Math.min(1, v / top)]), { maxR: 34, minR: 6 }, G.heat);
+    const tip = (f) => { const p = f.properties; return `<b>${p.name}</b> <span style="color:#667085">${p.kind || ''}</span><br>` +
+      (p.per_q ? `점포당 분기 야간 매출 ${won(p.per_q / 10000)}만 원 · 점포 ${won(p.stores)}곳<br>야간 비중 ${Math.round(p.night_share * 100)}%` : '외식 매출 자료 없음'); };
+    m.areas(gj.features, { fill: () => '#98A2B3', opacity: 0.04, stroke: '#98A2B3', strokeWeight: 0.8, minZoom: 15, tip }, G.areas);
+    m.circle([d.event.lat, d.event.lng], { radius: d.event.r, stroke: '#1E2A4A', weight: 1.5, dash: true });
+    d.places.forEach((p) => m.dot([p.lat, p.lng], { r: 9, fill: LEVEL[p.level] || '#ADB5BD', stroke: '#1E2A4A', strokeWidth: 2 }, G.places)
+      .tip(`<b>${p.name}</b><br>${p.level} · ${won(p.min)}~${won(p.max)}명<br><span style="color:#667085">${(p.time || '').slice(11, 16)} 기준</span>`));
+    d.events.forEach((e) => m.pin([e.lat, e.lng], e.ongoing ? '#7048E8' : '#B9A7F5', 'event', '', G.events)
+      .tip(`<b>${e.title}</b><br>${e.start} ~ ${e.end} · ${e.place}<br>${e.free || ''}${e.ongoing ? ' · 진행 중' : ' · 예정'}`));
+    d.spots.forEach((s) => m.pin([s.lat, s.lng], '#0F766E', 'spot', '', G.spots).tip(`<b>${s.name}</b> (야경명소)<br>${s.kind} · ${s.free}`));
+    d.stores.filter((s) => s.id !== ME).forEach((s) => m.pin([s.lat, s.lng], STORE, 'store', '', G.stores)
+      .tip(`<b>${s.name}</b> · ${s.alley}<br>지금 페이백 ${pct(s.rate)}`));
+    const mine = d.stores.find((s) => s.id === ME);
+    m.pin(MY, MINE, 'store', MYNAME).tip(`<b>${MYNAME}</b> (내 가게)${mine ? '<br>지금 페이백 ' + pct(mine.rate) : ''}`);
+    const lv = Object.entries(LEVEL).map(([k, c]) => `${sw(c, true)}${k}`).join(' ');
+    m.legend([
+      { label: '상권 야간 매출(2025) · 작은 상권은 생략', swatch: '<span class="smap-glowsw"><i></i><i></i></span>', group: G.heat },
+      { label: '상권 경계 · 눌러서 매출 보기 <span style="color:#667085">(확대하면 보여요)</span>', swatch: '<i style="background:#fff;border:1px solid #98A2B3"></i>', group: G.areas },
+      { label: `실시간 혼잡도 ${d.places.length}곳 <span style="color:#667085">${lv}</span>`, swatch: sw('#4DABF7', true), group: G.places },
+      { label: `문화행사 ${d.events.length}건 (진한 = 진행 중)`, swatch: SisoMap.pinSvg('#7048E8', 'event'), group: G.events },
+      { label: `야경명소 ${d.spots.length}곳`, swatch: SisoMap.pinSvg('#0F766E', 'spot'), group: G.spots },
+      { label: '다른 제휴점 · 지금 페이백률', swatch: SisoMap.pinSvg(STORE, 'store'), group: G.stores },
+      { label: '<b>내 가게</b>', swatch: SisoMap.pinSvg(MINE, 'store') },
+    ], '우리 동네 수요');
+    m.loading(false);
+    document.getElementById('nmapSrc').textContent += ` 혼잡도: ${d.places_src}${d.places_at ? ' ' + d.places_at : ''} · 지도 ${m.engine === 'tmap' ? 'TMAP' : 'OpenStreetMap'}`;
+  }).catch((e) => console.warn(e));
+})();
+</script>
+{% endif %}
+{% if current and chart %}
+<script>
+(() => {
+  const pts = {{ chart.pts|tojson }};
+  const svg = document.getElementById('rateChart'), hit = document.getElementById('hit');
+  const cross = document.getElementById('cross'), dot = document.getElementById('dot'), tip = document.getElementById('tip');
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect(), sx = {{ chart.w }} / r.width;
+    const x = (ev.clientX - r.left) * sx;
+    let best = pts[0]; for (const p of pts) if (Math.abs(p.x - x) < Math.abs(best.x - x)) best = p;
+    for (const el of [cross, dot]) el.setAttribute('visibility', 'visible');
+    cross.setAttribute('x1', best.x); cross.setAttribute('x2', best.x);
+    dot.setAttribute('cx', best.x); dot.setAttribute('cy', best.y);
+    tip.style.display = 'block';
+    tip.innerHTML = `<b>${best.t} · ${best.v}</b><br><span class="muted">혼잡도 ${best.level}${best.post ? ' · 행사 직후' : ''}</span>`;
+    const left = best.x / sx; tip.style.left = Math.min(left + 10, r.width - tip.offsetWidth) + 'px'; tip.style.top = '4px';
+  };
+  hit.addEventListener('pointermove', move);
+  hit.addEventListener('pointerleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+})();
+</script>
+{% endif %}
+{% endblock %}

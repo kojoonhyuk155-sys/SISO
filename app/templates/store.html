@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ store.name }}{% endblock %}
+{% block htmlattrs %}{{ tmap_attr() }}{% endblock %}
+{% block head %}{% include "_map_head.html" %}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/#now">{{ icon("back", 17) }} 혜택 지도</a>
+<h1>{{ store.name }}</h1>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<div class="muted" style="margin-bottom:12px">{{ store.alley }} · {{ store.category }} · 좌석 {{ store.seats }}석 · {{ '프랜차이즈' if store.is_franchise else '개인 점포' }} · 행사장에서 {{ scores.dist_m }}m</div>
+
+<div style="margin-bottom:12px">{% include "_mini_map.html" %}</div>
+
+<div class="card balance-card">
+  <div>
+    <h2 class="heading-meta">{{ icon("shop", 18) }} 조건 충족 시 페이백률</h2>
+    <div class="balance-amount accent">{{ rate.total_bp|pct }}</div>
+    <div class="muted">조건 없이 지금 결제하면 {{ min_bp|pct }} · 40,000원 결제 시 최대 {{ example|won }}시소</div>
+    {% if slot %}<div class="slot-hint">{{ icon("clock", 14) }} 오늘 남은 시간 중 가장 높을 때: {% if slot.is_now %}지금({{ slot.bp|pct }}){% else %}{{ slot.start }}~{{ slot.end }} {{ slot.bp|pct }}{% endif %} <span class="muted">· 조건 제외, 지금 혼잡도가 이어진다고 본 예상</span></div>{% endif %}
+  </div>
+  <a class="btn secondary" href="#reserve">{{ icon("calendar", 17) }} 예약</a>
+</div>
+
+<div class="card">
+  <h2>페이백률 분해</h2>
+  <table>
+    <tr><td>기본 ({{ '프랜차이즈' if store.is_franchise else '개인' }})</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
+    <tr><td>저수요 가산 3%p × S({{ '%.2f'|format(rate.s) }})</td><td class="num">{{ rate.low_demand_bp|pct }}</td></tr>
+    <tr><td>행동 가산 {% if rate.actions %}({% for a in rate.actions %}{{ ACTION_LABELS[a] }}{{ ', ' if not loop.last }}{% endfor %}, 조건 충족 시){% else %}(점포가 켠 항목 없음){% endif %}</td><td class="num">{{ rate.action_bp|pct }}</td></tr>
+    {% if rate.promo_bp %}<tr><td>사장님 직접 가산 ({{ store.promo_from }}~{{ store.promo_to }}시)</td><td class="num">{{ rate.promo_bp|pct }}</td></tr>{% endif %}
+    {% if scores.full %}<tr><td colspan="2" class="muted">지금 좌석이 다 차서 저수요 가산이 멈췄어요.</td></tr>{% endif %}
+    <tr><td>애프터 이벤트 {% if not rate.after_bp %}<span class="muted">(관람 인증 후 적용)</span>{% endif %}</td><td class="num">{{ rate.after_bp|pct }}</td></tr>
+    <tr class="total"><td>합계 {% if rate.capped %}(상한 적용, 원래 {{ rate.raw_bp|pct }}){% endif %}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
+  </table>
+  <div class="muted" style="margin-top:8px">상한: 평소 6.5%, 애프터 적용 시 8.5% · 이 점포 상한 {{ rate.cap_bp|pct }}</div>
+</div>
+
+<div class="card">
+  <h2>S = 0.5A + 0.3B + 0.2C = {{ '%.2f'|format(scores.s) }}</h2>
+  <table class="score-tbl">
+    <tr><th>요소</th><th class="num">값</th><th>근거</th></tr>
+    <tr><td>A 매출 여유</td><td class="num">{{ '%.2f'|format(scores.a) }}</td><td class="muted">{{ scores.a_reason }}</td></tr>
+    <tr><td>B 혼잡도</td><td class="num">{{ '%.2f'|format(scores.b) }}</td><td class="muted">{{ scores.b_reason }} ({{ source }})</td></tr>
+    <tr><td>C 빈자리</td><td class="num">{{ '%.2f'|format(scores.c) }}</td><td class="muted">{{ scores.c_reason }}</td></tr>
+  </table>
+</div>
+
+<form class="card" action="/store/{{ store.id }}/reserve" method="post" id="reserve">
+  <div class="row"><h2 style="margin:0">예약</h2>{% if 'reservation' in enabled %}<span class="tag">예약 가산 +{{ pb.ACTION_BP|pct }}p</span>{% else %}<span class="tag gray">예약 가산 없음</span>{% endif %}</div>
+  {% if my_resv %}<div class="alert ok" style="margin:10px 0 0">오늘 {{ my_resv.visit_at|hm }} {{ my_resv.party_size }}명 예약돼 있어요. 영수증 인증 때 '예약 방문'이 자동으로 체크돼요.</div>{% endif %}
+  <div class="grid2">
+    <div><label for="ps">인원</label>
+      <select name="party_size" id="ps">{% for n in range(1, 9) %}<option value="{{ n }}" {{ 'selected' if n == 2 }}>{{ n }}명{{ ' · 크루' if n >= pb.CREW_MIN }}</option>{% endfor %}</select></div>
+    <div><label for="va">방문 시각</label><input type="datetime-local" name="visit_at" id="va" value="{{ default_visit }}"></div>
+  </div>
+  <div class="muted" id="crewNote" style="margin-top:6px">{{ pb.CREW_MIN }}명 이상이면 크루로 표시돼요{% if 'crew' in enabled %}(크루 가산 +{{ pb.ACTION_BP|pct }}p){% endif %}. 예약은 사장님 화면에 바로 보여요.</div>
+  <div style="height:10px"></div>
+  <button class="btn accent-btn">예약하기 {{ icon("arrow", 17) }}</button>
+</form>
+
+<a class="btn" href="/receipt?store={{ store.id }}">이 점포 영수증 인증하기</a>
+
+<div class="card" id="reviews" style="margin-top:14px">
+  <div class="row"><h2 style="margin:0">리뷰</h2>{% if 'review' in enabled %}<span class="tag">리뷰 가산 +{{ pb.ACTION_BP|pct }}p</span>{% endif %}</div>
+  {% for rv in reviews %}
+  <div style="padding:10px 0;border-bottom:1px solid var(--line)">
+    <div class="row"><b>{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</b><span class="muted">{{ names.get(rv.user_id, '') }} · {{ rv.created_at|hm }}</span></div>
+    <div>{{ rv.text }}</div>
+    {% if rv.rewarded %}<div class="muted" style="margin-top:4px"><span class="tag">대가 표시</span> 이 리뷰는 SISO 페이백 가산(+{{ pb.ACTION_BP|pct }}p)을 받고 작성됐어요.</div>{% endif %}
+  </div>
+  {% else %}<div class="muted" style="margin-top:8px">아직 리뷰가 없어요.</div>{% endfor %}
+  <form action="/store/{{ store.id }}/review" method="post" style="margin-top:10px">
+    <label for="rt">별점</label>
+    <select name="rating" id="rt">{% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ '★' * n }}</option>{% endfor %}</select>
+    <label for="tx">리뷰</label>
+    <textarea name="text" id="tx" maxlength="300" placeholder="영수증을 인증한 점포에만 남길 수 있어요."></textarea>
+    <div class="muted" style="margin:6px 0 10px">{% if 'review' in enabled %}영수증 인증 때 '리뷰 작성'을 체크하면 가산이 붙고, 리뷰에 '대가 표시'가 붙어요.{% else %}이 점포는 리뷰 가산을 켜지 않았어요.{% endif %}</div>
+    <button class="btn ghost">리뷰 남기기</button>
+  </form>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const ps = document.getElementById('ps'), note = document.getElementById('crewNote');
+ps && ps.addEventListener('change', () => { note.style.color = Number(ps.value) >= {{ pb.CREW_MIN }} ? 'var(--siso)' : ''; });
+</script>
+{% endblock %}
