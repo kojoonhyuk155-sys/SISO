@@ -108,6 +108,7 @@ def tmap_attr() -> Markup:
 
 
 templates.env.globals["tmap_attr"] = tmap_attr
+templates.env.globals["rate_tier"] = pb.rate_tier
 
 
 def sample_count(request: Request) -> int:
@@ -305,7 +306,8 @@ def _store_rows(session: Session, user: User, now: datetime) -> list[dict]:
         rows.append(dict(id=s.id, name=s.name, alley=s.alley, category=s.category, lat=s.lat, lng=s.lng,
                          rate_bp=rate.total_bp, best_bp=best.total_bp, s=scores["s"], a=scores["a"],
                          b=scores["b"], c=scores["c"], after=rate.after_bp > 0,
-                         franchise=s.is_franchise, dist_m=scores["dist_m"], slot=fin.best_slot(session, s, now)))
+                         franchise=s.is_franchise, dist_m=scores["dist_m"], slot=fin.best_slot(session, s, now),
+                         tier=pb.rate_tier(rate.total_bp, s.is_franchise, rate.after_bp)))
     return rows
 
 

@@ -4,6 +4,7 @@
 {% block head %}{% include "_map_head.html" %}{% endblock %}
 {% block content %}
 {% from "components/_icons.html" import icon %}
+{% from "components/_rate_badge.html" import rate_badge, tier_note %}
 <a class="text-link" href="/#now">{{ icon("back", 17) }} 혜택 지도</a>
 <h1>{{ store.name }}</h1>
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
@@ -16,6 +17,7 @@
   <div>
     <h2 class="heading-meta">{{ icon("shop", 18) }} 조건 충족 시 페이백률</h2>
     <div class="balance-amount accent">{{ rate.total_bp|pct }}</div>
+    <div class="tier-line" style="margin:4px 0 6px">{{ rate_badge(rate_tier(rate.total_bp, store.is_franchise, rate.after_bp)) }}</div>
     <div class="muted">조건 없이 지금 결제하면 {{ min_bp|pct }} · 40,000원 결제 시 최대 {{ example|won }}시소</div>
     {% if slot %}<div class="slot-hint">{{ icon("clock", 14) }} 오늘 남은 시간 중 가장 높을 때: {% if slot.is_now %}지금({{ slot.bp|pct }}){% else %}{{ slot.start }}~{{ slot.end }} {{ slot.bp|pct }}{% endif %} <span class="muted">· 조건 제외, 지금 혼잡도가 이어진다고 본 예상</span></div>{% endif %}
   </div>
@@ -34,6 +36,7 @@
     <tr class="total"><td>합계 {% if rate.capped %}(상한 적용, 원래 {{ rate.raw_bp|pct }}){% endif %}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
   </table>
   <div class="muted" style="margin-top:8px">상한: 평소 6.5%, 애프터 적용 시 8.5% · 이 점포 상한 {{ rate.cap_bp|pct }}</div>
+  {{ tier_note() }}
 </div>
 
 <div class="card">

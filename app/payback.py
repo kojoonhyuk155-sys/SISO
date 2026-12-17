@@ -183,3 +183,25 @@ SPOT_STORE_RADIUS_M = 1000 # 명소 적립 후 추천할 제휴점 반경
 SISO_VALID_DAYS = 365      # 시소 유효기간 1년
 EXPIRY_WARN_DAYS = 30      # 만료 예정 표시 기준
 RESERVATION_MAX_PARTY = 12
+
+
+# ── 고객 앱 상태 배지(가안): 기본률 위에 얼마나 더 붙었는지로 '기본·좋음·아주 좋음'을 나눈다 ─────
+TIER_GOOD_BP = 100   # 기본률 + 1%p 이상이면 '좋음'
+TIER_GREAT_BP = 200  # 기본률 + 2%p 이상이면 '아주 좋음'
+EXAMPLE_AMOUNT = 40_000  # '4만 원 쓰면 약 ○○시소' 예시 금액
+
+
+def rate_tier(total_bp: int, is_franchise: bool, after_bp: int = 0) -> dict:
+    """지금 페이백률을 짧은 상태로. 애프터 가산은 등급에서 빼고 '애프터' 태그로 따로 보여 준다."""
+    base = BASE_BP["franchise" if is_franchise else "indie"]
+    extra = max(0, total_bp - base - after_bp)
+    if extra >= TIER_GREAT_BP:
+        label, cls = "아주 좋음", "great"
+    elif extra >= TIER_GOOD_BP:
+        label, cls = "좋음", "good"
+    else:
+        label, cls = "기본", "base"
+    cap = CAP_AFTER_BP if after_bp else CAP_NORMAL_BP
+    return dict(label=label, cls=cls, extra_bp=extra, base_bp=base, after=after_bp > 0,
+                bar=min(100, round(total_bp / cap * 100)), cap_bp=cap,
+                example=EXAMPLE_AMOUNT * total_bp // 10000)

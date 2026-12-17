@@ -6,6 +6,7 @@
 {% block head %}{% if current %}{% include "_map_head.html" %}{% endif %}{% if pending %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
 {% block content %}
 {% from "components/_icons.html" import icon %}
+{% from "components/_rate_badge.html" import rate_badge %}
 <div class="own-head">
   <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
   <form method="get" action="/owner" class="own-pick">
@@ -26,6 +27,7 @@
   <div class="kpi kpi-main">
     <span class="heading-meta">{{ icon("wallet", 17) }} 지금 페이백률</span>
     <b>{{ now_rate.total_bp|pct }}</b>
+    <div class="tier-line">{{ rate_badge(rate_tier(now_rate.total_bp, current.is_franchise, now_rate.after_bp), bar=true, example=false) }}</div>
     <small>예약·크루·애프터까지 받으면 최대 {{ best.total_bp|pct }}</small>
   </div>
   <div class="kpi">

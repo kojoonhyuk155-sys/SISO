@@ -8,6 +8,7 @@
 {% block content %}
 {% import "_event_sheet.html" as evs with context %}
 {% from "components/_icons.html" import icon %}
+{% from "components/_rate_badge.html" import rate_badge, tier_note %}
 <div class="page-heading">
   <h1>시소 홈</h1>
   <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }}</span>
@@ -99,10 +100,11 @@
     <a class="item" href="/store/{{ r.id }}" data-cat="{{ r.category }}" data-dist="{{ r.dist_m }}" data-id="{{ r.id }}">
       <span class="quick-icon">{{ icon("shop", 19) }}</span>
       <div><b>{{ r.name }}</b><div class="muted">{{ r.alley }} · {{ r.category }}{% if r.franchise %} · 프랜차이즈{% endif %} · 행사장 {{ r.dist_m }}m</div>{% if r.slot and r.slot.bp > r.rate_bp and not r.slot.is_now %}<div class="slot-hint">{{ icon("clock", 13) }} {{ r.slot.start }}~{{ r.slot.end }} {{ r.slot.bp|pct }} 예상</div>{% endif %}</div>
-      <div style="text-align:right"><div class="rate">{{ r.rate_bp|pct }}</div>{% if r.best_bp > r.rate_bp %}<div class="muted">조건 충족 시 {{ r.best_bp|pct }}</div>{% endif %}</div>
+      <div class="rate-col"><div class="rate">{{ r.rate_bp|pct }}</div><div class="tier-line">{{ rate_badge(r.tier, bar=true, example=false) }}</div>{% if r.best_bp > r.rate_bp %}<div class="muted">조건 충족 시 {{ r.best_bp|pct }}</div>{% endif %}</div>
     </a>
     {% endfor %}
     <div class="muted" id="empty" style="display:none;padding:12px 0">조건에 맞는 제휴점이 없어요.</div>
+  {{ tier_note() }}
   </div>
   <div class="muted" style="margin-top:8px;font-size:12px">사람이 덜 몰리는 골목일수록 높아요 · 조건(예약·크루·리뷰) 제외 · 핀을 누르면 점포·따릉이·열차 정보 · 따릉이 {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %} · 지하철 {{ sub_src }}{% if sub_at %} {{ sub_at|hm }}{% endif %}</div>
 </section>
@@ -155,6 +157,7 @@ const ev = { lat: {{ event.lat }}, lng: {{ event.lng }}, r: {{ event.radius_m }}
 // 페이백률 4단계: 한 가지 색(주황)의 옅은→진한 단계
 const RAMP = ['#F9C9A9', '#F39A61', '#E8590C', '#A93D06'];
 const color = (bp) => bp >= 600 ? RAMP[3] : bp >= 450 ? RAMP[2] : bp >= 300 ? RAMP[1] : RAMP[0];
+const TIER_SHORT = { base: '', good: ' 좋음', great: ' 아주좋음' };  // 지도 태그에 붙이는 짧은 상태(가안)
 const pct = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
 const bikes = {{ bikes_json|safe }};
 const trains = {{ trains_json|safe }};
@@ -225,8 +228,8 @@ SisoMap.create('homeMap', { center: [ev.lat, ev.lng], zoom: 14 }).then((m) => {
   const tr = trains.map((t) => `${t.line} ${t.heading ? t.heading.replace(' - ', ' · ') : t.direction}: <b>${t.msg}</b>`).join('<br>') || '도착 정보 없음';
   m.pin([st.lat, st.lng], '#0F766E', 'metro', '').pop(`<b>${st.name}역</b><br>${tr}`);
   const storeG = m.group(true);
-  rows.forEach((r) => { tags[r.id] = m.tag([r.lat, r.lng], color(r.rate_bp), pct(r.rate_bp), r.rate_bp >= 450, storeG)
-    .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)}${r.after ? ' (애프터 포함)' : ''}<br><a href="/store/${r.id}">자세히 보기 ›</a>`); });
+  rows.forEach((r) => { tags[r.id] = m.tag([r.lat, r.lng], color(r.rate_bp), pct(r.rate_bp) + TIER_SHORT[r.tier.cls], r.rate_bp >= 450, storeG)
+    .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)} · ${r.tier.label}${r.after ? ' (애프터 포함)' : ''}<br>4만 원 쓰면 약 ${r.tier.example.toLocaleString('ko-KR')}시소<br><a href="/store/${r.id}">자세히 보기 ›</a>`); });
   const ramp = `<span class="smap-ramp">${RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`;
   m.legend([
     { label: '제휴점 지금 페이백률 3% 미만 → 6% 이상', swatch: ramp, group: storeG },
