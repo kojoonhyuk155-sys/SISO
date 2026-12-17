@@ -216,7 +216,7 @@
 })();
 </script>
 {% elif tab == 'pay' and cur %}
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/vendor/html5-qrcode-2.3.8.min.js"></script>
 <script>
 (() => {
   const STORE = {{ store.id }}, ORDER = {{ cur.id }};
@@ -227,7 +227,7 @@
   const stopCam = async () => { if (scanner) { try { await scanner.stop(); } catch (e) { /* 이미 멈춤 */ } scanner = null; } };
   const startCam = async () => {
     if (!window.isSecureContext) { camState.textContent = 'https 주소가 아니라 카메라를 켤 수 없어요. 숫자 코드를 입력해 주세요.'; return; }
-    if (typeof Html5Qrcode === 'undefined') { camState.textContent = '스캐너를 불러오지 못했어요(인터넷 연결 확인). 숫자 코드를 입력해 주세요.'; return; }
+    if (typeof Html5Qrcode === 'undefined') { camState.textContent = '스캐너를 불러오지 못했어요. 숫자 코드를 입력해 주세요.'; return; }
     try {
       const F = Html5QrcodeSupportedFormats;
       scanner = new Html5Qrcode('reader', { formatsToSupport: [F.QR_CODE, F.CODE_128], verbose: false });

@@ -171,3 +171,11 @@ def test_counter_tabs_order_waiting_resv(client):  # noqa: F811
     w = client.get("/owner/counter?store=1&tab=wait").text
     assert "파란 모자" in w and 'name="phone"' not in w and 'type="tel"' not in w
     assert "카운터 열기" in client.get("/owner?store=1").text
+
+
+def test_scanner_is_served_locally(client):  # noqa: F811
+    _me(client)
+    assert client.get("/static/vendor/html5-qrcode-2.3.8.min.js").status_code == 200
+    for page in ("/owner/counter?store=1&tab=pay&order=" + str(_order(client, 1, 1000)), "/verify"):
+        html = client.get(page).text
+        assert "unpkg.com/html5-qrcode" not in html
