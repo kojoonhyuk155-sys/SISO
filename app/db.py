@@ -13,7 +13,10 @@ UPLOAD_DIR = DATA_DIR / "uploads"
 DATA_DIR.mkdir(exist_ok=True)
 UPLOAD_DIR.mkdir(exist_ok=True)
 
-engine = create_engine(f"sqlite:///{DATA_DIR / 'siso.db'}", connect_args={"check_same_thread": False})
+# 동시 접속(예: 투표 시간 100명)에서 멈추지 않게: 연결 풀을 요청 처리 스레드 수(40)보다 넉넉히 두고,
+# SQLite 쓰기 잠금은 바로 실패하지 않고 기다리게 한다.
+engine = create_engine(f"sqlite:///{DATA_DIR / 'siso.db'}", connect_args={"check_same_thread": False, "timeout": 30},
+                       pool_size=60, max_overflow=40, pool_timeout=60)
 
 
 def init_db(eng=None) -> None:
