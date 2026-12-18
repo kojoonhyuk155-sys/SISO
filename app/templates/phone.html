@@ -73,6 +73,11 @@
       <a class="go" id="bridgeOwnerLink" href="/owner?store=1" target="_blank" rel="noopener">사장님 화면에서 승인하기 ↗</a>
       <p class="why">원래 기능은 손님 휴대폰과 가게 화면이 각자 있어도 그대로 잘 동작해요. 다만 한 사람이 PC 한 대로 결제부터 승인까지 끝까지 시연해 보려면 두 화면을 이어 줄 버튼이 필요해서 넣은 시연 보조 버튼이에요(실제 앱에는 없어요).</p>
     </div>
+    <div class="bridge" id="bridgeVerify" hidden>
+      <span class="tag">시연 보조 버튼</span>
+      <h2>PC에서 관람 인증하기</h2>
+      <p>PC에는 카메라가 없어서, 화면 아래 '행사 코드 입력'을 누르면 QR을 찍은 것과 똑같이 인증돼요.</p>
+    </div>
     <a href="#" id="reload" style="display:none"></a><a href="#" id="wide" style="display:none"></a>
   </div>
   {% else %}
@@ -110,6 +115,8 @@
         var rb = d && /^\/receipt\/\d+/.test(path) ? d.getElementById('ownerBridge') : null;
         if (rb) document.getElementById('bridgeOwnerLink').href = '/owner?store=' + encodeURIComponent(rb.getAttribute('data-store') || '1');
         own.hidden = !rb;
+        var vb = document.getElementById('bridgeVerify');
+        if (vb) vb.hidden = !(d && /^\/verify/.test(path) && !d.querySelector('.checkin-done'));
       }
       f.addEventListener('load', check); setInterval(check, 1000);
     })();
