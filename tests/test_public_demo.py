@@ -35,7 +35,7 @@ def test_healthz(client):  # noqa: F811
 
 def test_root_is_demo_guide(client, pub):  # noqa: F811
     page = client.get("/").text
-    for s in ("3분 체험", "고객 앱", "사장님 화면", "카운터", "운영 보조", "EVENT_01", "실제 돈이 나가지 않아요", "내 체험 처음부터"):
+    for s in ("3분 체험", "고객 앱", "사장님 화면", "카운터", "운영 보조", "EVENT_01", "결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요", "내 체험 처음부터"):
         assert s in page
     assert 'target="_top" href="/counter' in page  # 사장님 화면은 휴대폰 틀 밖에서
     assert 'href="/customer"' in client.get("/", headers=MOBILE).text

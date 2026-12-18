@@ -32,7 +32,7 @@ def test_install_page_android(client, apks):  # noqa: F811
     assert "아직 준비 안 됨" in t  # 카운터 APK는 없다
     assert "siso-customer://setup?server=" in t and "세부정보 → 그래도 설치" in t
     assert 'href="/customer"' in t  # 앱 없이 웹으로 열기(작게)
-    assert "실제 돈이 나가지 않아요" in t
+    assert "모의" not in t and "실제 돈이 나가지 않아요" not in t
 
 
 def test_install_page_iphone_shows_web(client, apks):  # noqa: F811

@@ -15,14 +15,14 @@
   {% elif left == 0 %}
     <div class="alert info" style="margin:0">오늘 명소 적립 {{ pb.SPOT_DAILY_MAX }}곳을 모두 채웠어요. 내일 다시 와 주세요.</div>
   {% else %}
-    <h2>방문 인증 → {{ pb.SPOT_SISO|won }}시소 <span class="tag">가안</span></h2>
+    <h2>방문 인증 → {{ pb.SPOT_SISO|won }}시소</h2>
     <div id="reader"></div>
     {{ scanner_preview() }}
     <button class="btn secondary" id="scan">현장 QR 스캔</button>
-    <button class="btn ghost" id="demoQr">데모 QR 입력</button>
+    <button class="btn ghost" id="demoQr">명소 코드 입력</button>
     <div class="muted" id="qrState">QR: 없음</div>
     <button class="btn secondary" id="geo">내 위치로 확인</button>
-    <button class="btn ghost" id="demoGeo">데모 위치(명소) 사용</button>
+    <button class="btn ghost" id="demoGeo">명소 위치로 인증</button>
     <div class="muted" id="geoState">위치: 확인 전 · 명소 {{ pb.SPOT_RADIUS_M }}m 안</div>
     <button class="btn accent-btn" id="go" disabled>인증하고 적립받기</button>
   {% endif %}
@@ -53,20 +53,20 @@ if ($('go')) {
   let qr = '', pos = null, demo = false;
   const refresh = () => {
     $('qrState').textContent = 'QR: ' + (qr || '없음');
-    $('geoState').textContent = '위치: ' + (demo ? '데모 위치(명소)' : pos ? pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) : '확인 전');
+    $('geoState').textContent = '위치: ' + (demo ? '명소 위치' : pos ? pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) : '확인 전');
     $('go').disabled = !(qr && (pos || demo));
   };
   const show = (m, k) => { $('msg').innerHTML = `<div class="alert ${k}">${m}</div>`; };
   $('scan').onclick = async () => {
-    if (typeof Html5Qrcode === 'undefined') return show('QR 라이브러리를 못 불러왔어요. 데모 입력을 쓰세요.', 'bad');
+    if (typeof Html5Qrcode === 'undefined') return show('QR 라이브러리를 못 불러왔어요. 코드 입력을 쓰세요.', 'bad');
     try { const sc = new Html5Qrcode('reader');
       await sc.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, async (t) => { qr = t; refresh(); await sc.stop(); });
-    } catch (e) { show('카메라를 열 수 없어요(HTTPS가 아니거나 권한 거부). 데모 입력을 쓰세요.', 'bad'); }
+    } catch (e) { show('카메라를 열 수 없어요(HTTPS가 아니거나 권한 거부). 코드 입력을 쓰세요.', 'bad'); }
   };
   $('demoQr').onclick = () => { qr = DEMO; refresh(); };
   $('geo').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(
       (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; demo = false; refresh(); },
-      () => show('위치를 가져오지 못했어요. 데모 위치를 쓰세요.', 'bad'), { enableHighAccuracy: true, timeout: 8000 })
+      () => show('위치를 가져오지 못했어요. 위치 대신 버튼으로 인증해 주세요.', 'bad'), { enableHighAccuracy: true, timeout: 8000 })
     : show('위치를 지원하지 않아요.', 'bad');
   $('demoGeo').onclick = () => { demo = true; refresh(); };
   $('go').onclick = async () => {

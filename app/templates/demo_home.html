@@ -32,7 +32,7 @@
   </div>
 </section>
 
-<div class="demo-pay" style="margin-bottom:12px">{{ demo_note }} · 가게·상호·좌표는 모두 가상 값이에요.</div>
+<div class="muted" style="margin-bottom:12px;font-size:13px">결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요.</div>
 
 <div class="dh-cards">
   <a class="dh-card" href="{{ app_href }}">
@@ -47,12 +47,12 @@
   </a>
   <a class="dh-card" target="_top" href="/counter?store={{ try_store.id if try_store else 1 }}">
     <span class="tag">상인</span><b>카운터</b>
-    <span class="muted">테이블 주문, 시소 페이 바코드 결제(모의), 예약·웨이팅</span>
+    <span class="muted">테이블 주문, 시소 페이 바코드 결제, 예약·웨이팅</span>
     <span class="go">카운터 열기 →</span>
   </a>
   <a class="dh-card" target="_top" href="/ops?tab=perf">
     <span class="tag">운영(읽기 전용)</span><b>운영 보조</b>
-    <span class="muted">재원별 지급, 점포 정산, 규칙(가안)과 부정 방지</span>
+    <span class="muted">재원별 지급, 점포 정산, 규칙과 부정 방지</span>
     <span class="go">운영 화면 보기 →</span>
   </a>
 </div>
@@ -61,7 +61,7 @@
 
 <section class="card" style="margin-top:14px">
   <h2 style="margin-top:0">팜플렛 관람 QR이 없나요?</h2>
-  <p class="muted" style="margin:0">고객 앱 <b>인증</b> 탭의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 팜플렛 행사(가상)는 위치·시간 검사를 하지 않아요.</p>
+  <p class="muted" style="margin:0">고객 앱 <b>인증</b> 탭의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 팜플렛 행사는 위치·시간 검사를 하지 않아요.</p>
   <p style="margin:8px 0 0">{% for e in demo_events %}<code>{{ e.code }}</code> {{ e.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
 </section>
 

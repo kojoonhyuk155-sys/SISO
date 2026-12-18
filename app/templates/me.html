@@ -40,14 +40,14 @@
 <div class="card list">
   <h2>명소 방문</h2>
   {% for v in act.visits %}
-  <div class="item"><div><b>{{ v.spot_name }}</b><div class="muted">{{ v.at|mdhm }}{{ ' · 데모 위치' if v.demo_location }}</div></div><b class="plus">+{{ v.siso|won }}</b></div>
+  <div class="item"><div><b>{{ v.spot_name }}</b><div class="muted">{{ v.at|mdhm }}{{ ' · 행사장 위치' if v.demo_location }}</div></div><b class="plus">+{{ v.siso|won }}</b></div>
   {% else %}<div class="muted">명소 방문 적립 내역이 없어요. <a href="/app/spots">명소 보기</a></div>{% endfor %}
 </div>
 
 <div class="card list">
   <h2>관람 인증</h2>
   {% for c in act.checkins[:10] %}
-  <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '데모 위치' if c.demo_location else '위치 확인' }}</span></div>
+  <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '행사장 위치' if c.demo_location else '위치 확인' }}</span></div>
   {% else %}<div class="muted">아직 없어요.</div>{% endfor %}
 </div>
 {% endblock %}

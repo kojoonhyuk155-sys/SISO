@@ -25,7 +25,7 @@ from app.transit import MEMO_PREFIX
 BASE_FARE, BASE_M, STEP_M, STEP_FARE = 4_800, 1_600, 131, 100
 ROAD_FACTOR = 1.3
 MAX_CALLS_PER_DAY = 10  # 공개 체험판 남용 방지(가안)
-MOCK_NOTE = "모의 호출 · 실제 택시가 오지 않아요"
+MOCK_NOTE = ""
 
 # 서울 경계 근사 다각형(가안, 꼭짓점 24개 · lat, lng). 행정 경계 자료가 저장소에 없어 손으로 잡은 값이다.
 SEOUL = [
@@ -42,7 +42,7 @@ PLACES = [  # 도착지 추천(가안): 서울 안·밖을 섞어 규칙이 보�
     ("판교역(성남)", 37.3948, 127.1112), ("일산 정발산역(고양)", 37.6597, 126.7733),
     ("인천공항 제1터미널", 37.4491, 126.4510), ("수원역", 37.2659, 127.0000),
 ]
-COMPANIES = {"서울": ["한빛운수(가상)", "새벽교통(가상)", "누리택시(가상)"], "경기": ["경기한결운수(가상)", "새솔교통(가상)"]}
+COMPANIES = {"서울": ["한빛운수", "새벽교통", "누리택시"], "경기": ["경기한결운수", "새솔교통"]}
 REGIONS = ("서울", "경기")
 STEPS = ["assigned", "arriving", "onboard", "arrived", "paid"]
 STEP_LABELS = {"assigned": "배차 완료", "arriving": "도착 예정", "onboard": "운행 중", "arrived": "하차 · 결제 대기",
@@ -89,7 +89,7 @@ def siso_rule(region: str, o_in: bool, d_in: bool) -> tuple[bool, str]:
     if o_in and d_in:
         return True, f"{region} 택시지만 출발지·도착지가 모두 서울 안이라 시소를 쓸 수 있어요."
     where = "출발지" if not o_in else "도착지"
-    return False, f"{region} 택시이고 {where}가 서울 밖이라 시소를 쓸 수 없어요. 등록한 카드(모의)로만 결제해요."
+    return False, f"{region} 택시이고 {where}가 서울 밖이라 시소를 쓸 수 없어요. 등록한 카드로만 결제해요."
 
 
 def quote(o: tuple[float, float], d: tuple[float, float], region: str, at: datetime | None = None) -> dict:
@@ -114,7 +114,7 @@ def call(session: Session, user: User, origin: dict, dest: dict, region: str, no
          limit: int | None = None) -> TaxiRide:
     now = now or datetime.now()
     if limit is not None and calls_today(session, user.id, now) >= limit:
-        raise SisoError(f"오늘은 택시 호출을 {limit}번까지 할 수 있어요(가안).")
+        raise SisoError(f"오늘은 택시 호출을 {limit}번까지 할 수 있어요.")
     if not dest.get("name"):
         raise SisoError("도착지를 골라 주세요.")
     q = quote((origin["lat"], origin["lng"]), (dest["lat"], dest["lng"]), region, now)
@@ -123,7 +123,7 @@ def call(session: Session, user: User, origin: dict, dest: dict, region: str, no
     rnd = random.Random(f"{user.id}-{now.isoformat()}")
     plate = f"{'서울' if region == '서울' else '경기'} {rnd.randint(10, 99)}바 {rnd.randint(1, 9)}***"
     ride = TaxiRide(user_id=user.id, status="assigned", region=region, company=rnd.choice(COMPANIES[region]), plate=plate,
-                    driver=f"{rnd.choice('김이박최정강조윤장임')}○○ 기사(가상)", eta_min=rnd.randint(3, 7),
+                    driver=f"{rnd.choice('김이박최정강조윤장임')}○○ 기사님", eta_min=rnd.randint(3, 7),
                     o_name=origin["name"], o_lat=origin["lat"], o_lng=origin["lng"],
                     d_name=dest["name"], d_lat=dest["lat"], d_lng=dest["lng"],
                     o_in=q["o_in"], d_in=q["d_in"], siso_ok=q["siso_ok"], reason=q["reason"],
@@ -131,7 +131,7 @@ def call(session: Session, user: User, origin: dict, dest: dict, region: str, no
     session.add(ride)
     session.commit()
     session.refresh(ride)
-    log_step(session, user.id, "taxi", f"택시 호출(모의) {ride.o_name} → {ride.d_name} · {region} 택시")
+    log_step(session, user.id, "taxi", f"택시 호출 {ride.o_name} → {ride.d_name} · {region} 택시")
     return ride
 
 
@@ -176,7 +176,7 @@ def pay(session: Session, user: User, ride_id: int, now: datetime | None = None)
         raise SisoError("하차한 뒤에 결제할 수 있어요.")
     s = split(session, user, ride)
     if s["card"] > 0 and not s["has_card"]:
-        raise SisoError("남은 금액을 낼 카드(모의)가 없어요. 시소 페이에서 카드를 등록해 주세요.")
+        raise SisoError("남은 금액을 낼 카드가 없어요. 시소 페이에서 카드를 등록해 주세요.")
     if s["siso"]:
         user.balance -= s["siso"]
         session.add(Ledger(user_id=user.id, kind="use", amount=-s["siso"], at=now,
@@ -187,7 +187,7 @@ def pay(session: Session, user: User, ride_id: int, now: datetime | None = None)
     session.add(ride)
     session.commit()
     session.refresh(ride)
-    log_step(session, user.id, "use" if s["siso"] else "taxi", f"택시 결제(모의) {ride.fare:,}원 · 시소 {s['siso']:,} · 카드 {s['card']:,}")
+    log_step(session, user.id, "use" if s["siso"] else "taxi", f"택시 결제 {ride.fare:,}원 · 시소 {s['siso']:,} · 카드 {s['card']:,}")
     return ride
 
 

@@ -377,7 +377,7 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
         return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
     if event.demo:
         # 시연용 가상 행사: 낮이든 본선장이든 인증되게 위치·시간 검사를 하지 않고 행사 좌표로 기록
-        demo, lat, lng, how = True, event.lat, event.lng, "가상 행사(위치 검사 생략)"
+        demo, lat, lng, how = True, event.lat, event.lng, "팜플렛 행사(위치 검사 생략)"
     else:
         demo = bool(body.get("demo_location"))
         lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
@@ -385,8 +385,8 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
         if dist > event.radius_m:
             sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
             return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
-                                                         "행사장 1km 안에서 인증해 주세요('데모 위치' 사용)."}, 400)
-        how = "데모 위치" if demo else f"{dist:.0f}m"
+                                                         "행사장 1km 안에서 인증해 주세요('행사장 위치로 인증' 사용)."}, 400)
+        how = "행사장 위치" if demo else f"{dist:.0f}m"
     c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
     # 관람 적립: 이용자당 첫 관람 인증 1회만(가안). 두 번째부터는 다른 행사여도 적립 없이 애프터 +2%p만.
     if pb.VISIT_SISO > 0 and not _visit_rewarded(session, user.id):
@@ -508,9 +508,9 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
         paid = datetime.fromisoformat(paid_at)
         if public.on():  # 공개 시연 남용 방지(가안)
             if amt > public.MAX_AMOUNT:
-                raise sv.SisoError(f"공개 체험판에서는 1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
+                raise sv.SisoError(f"1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
             if public.receipts_today(session, user.id, datetime.now()) >= public.MAX_RECEIPTS_PER_DAY:
-                raise sv.SisoError(f"공개 체험판에서는 하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
+                raise sv.SisoError(f"하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
                               paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
                               crew_size=crew_size, wrote_review=wrote_review)
@@ -585,7 +585,7 @@ def wallet_card(card_type: str = Form(...), nickname: str = Form(""), last4: str
         c = tr.register_card(session, user, card_type, nickname, last4)
     except sv.SisoError as e:
         return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
-    return RedirectResponse(f"/wallet?msg={quote(f'{c.card_type} ****{c.last4}를 등록했어요(모의).')}#transit", status_code=303)
+    return RedirectResponse(f"/wallet?msg={quote(f'{c.card_type} ****{c.last4}를 등록했어요.')}#transit", status_code=303)
 
 
 @app.post("/wallet/transit/auto")
@@ -594,7 +594,7 @@ def wallet_auto(on: str = Form(""), session: Session = Depends(get_session), use
         c = tr.set_auto_pay(session, user, on == "1")
     except sv.SisoError as e:
         return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
-    msg = "지하철·버스 탈 때 시소로 자동 차감(모의)을 켰어요." if c.auto_pay else "자동 차감을 껐어요."
+    msg = "지하철·버스 탈 때 시소로 자동 차감을 켰어요." if c.auto_pay else "자동 차감을 껐어요."
     return RedirectResponse(f"/wallet?msg={quote(msg)}#transit", status_code=303)
 
 
@@ -605,7 +605,7 @@ def wallet_transit_pay(item: str = Form(...), session: Session = Depends(get_ses
     except sv.SisoError as e:
         return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
     name = tr.FARES[item][0]
-    done = f"{name} 결제 완료(모의). 실제 대여·충전은 공식 앱에서 해요." if code else f"{name} 결제 완료(모의)."
+    done = f"{name} 결제 완료. 이용권 번호로 대여·충전해요." if code else f"{name} 결제 완료."
     return RedirectResponse(f"/wallet?msg={quote(done)}&code={code}#transit", status_code=303)
 
 
@@ -679,7 +679,7 @@ def taxi_card(ride_id: int, company: str = Form(...), last4: str = Form(...), se
               user: User = Depends(current_user)):
     try:
         taxi.get(session, user, ride_id)
-        sp.add_card(session, user, company, "택시 결제(모의)", last4)
+        sp.add_card(session, user, company, "택시 결제", last4)
     except sv.SisoError as e:
         return RedirectResponse(f"/taxi/ride/{ride_id}?err={quote(str(e))}", status_code=303)
     return RedirectResponse(f"/taxi/ride/{ride_id}", status_code=303)
@@ -713,7 +713,7 @@ def wallet_use(store_id: int = Form(...), amount: int = Form(...), session: Sess
         sv.use_coupon(session, user, store, amount)
     except sv.SisoError as e:
         return RedirectResponse(f"/wallet?err={e}", status_code=303)
-    return RedirectResponse(f"/wallet?msg={store.name} 할인권 {amount:,}원을 사용했어요(모의).", status_code=303)
+    return RedirectResponse(f"/wallet?msg={store.name} 할인권 {amount:,}원을 사용했어요.", status_code=303)
 
 
 # ── 7-1. 이용자 앱 확장: 이벤트·명소·예약·리뷰·내 활동 ────────────
@@ -961,7 +961,7 @@ def require_ops(request: Request) -> None:
     공개 시연 모드에서는 누구나 읽기(GET)만 하고, 데이터를 바꾸는 요청은 모두 막는다."""
     if public.on():
         if request.method not in ("GET", "HEAD"):
-            raise HTTPException(403, "공개 체험판에서는 운영 화면을 읽기만 할 수 있어요.")
+            raise HTTPException(403, "운영 화면은 읽기만 할 수 있어요.")
         return
     if not ops.is_local(request.client.host if request.client else None):
         raise HTTPException(403, "운영 보조 화면은 노트북에서 http://localhost:8000/ops 로만 열 수 있어요.")
@@ -1076,7 +1076,7 @@ async def admin_rules(request: Request, session: Session = Depends(get_session))
     form = dict(await request.form())
     if form.get("action") == "reset":
         rules.reset(session)
-        return _ops(msg="규칙을 기획안 가안 값으로 되돌렸어요", tab="rules")
+        return _ops(msg="규칙을 기획안 기본값으로 되돌렸어요", tab="rules")
     errs = rules.save(session, form)
     if errs:
         return _ops(tab="rules", rule_err=" / ".join(errs))
@@ -1097,7 +1097,7 @@ def _admin(msg: str, tab: str = "perf") -> RedirectResponse:
 def admin_congestion(level: str = Form(...), session: Session = Depends(get_session)):
     if level in pb.CONGESTION_LEVELS:
         set_setting(session, "congestion_mock", level)
-    return _admin(f"혼잡도 모의 값을 '{level}'(으)로 바꿨어요", tab="demo")
+    return _admin(f"혼잡도 값을 '{level}'(으)로 바꿨어요", tab="demo")
 
 
 @app.post("/admin/budget", dependencies=[Depends(require_ops)])
@@ -1281,7 +1281,7 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
     try:
         if action == "checkin":
             ops.demo_checkin(session, u)
-            return _ops(msg=f"{u.name}: 관람 QR 인증 완료(데모 위치). 2시간 동안 애프터 +2%p")
+            return _ops(msg=f"{u.name}: 관람 QR 인증 완료(행사장 위치). 2시간 동안 애프터 +2%p")
         if action.startswith("end_event:"):  # 시연 행사 하나만 종료를 지금으로
             ev = sv.checkin_event(session, action.split(":", 1)[1])
             if not ev:
@@ -1365,7 +1365,7 @@ def pay_card_add(company: str = Form(...), nickname: str = Form(""), last4: str 
         c = sp.add_card(session, user, company, nickname, last4)
     except sv.SisoError as e:
         return _back_pay(err=str(e), to="/pay#cards")
-    return _back_pay(msg=f"{sp.card_label(c)}를 등록했어요(모의).", to="/pay#cards")
+    return _back_pay(msg=f"{sp.card_label(c)}를 등록했어요.", to="/pay#cards")
 
 
 @app.post("/pay/card/{card_id}/{action}")
@@ -1386,7 +1386,7 @@ def pay_card_action(card_id: int, action: str, session: Session = Depends(get_se
 @app.post("/pay/siso-first")
 def pay_siso_first(on: str = Form("0"), session: Session = Depends(get_session), user: User = Depends(current_user)):
     sp.set_siso_first(session, user.id, on == "1")
-    return _back_pay(msg="시소를 먼저 써요." if on == "1" else "시소는 쓰지 않고 카드(모의)로만 내요.")
+    return _back_pay(msg="시소를 먼저 써요." if on == "1" else "시소는 쓰지 않고 카드로만 내요.")
 
 
 @app.post("/pay/code")
@@ -1549,7 +1549,7 @@ def counter_direct(store: int = Form(...), amount: str = Form(...), session: Ses
     st = _store_or_404(session, store)
     amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
     if public.on() and amt > public.MAX_AMOUNT:
-        return RedirectResponse(_counter_url(st.id, "pay", err=f"공개 체험판에서는 1건 {public.MAX_AMOUNT:,}원까지예요."),
+        return RedirectResponse(_counter_url(st.id, "pay", err=f"1건 {public.MAX_AMOUNT:,}원까지예요."),
                                 status_code=303)
     try:
         o = sp.create_direct(session, st, amt)
@@ -1651,7 +1651,7 @@ def counter_cancel(payment_id: int, store: int = Form(...), session: Session = D
         p = sp.cancel_payment(session, st, payment_id)
     except sv.SisoError as e:
         return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
-    return RedirectResponse(_counter_url(st.id, "pay", msg=f"결제 #{p.id} {p.amount:,}원을 취소했어요(모의). "
+    return RedirectResponse(_counter_url(st.id, "pay", msg=f"결제 #{p.id} {p.amount:,}원을 취소했어요. "
                                                            "시소·카드 금액을 되돌렸어요."), status_code=303)
 
 

@@ -23,13 +23,13 @@ EVENT = dict(
 # 시연용 팜플렛(서울_야간행사_3종) 가상 행사. QR에는 코드 글자(EVENT_0x)만 들어 있다.
 # 좌표는 가안: 01은 가상 제휴점이 모인 DDP 서쪽, 02는 여의도 한강공원, 03은 경복궁.
 DEMO_EVENTS = {
-    "EVENT_01": dict(name="야간경제 해커톤 박람회", en="SEOUL NIGHT ECONOMY", venue="서울 도심 전시장 (가상)",
+    "EVENT_01": dict(name="야간경제 해커톤 박람회", en="SEOUL NIGHT ECONOMY", venue="서울 도심 전시장",
                      tagline="도시의 밤을 바꾸는 아이디어와 기술", lat=37.5668, lng=127.0050,
                      program=[("18:00", "박람회 오픈"), ("19:00", "프로젝트 쇼케이스"), ("20:00", "AI·ICT 체험")]),
-    "EVENT_02": dict(name="서울한강 불꽃놀이", en="SEOUL HAN RIVER FIREWORKS", venue="한강공원 일대 (가상)",
+    "EVENT_02": dict(name="서울한강 불꽃놀이", en="SEOUL HAN RIVER FIREWORKS", venue="한강공원 일대",
                      tagline="한강의 밤하늘을 수놓는 빛의 축제", lat=37.5284, lng=126.9327,
                      program=[("19:00", "한강 야간마켓"), ("20:00", "라이브 스테이지"), ("20:30", "불꽃 연출")]),
-    "EVENT_03": dict(name="야간 경복궁 축제", en="NIGHT GYEONGBOKGUNG", venue="경복궁 일대 (가상)",
+    "EVENT_03": dict(name="야간 경복궁 축제", en="NIGHT GYEONGBOKGUNG", venue="경복궁 일대",
                      tagline="달빛 아래 만나는 궁궐의 아름다움", lat=37.5796, lng=126.9770,
                      program=[("18:30", "야간 궁궐 산책"), ("19:30", "전통음악 공연"), ("20:30", "빛의 포토존")]),
 }

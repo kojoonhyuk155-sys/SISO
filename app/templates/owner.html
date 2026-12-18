@@ -50,7 +50,7 @@
       <div>시소 결제 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
       <div>이 가게 지급 부담(기본·행동·직접 가산) <b>−{{ month.burden|won }}</b></div>
       <div>SISO 수수료 1.5%{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
-      <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산(가안)</div>
+      <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산</div>
     </details>
   </div>
 </div>
@@ -81,7 +81,7 @@
 <div class="own-grid">
   <!-- 2. 페이백률 구성 -->
   <section class="card own-sec">
-    <div class="sec-h"><h2>페이백률 구성 <span class="tag">가안</span></h2><span class="muted">지금 {{ now_rate.total_bp|pct }} · 상한 {{ now_rate.cap_bp|pct }}</span></div>
+    <div class="sec-h"><h2>페이백률 구성</h2><span class="muted">지금 {{ now_rate.total_bp|pct }} · 상한 {{ now_rate.cap_bp|pct }}</span></div>
     {% set parts = [('기본', now_rate.base_bp, '#1E2A4A'), ('저수요', now_rate.low_demand_bp, '#3D5AD6'), ('직접', now_rate.promo_bp, '#98A2B3'), ('행동', best.action_bp, '#C9D2F2'), ('애프터', best.after_bp, '#E8590C')] %}
     {% set tot = [best.total_bp, 1]|max %}
     <div class="stack-bar" role="img" aria-label="페이백률 구성">{% for n, v, c in parts if v > 0 %}<i style="width:{{ (v / tot * 100)|round(1) }}%;background:{{ c }}" title="{{ n }} {{ v|pct }}"></i>{% endfor %}</div>
@@ -182,7 +182,7 @@
         <label class="optc"><input type="checkbox" name="opt_crew" value="true" {{ 'checked' if current.opt_crew }}>4인 이상 크루</label>
         <label class="optc"><input type="checkbox" name="opt_review" value="true" {{ 'checked' if current.opt_review }}>리뷰</label>
       </div>
-      <label for="pr">한산 시간대 직접 가산 <span class="muted">최대 {{ pb.PROMO_MAX_BP|pct }}p</span> <span class="tag">가안</span></label>
+      <label for="pr">한산 시간대 직접 가산 <span class="muted">최대 {{ pb.PROMO_MAX_BP|pct }}p</span></label>
       <div class="grid2" style="grid-template-columns:2fr 1fr 1fr">
         <select name="promo_bp" id="pr">{% for v in (0, 50, 100, 150) %}<option value="{{ v }}" {{ 'selected' if current.promo_bp == v }}>{{ '끔' if not v else '+' ~ (v|pct) ~ 'p' }}{{ ' (상한 초과)' if v > promo_max }}</option>{% endfor %}</select>
         <select name="promo_from" aria-label="시작 시">{% for h in range(12, 24) %}<option value="{{ h }}" {{ 'selected' if current.promo_from == h }}>{{ h }}시</option>{% endfor %}</select>
@@ -195,7 +195,7 @@
 
   <!-- 5. 월 성과·정산 -->
   <section class="card own-sec">
-    <div class="sec-h"><h2>이번 달 성과 · 정산 <span class="tag">가안</span></h2></div>
+    <div class="sec-h"><h2>이번 달 성과 · 정산</h2></div>
     <div class="mini-kpis">
       <div><span>SISO 경유 매출</span><b>{{ month.sales|won }}원</b><small>{{ month.receipts }}건</small></div>
       <div><span>신규 고객 비중</span><b class="{{ 'plus' if month.new_share is not none and month.new_share >= 0.13 else 'warn-t' if month.new_share is not none and month.new_share >= 0.09 else 'minus' if month.new_share is not none else '' }}">{% if month.new_share is not none %}{{ (month.new_share * 100)|round|int }}%{% else %}-{% endif %}</b><small>본전 9~13%</small></div>
@@ -213,7 +213,7 @@
     <div style="margin-top:12px"><div class="row muted"><span>월 가산 상한 사용</span><span>{{ month.cap_used|won }} / {{ month.cap|won }}시소</span></div>
       <div class="bar"><i style="width:{{ [100, month.cap_used / month.cap * 100]|min if month.cap else 0 }}%;background:var(--brand)"></i></div></div>
     <details class="own-more"><summary>계산 방법</summary>
-      <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 가안이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
+      <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 값이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
     </details>
   </section>
 </div>

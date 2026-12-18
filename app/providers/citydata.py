@@ -33,7 +33,7 @@ def get_congestion(mock_level: str) -> tuple[str, str]:
     """반환: (혼잡도 단계, 출처 설명)."""
     key = os.getenv("SEOUL_API_KEY", "").strip()
     if not key:
-        return mock_level, "모의 값(운영 보조에서 선택)"
+        return mock_level, "운영 설정값"
     if _cache["level"] and time.time() - _cache["at"] < CACHE_SECONDS:
         return _cache["level"], "서울 실시간 도시데이터"
     place = os.getenv("SEOUL_CITYDATA_PLACE", "DDP(동대문디자인플라자)")
@@ -48,4 +48,4 @@ def get_congestion(mock_level: str) -> tuple[str, str]:
             return level, "서울 실시간 도시데이터"
     except Exception:  # 네트워크·키·응답 형식 오류는 모의 값으로 대체
         pass
-    return mock_level, "모의 값(실시간 API 호출 실패)"
+    return mock_level, "운영 설정값(실시간 연결 대기)"

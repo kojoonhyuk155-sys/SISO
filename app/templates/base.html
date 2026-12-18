@@ -39,7 +39,7 @@
 {% set upd = app_update(request) %}{% if upd %}<div class="app-upd" role="status">새 앱 {{ upd.latest }}이 있어요 <span class="muted">(지금 {{ upd.have }})</span> · <a href="{{ http_url(request, '/install') }}" target="_blank" rel="noopener">받기</a></div>{% endif %}
 <main class="wrap {% block wrapclass %}{% endblock %}" id="content">
   {% block content %}{% endblock %}
-  <footer class="foot">MVP · 페이백률·적립액은 기획안 <span class="tag">가안</span><br><span class="screen-ver">화면 버전 {{ screen_version }}</span></footer>
+  <footer class="foot"><span class="screen-ver">화면 버전 {{ screen_version }}</span></footer>
 </main>
 {% if not staff_page %}
 <div class="a2hs" id="a2hs" hidden>

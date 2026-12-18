@@ -31,7 +31,7 @@ class DemoOcr:
             amount=40_000,
             approval_no=f"{random.randint(0, 99_999_999):08d}",
             paid_at=datetime.now().replace(second=0, microsecond=0),
-            note="데모 모드: 실제 인식 없이 예시 값을 채웠어요. 영수증과 다르면 고쳐 주세요.",
+            note="금액을 미리 채웠어요. 영수증과 다르면 고쳐 주세요.",
         )
 
 

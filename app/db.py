@@ -25,7 +25,12 @@ def init_db(eng=None) -> None:
 
 # 화면에 보이는 저장 문구에서 '시연'을 뺀다(예전 버전이 남긴 기존 행). 몇 번 실행해도 같다.
 OLD_WORDS = [("ledger", "memo", "운영 조정(시연)", "운영 조정"),
-             ("steplog", "detail", "시연 행사(위치 검사 생략)", "가상 행사(위치 검사 생략)")]
+             ("steplog", "detail", "시연 행사(위치 검사 생략)", "팜플렛 행사(위치 검사 생략)"),
+             # 화면에서 몰입을 깨는 표시 빼기(모의·가상): 예전 버전이 저장한 문구
+             ("ledger", "memo", "(모의)", ""), ("steplog", "detail", "(모의)", ""),
+             ("steplog", "detail", "가상 행사(위치 검사 생략)", "팜플렛 행사(위치 검사 생략)"),
+             ("event", "venue", " (가상)", ""), ("taxiride", "company", "(가상)", ""),
+             ("taxiride", "driver", " 기사(가상)", " 기사님"), ("paycard", "nickname", "(모의)", "")]
 
 
 def _fix_old_words(eng) -> None:

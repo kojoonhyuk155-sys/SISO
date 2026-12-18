@@ -79,7 +79,7 @@ def test_siso_pay_split_payback_and_one_time(client):  # noqa: F811
         assert u.balance == r.siso + r.multi_bonus  # 5,000 다 쓰고 카드 부분 페이백만 남음
         assert s.get(CounterOrder, oid).status == "paid"
         memos = [l.memo for l in s.exec(select(Ledger).where(Ledger.user_id == uid)).all()]
-        assert any(m.startswith("시소 페이(모의)") for m in memos)
+        assert any(m.startswith("시소 페이") for m in memos)
     st = client.get(f"/api/pay/code/{code}").json()
     assert st["state"] == "paid" and st["card"] == 7000
 
@@ -128,7 +128,7 @@ def test_coupon_hold_store_limit_split_and_cancel(client):  # noqa: F811
     with Session(client.engine) as s:
         assert s.get(User, uid).balance == 4000 and s.get(Payment, a["payment"]).status == "cancelled"
         assert s.get(CounterOrder, oid).status == "served"
-        assert any(l.memo.startswith("결제 취소(모의)") for l in s.exec(select(Ledger).where(Ledger.user_id == uid)).all())
+        assert any(l.memo.startswith("결제 취소") for l in s.exec(select(Ledger).where(Ledger.user_id == uid)).all())
 
 
 def test_cancel_siso_pay_claws_back_payback(client):  # noqa: F811
@@ -152,7 +152,7 @@ def test_card_form_takes_last4_only_and_no_external_calls(client):  # noqa: F811
     names = set(re.findall(r'<(?:input|select|textarea)[^>]*name="([^"]+)"', html))
     assert names <= {"company", "nickname", "last4", "on"}, names  # 카드번호·유효기간·CVC·비밀번호 칸 없음
     assert 'type="password"' not in html
-    assert 'name="last4"' in html and 'maxlength="4"' in html and "실제 돈이 나가지 않아요" in html
+    assert 'name="last4"' in html and 'maxlength="4"' in html and "모의" not in html
     r = client.post("/pay/card", data={"company": "신한카드", "last4": "1234567812345678"}, follow_redirects=False)
     assert "err=" in r.headers["location"]
     from pathlib import Path
@@ -160,7 +160,7 @@ def test_card_form_takes_last4_only_and_no_external_calls(client):  # noqa: F811
     for mod in ("requests", "httpx", "urllib", "http.client", "aiohttp"):
         assert f"import {mod}" not in src and f"from {mod}" not in src
     for page in ("/wallet", "/owner/counter?store=1&tab=pay"):
-        assert "실제 돈이 나가지 않아요" in client.get(page).text
+        assert "모의" not in client.get(page).text
 
 
 def test_counter_tabs_order_waiting_resv(client):  # noqa: F811

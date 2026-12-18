@@ -8,7 +8,6 @@
 <div class="cnt-head">
   <div>
     <h1>카운터 <span class="muted">{{ store.name }}</span></h1>
-    <div class="demo-pay" style="margin:4px 0 0">{{ demo_note }}</div>
   </div>
   <div class="cnt-head-r">
     <form method="get" action="/counter"><input type="hidden" name="tab" value="{{ tab }}">
@@ -75,7 +74,7 @@
   <form class="card cnt-sec cnt-menu-card" method="post" action="/counter/order" id="orderForm" aria-labelledby="menu-title">
     <input type="hidden" name="store" value="{{ store.id }}">
     <input type="hidden" name="table_no" value="{{ table }}">
-    <div class="cnt-section-head"><h2 id="menu-title">{{ table }} 메뉴 추가</h2><span class="muted">예시 메뉴</span></div>
+    <div class="cnt-section-head"><h2 id="menu-title">{{ table }} 메뉴 추가</h2><span class="muted">메뉴</span></div>
     <div class="cnt-menu">
       {% for m in menu %}
       <div class="cnt-item" data-price="{{ m.price }}">
@@ -107,10 +106,10 @@
         <tr><td>결제수단</td><td class="num">{{ methods[paid_p.method] }}{% if paid_p.user_id %} · {{ users.get(paid_p.user_id, '') }}{% endif %}</td></tr>
         <tr><td>결제 금액</td><td class="num"><b>{{ paid_p.amount|won }}원</b></td></tr>
         {% if paid_p.siso %}<tr><td>시소</td><td class="num">{{ paid_p.siso|won }}시소</td></tr>{% endif %}
-        {% if paid_p.card %}<tr><td>카드(모의)</td><td class="num">{{ paid_p.card|won }}원 · {{ paid_p.card_label }}</td></tr>{% endif %}
+        {% if paid_p.card %}<tr><td>카드</td><td class="num">{{ paid_p.card|won }}원 · {{ paid_p.card_label }}</td></tr>{% endif %}
         {% if paid_r %}<tr><td>손님 페이백</td><td class="num plus">+{{ (paid_r.siso + paid_r.multi_bonus)|won }}시소 ({{ paid_r.rate_bp|pct }}, 카드 부분)</td></tr>{% endif %}
       </table>
-      <div class="muted" style="font-size:12px;margin-top:6px">{{ demo_note }}. 시소로 받은 금액은 월 1회 SISO 정산 계정이 보전해요.</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">시소로 받은 금액은 월 1회 SISO 정산 계정이 보전해요.</div>
     </div>
     {% endif %}
 
@@ -134,7 +133,7 @@
     <div class="cnt-methods">
       <button type="button" class="cnt-m siso" id="openScan">{{ icon("scan", 26) }}<b>시소 결제</b><span>바코드 · 쿠폰</span></button>
       <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="card">
-        <button class="cnt-m">{{ icon("wallet", 26) }}<b>카드(모의)</b><span>남은 금액 전부</span></button></form>
+        <button class="cnt-m">{{ icon("wallet", 26) }}<b>카드</b><span>남은 금액 전부</span></button></form>
       <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="cash">
         <button class="cnt-m">{{ icon("receipt", 26) }}<b>현금</b><span>남은 금액 전부</span></button></form>
     </div>
@@ -181,9 +180,9 @@
         <td>{{ p.created_at|hm }}</td>
         <td>{{ payment_tables.get(p.order_id, '—') }}</td>
         <td>{{ methods[p.method] }}{% if p.user_id %}<div class="muted">{{ users.get(p.user_id, '') }}</div>{% endif %}</td>
-        <td class="num">{{ p.amount|won }}{% if p.card and p.method != 'card' %}<div class="muted">카드(모의) {{ p.card|won }}</div>{% endif %}</td>
+        <td class="num">{{ p.amount|won }}{% if p.card and p.method != 'card' %}<div class="muted">카드 {{ p.card|won }}</div>{% endif %}</td>
         <td class="num">{{ p.siso|won if p.siso else '-' }}</td>
-        <td class="num">{% if p.status == 'paid' %}<form method="post" action="/counter/payment/{{ p.id }}/cancel" onsubmit="return confirm('이 결제를 취소할까요? 시소와 카드(모의) 금액을 되돌리고, 페이백은 회수해요.')"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost small">취소</button></form>{% else %}<span class="pill gray">취소됨</span>{% endif %}</td>
+        <td class="num">{% if p.status == 'paid' %}<form method="post" action="/counter/payment/{{ p.id }}/cancel" onsubmit="return confirm('이 결제를 취소할까요? 시소와 카드 금액을 되돌리고, 페이백은 회수해요.')"><input type="hidden" name="store" value="{{ store.id }}"><button class="btn ghost small">취소</button></form>{% else %}<span class="pill gray">취소됨</span>{% endif %}</td>
       </tr>
       {% else %}<tr><td colspan="6" class="empty">아직 결제가 없어요.</td></tr>{% endfor %}
     </table></div>
@@ -214,7 +213,7 @@
       </span>
     </div>
     {% else %}<div class="empty">오늘 들어온 예약이 없어요. 고객 앱 점포 화면에서 예약하면 여기 바로 떠요.</div>{% endfor %}
-    <div class="muted" style="font-size:12px;margin-top:8px">빈 좌석(추정, 가안) = 좌석 − 도착한 예약 인원 − 입장한 웨이팅 인원</div>
+    <div class="muted" style="font-size:12px;margin-top:8px">빈 좌석(추정) = 좌석 − 도착한 예약 인원 − 입장한 웨이팅 인원</div>
   </section>
   <section class="card cnt-sec">
     <h2>예약 처리</h2>
@@ -237,7 +236,7 @@
     </form>
   </section>
   <section class="card cnt-sec">
-    <h2>대기 중 <span class="muted" style="font-size:14px">1팀당 약 10분(가안)</span></h2>
+    <h2>대기 중 <span class="muted" style="font-size:14px">1팀당 약 10분</span></h2>
     {% for x in waits %}{% set w = x.w %}
     <div class="cnt-row st-{{ w.status }}">
       <div><b class="cnt-num">{{ w.number }}</b> {{ w.nickname }} · {{ w.party_size }}명
@@ -371,10 +370,10 @@
     conf.innerHTML = '<h3></h3>' +
       `<div class="kv"><dt>받을 금액</dt><dd>${won(r.due)}원</dd>` +
       `<dt>시소 차감</dt><dd><b>${won(r.siso)}시소</b>${r.kind === 'coupon' ? ` <span class="muted">(쿠폰 ${won(r.coupon_amount)})</span>` : ''}</dd>` +
-      (r.kind === 'pay' ? `<dt>카드(모의)</dt><dd>${r.card ? won(r.card) + '원 · ' + r.card_label : '없음'}</dd>` : '') +
+      (r.kind === 'pay' ? `<dt>카드</dt><dd>${r.card ? won(r.card) + '원 · ' + r.card_label : '없음'}</dd>` : '') +
       `<dt>남은 결제액</dt><dd>${won(r.left)}원${r.left ? ' (다른 수단으로 이어서)' : ''}</dd></div>` +
       `<div class="row" style="gap:8px;margin-top:12px"><button class="btn accent-btn cnt-big" id="approve">승인 · ${won(r.siso + r.card)}원 결제</button><button class="btn ghost" id="again">다시 찍기</button></div>` +
-      `<div class="muted" style="font-size:12px;margin-top:6px">{{ demo_note }}</div>`;
+      '';
     conf.querySelector('h3').textContent = (r.kind === 'coupon' ? '시소 쿠폰' : '시소 페이') + ' · ' + r.user;
     document.getElementById('again').onclick = () => { conf.hidden = true; codeIn.value = ''; busy = false; startCam(); };
     document.getElementById('approve').onclick = async (ev) => {

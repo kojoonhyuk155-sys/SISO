@@ -28,9 +28,9 @@ CODE_TTL = timedelta(minutes=3)
 CARD_COMPANIES = ("신한카드", "삼성카드", "현대카드", "KB국민카드", "롯데카드", "하나카드", "우리카드", "NH농협카드", "BC카드")
 COUPON_AMOUNTS = (1000, 3000, 5000)
 WAIT_MIN_PER_TEAM = 10  # 웨이팅 예상 대기: 앞 팀 1팀당 10분(가안)
-DEMO_NOTE = "모의 결제 · 실제 돈이 나가지 않아요"
-MEMO_PAY, MEMO_COUPON, MEMO_CANCEL = "시소 페이(모의)", "쿠폰 사용(모의)", "결제 취소(모의)"
-METHOD_LABELS = {"siso_pay": "시소 페이", "coupon": "시소 쿠폰", "card": "카드(모의)", "cash": "현금"}
+DEMO_NOTE = ""
+MEMO_PAY, MEMO_COUPON, MEMO_CANCEL = "시소 페이", "쿠폰 사용", "결제 취소"
+METHOD_LABELS = {"siso_pay": "시소 페이", "coupon": "시소 쿠폰", "card": "카드", "cash": "현금"}
 
 
 class PayError(sv.SisoError):
@@ -225,7 +225,7 @@ def preview(session: Session, store: Store, code: str, due: int, now: datetime |
     card_amt = due - siso
     card = default_card(session, user.id)
     if card_amt > 0 and not card:
-        raise PayError(f"손님 시소가 {siso:,}뿐인데 등록된 결제 카드(모의)가 없어요. "
+        raise PayError(f"손님 시소가 {siso:,}뿐인데 등록된 결제 카드가 없어요. "
                        "모자란 금액은 다른 수단으로 받거나, 손님이 카드를 등록한 뒤 다시 찍어 주세요.")
     return dict(kind="pay", code=pc.code, user=user.name, siso=siso, card=card_amt, card_label=card_label(card),
                 siso_first=use_siso, left=0, due=due)
@@ -331,7 +331,7 @@ def pay_other(session: Session, store: Store, order: CounterOrder, method: str, 
     if amount <= 0:
         raise PayError("남은 결제 금액이 없어요.")
     pay = Payment(store_id=store.id, order_id=order.id, method=method, amount=amount,
-                  card=amount if method == "card" else 0, card_label="가게 단말기(모의)" if method == "card" else "",
+                  card=amount if method == "card" else 0, card_label="가게 단말기" if method == "card" else "",
                   created_at=now)
     session.add(pay)
     _apply_payment(session, pay, orders)

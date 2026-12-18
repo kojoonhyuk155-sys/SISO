@@ -1,7 +1,7 @@
 {# 운영 보조(/ops)의 성과·정산 / 규칙·부정 방지 / 점포 점수 탭. 예전 운영자 대시보드(/admin)에서 옮겨 왔어요. #}
 {% if tab == "perf" %}
 <div class="card">
-      <div class="row"><h2 style="margin:0">성과 지표 <span class="tag">가안</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</h2><span class="muted">기획안 8</span></div>
+      <div class="row"><h2 style="margin:0">성과 지표{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</h2><span class="muted">기획안 8</span></div>
       <div class="admin-kpis">
         {% macro tile(label, val, target, ok, sub) %}
         <div class="t"><div class="g">{{ label }}</div><div class="v" style="color:{{ 'var(--muted)' if val == '-' else 'var(--ok)' if ok else 'var(--ink)' }}">{{ val }}</div><div class="g">{{ target }}{% if sub %} · {{ sub }}{% endif %}</div></div>
@@ -72,7 +72,7 @@
       <tr><td>승인 결제액</td><td class="num">{{ totals.amount|won }}원</td></tr>
       <tr><td>시소 지급(적립·보너스·명소)</td><td class="num">{{ totals.issued|won }}</td></tr>
       <tr><td>시소 사용(쿠폰·시소 페이·교통)</td><td class="num">{{ totals.used|won }}</td></tr>
-      <tr><td>&nbsp;└ 교통 중 제휴 택시 (모의 {{ taxi_total.n }}건)</td><td class="num">{{ taxi_total.siso|won }}<span class="muted"> · 카드 {{ taxi_total.card|won }}원</span></td></tr>
+      <tr><td>&nbsp;└ 교통 중 제휴 택시 ({{ taxi_total.n }}건)</td><td class="num">{{ taxi_total.siso|won }}<span class="muted"> · 카드 {{ taxi_total.card|won }}원</span></td></tr>
       <tr><td>환불 회수</td><td class="num">{{ totals.clawed|won }}</td></tr>
     </table>
   </div>
@@ -81,7 +81,7 @@
 
 {% elif tab == "rules" %}
 <form class="card" id="rules" method="post" action="/admin/rules">
-  <div class="row"><h2 style="margin:0">규칙 관리 <span class="tag">가안</span></h2><span class="muted">바꾸면 바로 모든 화면에 반영 · bp는 0.01%</span></div>
+  <div class="row"><h2 style="margin:0">규칙 관리</h2><span class="muted">바꾸면 바로 모든 화면에 반영 · bp는 0.01%</span></div>
   {% if rule_err %}<div class="alert bad" style="margin-top:8px">{{ rule_err }}</div>{% endif %}
   <div class="rules" style="margin-top:6px">
     {% for k, f in rule_fields.items() %}
@@ -91,7 +91,7 @@
   </div>
   <div class="row" style="margin-top:12px;justify-content:flex-start;gap:8px">
     <button class="btn small">저장하고 반영</button>
-    <button class="btn ghost small" name="action" value="reset" onclick="return confirm('기획안 가안 값으로 되돌릴까요?')">기획안 값으로 되돌리기</button>
+    <button class="btn ghost small" name="action" value="reset" onclick="return confirm('기획안 기본값으로 되돌릴까요?')">기획안 값으로 되돌리기</button>
   </div>
 </form>
 
@@ -115,7 +115,7 @@
     {% for r in rows|sort(attribute='sc.s', reverse=True) %}
     <tr>
       <td><a href="/owner?store={{ r.store.id }}">{{ r.store.name }}</a>{% if r.store.is_franchise %} <span class="muted">F</span>{% endif %}{% if r.sc.full %} <span class="tag">만석</span>{% endif %}</td>
-      <td>{{ r.store.alley }}</td><td class="muted">{{ r.store.sales_area or '기획안 예시' }}</td>
+      <td>{{ r.store.alley }}</td><td class="muted">{{ r.store.sales_area or '기획안 추정' }}</td>
       <td class="num">{{ '%.2f'|format(r.sc.a) }}</td><td class="num">{{ '%.2f'|format(r.sc.b) }}</td><td class="num">{{ '%.2f'|format(r.sc.c) }}</td>
       <td class="num"><b>{{ '%.2f'|format(r.sc.s) }}</b></td><td class="num">{{ r.normal|pct }}</td><td class="num">{{ r.after|pct }}</td><td class="num">{{ r.receipts }}</td>
     </tr>

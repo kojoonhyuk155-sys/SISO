@@ -34,7 +34,7 @@ FARES = {
     "bus": ("서울 시내버스", 1_500),
 }
 CONFIRMED = {"climate7"}
-MEMO_PREFIX = "교통 사용(모의)"
+MEMO_PREFIX = "교통 사용"
 BIKE_SITE = "https://www.bikeseoul.com"  # 서울시설공단 공식 따릉이 사이트(앱 스킴은 공식 확인이 안 돼 쓰지 않음)
 
 

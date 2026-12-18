@@ -4,7 +4,6 @@
 {% from "components/_icons.html" import icon %}
 <a class="text-link" href="/wallet">{{ icon("back", 17) }} 월렛</a>
 <h1>시소 페이</h1>
-<div class="demo-pay">{{ demo_note }}</div>
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
 
@@ -22,14 +21,14 @@
   <h2>결제 순서</h2>
   <form method="post" action="/pay/siso-first" class="pay-toggle">
     <input type="hidden" name="on" value="{{ '0' if siso_first else '1' }}">
-    <div><b>시소 먼저 쓰기</b><div class="muted">켜면 시소를 먼저 쓰고, 모자란 금액만 대표 카드(모의)로 내요.</div></div>
+    <div><b>시소 먼저 쓰기</b><div class="muted">켜면 시소를 먼저 쓰고, 모자란 금액만 대표 카드로 내요.</div></div>
     <button class="switch {{ 'on' if siso_first }}" aria-pressed="{{ 'true' if siso_first else 'false' }}" aria-label="시소 먼저 쓰기"><i></i></button>
   </form>
-  <div class="muted" style="font-size:13px;margin-top:8px">페이백은 카드(모의)로 낸 금액에만 붙어요. 시소로 낸 부분에는 안 붙어요 <span class="tag">가안</span>. 영수증 인증 없이 결제하자마자 적립돼요.</div>
+  <div class="muted" style="font-size:13px;margin-top:8px">페이백은 카드로 낸 금액에만 붙어요. 시소로 낸 부분에는 안 붙어요. 영수증 인증 없이 결제하자마자 적립돼요.</div>
 </section>
 
 <section class="card" id="cards">
-  <div class="row"><h2 style="margin:0">결제 카드 (모의)</h2><span class="tag">교통카드와 따로</span></div>
+  <div class="row"><h2 style="margin:0">결제 카드</h2><span class="tag">교통카드와 따로</span></div>
   {% for c in cards %}
   <div class="tr-row">
     <span>{{ c.company }} · {{ c.nickname }} <span class="muted">****{{ c.last4 }}</span>{% if c.is_default %} <span class="pill ok">대표</span>{% endif %}</span>
@@ -47,6 +46,6 @@
     <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="off">
     <button class="btn small">등록</button>
   </form>
-  <div class="muted" style="font-size:12px;margin-top:6px">카드사·별칭·끝 4자리만 받아요. 카드 번호 전체, 유효기간, CVC, 비밀번호는 받지도 저장하지도 않아요. {{ demo_note }}.</div>
+  <div class="muted" style="font-size:12px;margin-top:6px">카드사·별칭·끝 4자리만 받아요. 카드 번호 전체, 유효기간, CVC, 비밀번호는 받지도 저장하지도 않아요.</div>
 </section>
 {% endblock %}

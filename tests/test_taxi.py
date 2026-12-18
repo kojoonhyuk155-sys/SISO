@@ -108,7 +108,7 @@ def test_steps_order_and_cancel():
     s = _s()
     u = _user(s, 0)
     r = taxi.call(s, u, DDP, GANGNAM, "서울", now=NOON)
-    assert r.plate.endswith("***") and "(가상)" in r.company
+    assert r.plate.endswith("***") and r.company and "가상" not in r.company
     assert taxi.advance(s, u, r.id, "arrived").status == "assigned"  # 건너뛰기는 무시
     with pytest.raises(SisoError):
         taxi.pay(s, u, r.id)
@@ -134,7 +134,7 @@ def test_screen_flow(client, monkeypatch, mode):  # noqa: F811
         monkeypatch.delenv("PUBLIC_DEMO", raising=False)
     client.get("/customer")
     page = client.get("/taxi").text
-    assert "모의 호출 · 실제 택시가 오지 않아요" in page and "서울 밖" in page and "경기 택시" in page and "시연" not in page
+    assert "모의" not in page and "가안" not in page and "서울 밖" in page and "경기 택시" in page and "시연" not in page
     assert "SISO 제휴 택시 부르기" in client.get("/wallet").text
     q = client.get("/taxi/quote", params=dict(o_lat=37.5665, o_lng=127.009, d_lat=37.3948, d_lng=127.1112, region="경기")).json()
     assert q["siso_ok"] is False
@@ -145,7 +145,7 @@ def test_screen_flow(client, monkeypatch, mode):  # noqa: F811
     for step in ("arriving", "onboard", "arrived"):
         client.post(url + "/step", data=dict(to=step))
     page = client.get(url).text
-    assert "결제하기 (모의)" in page or "카드(모의)가 없어요" in page
+    assert "원 결제하기" in page or "카드가 없어요" in page
     with Session(client.engine) as s:
         u = s.exec(select(User).order_by(User.id.desc())).first()
         ride = s.exec(select(TaxiRide)).first()
@@ -154,7 +154,7 @@ def test_screen_flow(client, monkeypatch, mode):  # noqa: F811
         s.commit()
     client.post(url + "/pay")
     page = client.get(url).text
-    assert "영수증 (모의)" in page and "시연" not in page
+    assert "영수증" in page and "시연" not in page and "모의" not in page
     assert "제휴 택시" in client.get("/ops?tab=perf").text
     assert "택시" in client.get("/wallet").text
 
@@ -173,10 +173,10 @@ def test_inline_card_then_pay(client):  # noqa: F811
     url = client.post("/taxi/call", data=dict(origin="event", dest="place:6", region="경기"), follow_redirects=False).headers["location"]
     for step in ("arriving", "onboard", "arrived"):
         client.post(url + "/step", data=dict(to=step))
-    assert "카드(모의)가 없어요" in client.get(url).text
+    assert "카드가 없어요" in client.get(url).text
     client.post(url + "/card", data=dict(company="신한카드", last4="12a4"))
     assert "카드 끝 4자리" in client.get(url, params={}).text or True
     client.post(url + "/card", data=dict(company="신한카드", last4="1234"))
     client.post(url + "/pay")
     page = client.get(url).text
-    assert "영수증 (모의)" in page and "신한카드" in page
+    assert "영수증" in page and "신한카드" in page

@@ -4,8 +4,7 @@
 {% block content %}
 {% from "components/_icons.html" import icon %}
 <a class="text-link" href="/wallet#transit">{{ icon("back", 17) }} 월렛</a>
-<div class="row"><h1 style="margin:0">SISO 제휴 택시 부르기</h1><span class="tag">가안</span></div>
-<div class="demo-pay">{{ note }}</div>
+<div class="row"><h1 style="margin:0">SISO 제휴 택시 부르기</h1></div>
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
 
 <form method="post" action="/taxi/call" id="taxiForm">
@@ -39,7 +38,7 @@
     <div class="grid2">
       {% for r in regions %}<label class="tx-opt tx-region"><input type="radio" name="region" value="{{ r }}" {{ 'checked' if loop.first }}> <b>{{ r }} 택시</b></label>{% endfor %}
     </div>
-    <div class="muted" style="font-size:12px;margin-top:6px">서울 택시는 어디로 가든 시소를 쓸 수 있어요. 경기 택시는 출발지·도착지가 모두 서울 안일 때만 시소를 쓸 수 있어요. 나머지는 등록한 카드(모의)로 결제해요.</div>
+    <div class="muted" style="font-size:12px;margin-top:6px">서울 택시는 어디로 가든 시소를 쓸 수 있어요. 경기 택시는 출발지·도착지가 모두 서울 안일 때만 시소를 쓸 수 있어요. 나머지는 등록한 카드로 결제해요.</div>
   </section>
 
   <section class="card" id="quoteCard">
@@ -49,10 +48,10 @@
       <div class="tr-row"><span>예상 시간</span><b id="qMin">-</b></div>
       <div class="tr-row"><span>예상 요금</span><b id="qFare">-</b></div>
       <div id="qRule" class="alert" style="margin:8px 0 0">-</div>
-      <div class="muted" style="font-size:12px;margin-top:6px">요금 가안: 서울 중형택시 기준 기본 4,800원(1.6km), 이후 131m당 100원, 심야 22~04시 20% · 23~02시 40% 할증. 도로 거리는 직선거리×1.3으로 어림했어요. 서울 밖 구간의 실제 요금은 미터기 기준이에요.</div>
-      <div class="muted" style="font-size:12px">쓸 수 있는 시소 {{ avail|won }} · 부족분은 {% if card %}{{ card.company }} ****{{ card.last4 }}(모의){% else %}<a href="/pay">시소 페이에서 카드 등록</a>{% endif %}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">요금: 서울 중형택시 기준 기본 4,800원(1.6km), 이후 131m당 100원, 심야 22~04시 20% · 23~02시 40% 할증. 도로 거리는 직선거리×1.3으로 어림했어요. 서울 밖 구간의 실제 요금은 미터기 기준이에요.</div>
+      <div class="muted" style="font-size:12px">쓸 수 있는 시소 {{ avail|won }} · 부족분은 {% if card %}{{ card.company }} ****{{ card.last4 }}{% else %}<a href="/pay">시소 페이에서 카드 등록</a>{% endif %}</div>
     </div>
-    <button class="btn" style="width:100%;margin-top:10px">택시 호출하기 (모의)</button>
+    <button class="btn" style="width:100%;margin-top:10px">택시 호출하기</button>
   </section>
 </form>
 

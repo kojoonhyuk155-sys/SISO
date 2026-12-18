@@ -10,15 +10,15 @@
 <div id="msg"></div>
 <div id="done">{% if done %}{% set d = done %}
 <div class="card stack checkin-done" style="border-left:4px solid var(--ok)">
-  <div class="row"><b>관람 인증 완료 · {{ checkin.at|hm }}</b>{% if d.demo %}<span class="tag">가상 행사</span>{% endif %}</div>
+  <div class="row"><b>관람 인증 완료 · {{ checkin.at|hm }}</b></div>
   <h2 style="margin:0">{{ d.event }}</h2>
-  <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">{% if d.reward %}첫 방문 +{{ d.reward|won }}시소 적립{% else %}<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +{{ d.after_bp|pct }}p는 적용돼요</span>{% endif %} <span class="tag">가안</span></div>
+  <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">{% if d.reward %}첫 방문 +{{ d.reward|won }}시소 적립{% else %}<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +{{ d.after_bp|pct }}p는 적용돼요</span>{% endif %}</div>
   <div class="kv"><dt>지금 잔액</dt><dd><b>{{ d.balance|won }}시소</b></dd>
     <dt>행사 ID</dt><dd><b>{{ d.code }}</b></dd><dt>장소</dt><dd>{{ d.venue }}</dd>
     <dt>추천 제휴점</dt><dd>{% for s in d.stores %}<a href="/store/{{ s.id }}">{{ s.name }}</a> <span class="muted">{{ '%.1fkm'|format(s.dist_m / 1000) if s.dist_m >= 1000 else s.dist_m ~ 'm' }}</span>{{ ' · ' if not loop.last }}{% endfor %}</dd></div>
   <div class="alert info" style="margin:0">{{ d.after_until }}까지{% if d.after_left_min %}({{ d.after_left_min }}분 남음){% endif %} 근처 제휴점에서 결제하고 영수증을 인증하면 페이백 +{{ d.after_bp|pct }}p가 더해져요.</div>
   <div class="row" style="gap:8px"><a class="btn" href="/customer#now" style="flex:1">근처 가게 보기</a><a class="btn secondary" href="/wallet" style="flex:1">월렛</a></div>
-  <a class="btn ghost" href="/taxi?from=event">🚕 여기서 택시 부르기 (모의)</a>
+  <a class="btn ghost" href="/taxi?from=event">🚕 여기서 택시 부르기</a>
 </div>{% endif %}</div>
 
 <div class="card stack">
@@ -31,16 +31,16 @@
     <input type="file" id="qrFile" aria-label="QR 사진 찍어서 읽기" accept="image/*" capture="environment">
   </div>
   <div class="row" style="gap:6px"><input id="qrText" placeholder="행사 ID 직접 입력 (예: EVENT_01)" aria-label="행사 ID 직접 입력" autocapitalize="characters" style="flex:1"><button class="btn secondary small" id="qrTextBtn">입력</button></div>
-  <button class="btn ghost" id="demoQr">데모 QR 코드 입력</button>
-  <div class="muted">실시간 스캔은 HTTPS(https://노트북IP:8443)나 노트북 화면에서만 켜져요. http로 접속했다면 'QR 사진 찍어서 읽기'나 '데모 QR 코드 입력'을 쓰세요.</div>
+  <button class="btn ghost" id="demoQr">행사 코드 입력</button>
+  <div class="muted">실시간 스캔은 HTTPS(https://노트북IP:8443)나 노트북 화면에서만 켜져요. http로 접속했다면 'QR 사진 찍어서 읽기'나 '행사 코드 입력'을 쓰세요.</div>
   <div class="muted" id="qrState">스캔한 코드: 없음</div>
 </div>
 
 <div class="card stack">
   <h2>2. 위치 확인 (행사장 1km 안)</h2>
-  <div class="muted" id="geoSkip" hidden>팜플렛 행사(가상 행사)는 위치 확인 없이 인증돼요.</div>
+  <div class="muted" id="geoSkip" hidden>팜플렛 행사는 위치 확인 없이 인증돼요.</div>
   <button class="btn secondary" id="geo">내 위치로 확인</button>
-  <button class="btn ghost" id="demoGeo">데모 위치(DDP) 사용</button>
+  <button class="btn ghost" id="demoGeo">행사장 위치로 인증</button>
   <div class="muted" id="geoState">위치: 확인 전</div>
 </div>
 
@@ -58,32 +58,32 @@ const $ = (id) => document.getElementById(id);
 const show = (text, kind) => { $('msg').innerHTML = `<div class="alert ${kind}">${text}</div>`; };
 const refresh = () => {
   $('qrState').textContent = '스캔한 코드: ' + (qr || '없음');
-  $('geoState').textContent = '위치: ' + (demoLoc ? '데모 위치(DDP)' : pos ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}` : '확인 전');
+  $('geoState').textContent = '위치: ' + (demoLoc ? '행사장 위치(DDP)' : pos ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}` : '확인 전');
   $('geoSkip').hidden = !isDemo(qr);
   $('submit').disabled = !(qr && (pos || demoLoc || isDemo(qr)));
 };
 $('startScan').onclick = async () => {
-  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 데모 입력을 쓰세요.', 'bad'); return; }
+  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 코드 입력을 쓰세요.', 'bad'); return; }
   try {
     scanner = new Html5Qrcode('reader');
     await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 220 }, async (text) => {
       qr = text; refresh(); await scanner.stop(); show('QR을 읽었어요.', 'ok');
     });
-  } catch (e) { show('카메라를 열 수 없어요(HTTPS가 아니거나 권한 거부). 데모 QR 코드 입력을 쓰세요.', 'bad'); }
+  } catch (e) { show('카메라를 열 수 없어요(HTTPS가 아니거나 권한 거부). 행사 코드 입력을 쓰세요.', 'bad'); }
 };
 $('qrFile').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 데모 입력을 쓰세요.', 'bad'); return; }
+  if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 코드 입력을 쓰세요.', 'bad'); return; }
   try { const text = await new Html5Qrcode('reader').scanFile(f, false); qr = text; refresh(); show('사진에서 QR을 읽었어요.', 'ok'); }
-  catch (err) { show('사진에서 QR을 찾지 못했어요. 더 가까이 찍거나 데모 입력을 쓰세요.', 'bad'); }
+  catch (err) { show('사진에서 QR을 찾지 못했어요. 더 가까이 찍거나 코드 입력을 쓰세요.', 'bad'); }
 };
 $('qrTextBtn').onclick = () => { const v = $('qrText').value.trim(); if (!v) return; qr = v; refresh(); show('행사 ID를 넣었어요.', 'info'); };
-$('demoQr').onclick = () => { qr = DEMO_QR; refresh(); show('데모 QR 코드를 넣었어요.', 'info'); };
+$('demoQr').onclick = () => { qr = DEMO_QR; refresh(); show('행사 코드를 넣었어요.', 'info'); };
 $('geo').onclick = () => {
-  if (!navigator.geolocation) { show('이 브라우저는 위치를 지원하지 않아요. 데모 위치를 쓰세요.', 'bad'); return; }
+  if (!navigator.geolocation) { show('이 브라우저는 위치를 지원하지 않아요. 위치 대신 버튼으로 인증해 주세요.', 'bad'); return; }
   navigator.geolocation.getCurrentPosition(
     (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; demoLoc = false; refresh(); },
-    () => show('위치를 가져오지 못했어요(HTTPS가 아니거나 권한 거부). 데모 위치를 쓰세요.', 'bad'),
+    () => show('위치를 가져오지 못했어요(HTTPS가 아니거나 권한 거부). 위치 대신 버튼으로 인증해 주세요.', 'bad'),
     { enableHighAccuracy: true, timeout: 8000 });
 };
 $('demoGeo').onclick = () => { demoLoc = true; pos = null; refresh(); };
@@ -106,14 +106,14 @@ $('submit').onclick = async () => {
     const won = (n) => Number(n).toLocaleString('ko-KR');
     const pctp = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
     $('done').innerHTML = `<div class="card stack checkin-done" style="border-left:4px solid var(--ok)">
-      <div class="row"><b>관람 인증 완료</b>${data.demo ? '<span class="tag">가상 행사</span>' : ''}</div>
+      <div class="row"><b>관람 인증 완료</b></div>
       <h2 style="margin:0">${esc(data.event)}</h2>
-      <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">${data.reward ? '첫 방문 +' + won(data.reward) + '시소 적립' : '<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +' + (data.after_bp / 100) + '%p는 적용돼요</span>'} <span class="tag">가안</span></div>
+      <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">${data.reward ? '첫 방문 +' + won(data.reward) + '시소 적립' : '<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +' + (data.after_bp / 100) + '%p는 적용돼요</span>'}</div>
       <div class="kv"><dt>지금 잔액</dt><dd><b>${won(data.balance)}시소</b></dd>
         <dt>행사 ID</dt><dd><b>${esc(data.code)}</b></dd><dt>장소</dt><dd>${esc(data.venue)}</dd>
         <dt>추천 제휴점</dt><dd>${stores || '-'}</dd></div>
       <div class="alert info" style="margin:0">${esc(data.after_until)}까지(${data.after_left_min}분 남음) 근처 제휴점에서 결제하고 영수증을 인증하면 페이백 +${pctp(data.after_bp)}p가 더해져요.</div>
-      <div class="row" style="gap:8px"><a class="btn" href="/customer#now" style="flex:1">근처 가게 보기</a><a class="btn secondary" href="/wallet" style="flex:1">월렛</a></div><a class="btn ghost" href="/taxi?from=event">🚕 여기서 택시 부르기 (모의)</a></div>`;
+      <div class="row" style="gap:8px"><a class="btn" href="/customer#now" style="flex:1">근처 가게 보기</a><a class="btn secondary" href="/wallet" style="flex:1">월렛</a></div><a class="btn ghost" href="/taxi?from=event">🚕 여기서 택시 부르기</a></div>`;
     $('done').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   else { show(data.message, 'bad'); $('submit').disabled = false; }

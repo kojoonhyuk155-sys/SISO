@@ -38,7 +38,8 @@ def test_receipt_pending_owner_button_only_public(client, monkeypatch):  # noqa:
 
 
 def test_receipt_photo_notice(client, pub):  # noqa: F811
-    assert "실서비스는 영수증 OCR 연동 예정" in client.get("/receipt").text
+    page = client.get("/receipt").text
+    assert "40,000원</b>을 미리 채워 둬요" in page and "예시" not in page
 
 
 def test_receipt_confirm_checks_off_by_default(client, pub):  # noqa: F811
@@ -121,3 +122,25 @@ def test_old_db_words_fixed():
     _fix_old_words(e)
     with Session(e) as s:
         assert s.exec(select(Ledger)).one().memo == "운영 조정 · x"
+
+
+@pytest.mark.parametrize("mode", ["local", "public"])
+def test_no_immersion_breaking_words(client, monkeypatch, mode):  # noqa: F811
+    """흐름 화면에는 모의·가안·가상·예시·체험판·MVP 표시를 두지 않는다(운영·사장님의 '예시 데이터' 표시와 공개 체험 안내 한 줄은 예외)."""
+    import re as _re
+    if mode == "public":
+        monkeypatch.setenv("PUBLIC_DEMO", "1")
+    else:
+        monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    client.get("/customer")
+    client.post("/api/checkin", json={"qr": "EVENT_01"})
+    url = client.post("/taxi/call", data=dict(origin="event", dest="place:2", region="서울"), follow_redirects=False).headers["location"]
+    pages = ["/customer", "/app/events", "/app/me", "/wallet", "/pay", "/pay/show", "/receipt", "/verify", "/store/9", "/spots",
+             "/taxi", url, "/counter", "/counter?store=1&tab=pay", "/owner", "/ops?tab=perf", "/ops?tab=rules", "/install", "/phone"]
+    for u in pages:
+        body = client.get(u).text
+        body = _re.sub(r"(?s)<script.*?</script>|<!--.*?-->", "", body)
+        body = body.replace("예시 데이터", "")  # 운영·사장님 화면의 예시 데이터 표시는 남긴다
+        for w in ("모의", "가안", "가상", "예시", "체험판", "MVP", "실제 돈이", "실제 택시", "데모"):
+            i = body.find(w)
+            assert i < 0, (mode, u, w, body[max(0, i - 60):i + 40])

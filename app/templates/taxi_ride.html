@@ -4,8 +4,7 @@
 {% block content %}
 {% from "components/_icons.html" import icon %}
 <a class="text-link" href="/taxi">{{ icon("back", 17) }} 택시 부르기</a>
-<div class="row"><h1 style="margin:0">{{ labels[ride.status] }}</h1><span class="tag">가안</span></div>
-<div class="demo-pay">{{ note }}</div>
+<div class="row"><h1 style="margin:0">{{ labels[ride.status] }}</h1></div>
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
 
 {% if ride.status != 'cancelled' %}
@@ -23,7 +22,7 @@
     </div>
   </div>
   <div class="tr-row" style="margin-top:8px"><span>{{ ride.o_name }} → {{ ride.d_name }}</span><b>약 {{ '%.1f'|format(ride.road_m / 1000) }}km · {{ ride.minutes }}분</b></div>
-  {% if ride.status == 'assigned' %}<div class="alert ok tx-live">가상 기사님을 찾았어요. 잠시 뒤 도착 예정 시간을 알려 드려요…</div>
+  {% if ride.status == 'assigned' %}<div class="alert ok tx-live">가까운 기사님을 찾았어요. 잠시 뒤 도착 예정 시간을 알려 드려요…</div>
   {% elif ride.status == 'arriving' %}<div class="alert ok">약 {{ ride.eta_min }}분 뒤 {{ ride.o_name }}에 도착해요. 차량 번호를 확인하고 타 주세요.</div>
   {% elif ride.status == 'onboard' %}<div class="alert ok tx-live">{{ ride.d_name }}(으)로 가는 중이에요…</div>
   {% endif %}
@@ -45,35 +44,34 @@
 {% elif ride.status == 'arrived' %}
 <section class="card">
   <h2 style="margin:0 0 6px">결제</h2>
-  <div class="demo-pay">{{ demo_note }}</div>
-  <div class="tr-row"><span>요금 (가안)</span><b>{{ ride.fare|won }}원</b></div>
+  <div class="tr-row"><span>요금</span><b>{{ ride.fare|won }}원</b></div>
   <div class="tr-row"><span>시소로</span><b>{{ split.siso|won }}시소</b></div>
-  <div class="tr-row"><span>카드(모의)로</span><b>{{ split.card|won }}원{% if split.card and split.card_label %} <span class="muted">{{ split.card_label }}</span>{% endif %}</b></div>
-  {% if not ride.siso_ok %}<div class="muted" style="font-size:12px">이 호출은 시소를 쓸 수 없어 전액 카드(모의)로 결제해요.</div>
-  {% elif split.card %}<div class="muted" style="font-size:12px">시소를 먼저 쓰고 부족한 금액은 기본 카드(모의)로 결제해요.</div>{% endif %}
+  <div class="tr-row"><span>카드로</span><b>{{ split.card|won }}원{% if split.card and split.card_label %} <span class="muted">{{ split.card_label }}</span>{% endif %}</b></div>
+  {% if not ride.siso_ok %}<div class="muted" style="font-size:12px">이 호출은 시소를 쓸 수 없어 전액 카드로 결제해요.</div>
+  {% elif split.card %}<div class="muted" style="font-size:12px">시소를 먼저 쓰고 부족한 금액은 기본 카드로 결제해요.</div>{% endif %}
   <div class="muted" style="font-size:12px">택시 결제에는 페이백이 쌓이지 않아요(교통 사용처). 실제 요금은 미터기 기준이에요.</div>
   {% if split.card and not split.has_card %}
-  <div class="alert bad" style="margin-top:8px">남은 금액을 낼 카드(모의)가 없어요. 카드사와 끝 4자리만 넣어 등록하면 바로 결제할 수 있어요.</div>
+  <div class="alert bad" style="margin-top:8px">남은 금액을 낼 카드가 없어요. 카드사와 끝 4자리만 넣어 등록하면 바로 결제할 수 있어요.</div>
   <form method="post" action="/taxi/ride/{{ ride.id }}/card" class="tx-card">
     <select name="company" aria-label="카드사">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</select>
     <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="off" aria-label="카드 끝 4자리">
-    <button class="btn small">등록(모의)</button>
+    <button class="btn small">등록</button>
   </form>
   <div class="muted" style="font-size:12px">카드 번호 전체·유효기간·CVC·비밀번호는 받지 않아요.</div>
   {% else %}
-  <form method="post" action="/taxi/ride/{{ ride.id }}/pay"><button class="btn" style="width:100%;margin-top:8px">{{ ride.fare|won }}원 결제하기 (모의)</button></form>
+  <form method="post" action="/taxi/ride/{{ ride.id }}/pay"><button class="btn" style="width:100%;margin-top:8px">{{ ride.fare|won }}원 결제하기</button></form>
   {% endif %}
 </section>
 {% elif ride.status == 'paid' %}
 <section class="card tx-receipt">
-  <h2 style="margin:0 0 6px">영수증 (모의)</h2>
+  <h2 style="margin:0 0 6px">영수증</h2>
   <div class="tr-row"><span>운행</span><b>{{ ride.o_name }} → {{ ride.d_name }}</b></div>
   <div class="tr-row"><span>차량</span><b>{{ ride.plate }} · {{ ride.region }}</b></div>
   <div class="tr-row"><span>요금</span><b>{{ ride.fare|won }}원</b></div>
   <div class="tr-row"><span>시소 차감</span><b>{{ ride.siso_used|won }}시소</b></div>
-  <div class="tr-row"><span>카드(모의)</span><b>{{ ride.card_used|won }}원{% if ride.card_label %} <span class="muted">{{ ride.card_label }}</span>{% endif %}</b></div>
+  <div class="tr-row"><span>카드</span><b>{{ ride.card_used|won }}원{% if ride.card_label %} <span class="muted">{{ ride.card_label }}</span>{% endif %}</b></div>
   <div class="tr-row"><span>결제 시각</span><b>{{ ride.paid_at|hm }}</b></div>
-  <div class="muted" style="font-size:12px">시소로 낸 금액은 월렛 거래 내역에 '택시'로 남아요. {{ note }}</div>
+  <div class="muted" style="font-size:12px">시소로 낸 금액은 월렛 거래 내역에 '택시'로 남아요.</div>
   <a class="btn secondary" href="/wallet#transit" style="width:100%;margin-top:8px">월렛으로</a>
 </section>
 {% else %}

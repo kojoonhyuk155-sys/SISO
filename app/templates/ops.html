@@ -6,7 +6,7 @@
 {% if public_demo() %}
 <style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>
 <div class="own-head">
-  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">공개 체험판에서는 성과·정산·규칙을 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
+  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">성과·정산·규칙은 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
   <div class="row" style="gap:8px"><a class="btn ghost small" href="/">체험 안내</a></div>
 </div>
 {% if tab == 'perf' %}{% include "_why_siso.html" %}{% endif %}
@@ -74,7 +74,7 @@
       </div>
       {% if demo_events %}
       <div style="margin-top:10px">
-        <label>팜플렛 관람 QR (가상 행사)</label>
+        <label>팜플렛 관람 QR</label>
         <div class="muted" style="font-size:13px">규칙: 팜플렛 행사는 관람 인증 때 위치·시간 검사를 생략해요(낮이든 본선장이든 인증). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
         {% for e in demo_events %}
         <div class="row" style="gap:8px;margin-top:6px;align-items:center">
@@ -114,7 +114,7 @@
 <div class="own-grid">
   <section class="card own-sec" style="overflow-x:auto">
     <div class="sec-h"><h2>계정</h2>
-      <form method="post" action="/ops/demo-user" class="row" style="gap:6px"><input name="name" placeholder="예: 심사위원 1" style="width:150px;padding:8px"><button class="btn small">데모 계정 + QR</button></form></div>
+      <form method="post" action="/ops/demo-user" class="row" style="gap:6px"><input name="name" placeholder="예: 심사위원 1" style="width:150px;padding:8px"><button class="btn small">새 계정 + QR</button></form></div>
     <table class="own-tbl">
       <tr><th>별명</th><th class="num">잔액</th><th>최근 활동</th><th></th></tr>
       {% for a in accounts %}

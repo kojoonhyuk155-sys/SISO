@@ -95,8 +95,8 @@ def test_card_register_and_ride(client, local):  # noqa: F811
     assert "1,550시소 차감" in r.text
     with Session(client.engine) as s:
         assert s.get(User, me.id).balance == 10_000 - 1_550
-        assert s.exec(select(Ledger).where(Ledger.user_id == me.id)).all()[-1].memo.startswith("교통 사용(모의)")
-    assert "교통 사용(모의)" in client.get("/wallet").text
+        assert s.exec(select(Ledger).where(Ledger.user_id == me.id)).all()[-1].memo.startswith("교통 사용 ·")
+    assert "교통 사용 ·" in client.get("/wallet").text
     r = client.post("/wallet/transit/pay", data={"item": "climate1"})
     assert "기후동행카드 단기권 1일 결제 완료" in r.text
 

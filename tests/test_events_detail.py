@@ -42,4 +42,4 @@ def test_climate_short_pass_labels(client):  # noqa: F811
     assert "1·2·3·5·7일권, 여행객·단기 방문자용, 서울 지하철·버스" in page
     assert "따릉이는 포함되지 않아요" in page and "서울시 교통 누리집 기후동행카드 FAQ" in page
     btns = re.findall(r'value="(climate\d)"[^>]*>(.*?)</button>', page, re.S)
-    assert dict(btns)["climate7"].count("가안") == 0 and all("가안" in t for k, t in btns if k != "climate7")
+    assert len(btns) == 5 and all("가안" not in t for k, t in btns)  # 화면에는 가안 표시를 두지 않는다

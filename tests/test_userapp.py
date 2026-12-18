@@ -19,7 +19,7 @@ def test_pages_open(client):  # noqa: F811
     for url in ("/", "/app/events", "/app/spots", "/app/spots/23", "/app/me", "/wallet", "/store/1"):
         r = client.get(url)
         assert r.status_code == 200, url
-    assert "가안" in client.get("/app/events").text
+    assert "가안" not in client.get("/app/events").text
     assert "가까운 제휴점" in client.get("/").text
     assert client.get("/app", follow_redirects=False).status_code == 303
 

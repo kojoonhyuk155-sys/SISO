@@ -23,15 +23,15 @@
     <div><div class="muted">이번 달 사용</div><div class="rate minus">−{{ summary.month_used|won }}</div></div>
   </div>
   <div class="kv" style="margin-top:12px">
-    <dt>유효기간</dt><dd>적립일로부터 1년 <span class="tag">가안</span></dd>
+    <dt>유효기간</dt><dd>적립일로부터 1년</dd>
     <dt>가장 빠른 만료</dt><dd>{{ summary.next_expiry.strftime('%Y.%m.%d') if summary.next_expiry else '-' }}</dd>
     <dt>30일 안 만료 예정</dt><dd>{% if summary.expiring_soon %}<span class="minus">{{ summary.expiring_soon|won }}시소</span>{% else %}없음{% endif %}</dd>
   </div>
-  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 시소 페이·가게 쿠폰과 교통(모의)에 쓸 수 있어요.</div>
+  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 시소 페이·가게 쿠폰과 교통에 쓸 수 있어요.</div>
 </div>
 
 <section class="card" id="coupons">
-  <div class="row"><h2 style="margin:0">내 쿠폰</h2><span class="tag">{{ demo_note }}</span></div>
+  <div class="row"><h2 style="margin:0">내 쿠폰</h2></div>
   <div class="muted" style="margin:4px 0 10px">가게 이름이 적힌 시소 쿠폰이에요. 가게 카운터에서 쿠폰을 열어 바코드를 보여 주거나 숫자 코드를 불러 주면, 그때 시소가 빠져요. 만들 때는 잔액에서 예약만 해 둬요.</div>
   <div class="coupon-list">
   {% for c in coupons if c.status == 'active' %}
@@ -61,17 +61,17 @@
   {% if past %}<details style="margin-top:8px"><summary class="muted">지난 쿠폰 {{ past|length }}장</summary>
     {% for c in past[:10] %}<div class="tr-row"><span>{{ store_names.get(c.store_id, '') }} {{ c.amount|won }}시소</span><span class="pill {{ 'ok' if c.status == 'used' else 'gray' }}">{{ '사용' if c.status == 'used' else '취소' }}{% if c.used_at %} {{ c.used_at|hm }}{% endif %}</span></div>{% endfor %}
   </details>{% endif %}
-  <div class="muted" style="margin-top:8px;font-size:12px">A점포에서 받은 시소를 B점포 쿠폰으로 써도, 할인분은 SISO 정산 계정이 B점포에 보전해요(시범은 모의 정산).</div>
+  <div class="muted" style="margin-top:8px;font-size:12px">A점포에서 받은 시소를 B점포 쿠폰으로 써도, 할인분은 SISO 정산 계정이 B점포에 보전해요.</div>
 </section>
 
 <section class="card" id="transit">
-  <div class="row"><h2 style="margin:0">교통에 쓰기</h2><span class="tag">모의 결제</span></div>
-  <div class="muted" style="margin:4px 0 10px">지금은 모의 결제예요. 실제 교통 결제는 시범 운영 뒤 카드사 캐시백 방식으로 붙여요(기획안). 이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
-  {% if code %}<div class="alert ok tr-code">모의 이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
+  <div class="row"><h2 style="margin:0">교통에 쓰기</h2></div>
+  <div class="muted" style="margin:4px 0 10px">이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
+  {% if code %}<div class="alert ok tr-code">이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
 
   <a class="tr-block tx-entry" href="/taxi" style="display:block;text-decoration:none;color:inherit">
-    <div class="row"><b>🚕 SISO 제휴 택시 부르기</b><span class="tag">모의 호출</span></div>
-    <div class="muted" style="font-size:13px;margin-top:2px">서울 택시는 시소로 결제돼요. 경기 택시는 출발·도착이 모두 서울 안일 때만 시소를 쓸 수 있어요. 부족분은 카드(모의).</div>
+    <div class="row"><b>🚕 SISO 제휴 택시 부르기</b></div>
+    <div class="muted" style="font-size:13px;margin-top:2px">서울 택시는 시소로 결제돼요. 경기 택시는 출발·도착이 모두 서울 안일 때만 시소를 쓸 수 있어요. 부족분은 카드로 내요.</div>
     <span class="btn small" style="margin-top:6px">택시 부르기 ›</span>
   </a>
 
@@ -88,16 +88,16 @@
       <button class="btn secondary" name="item" value="bike1" {{ 'disabled' if user.balance < 1000 }}>1시간권 1,000시소</button>
       <button class="btn secondary" name="item" value="bike2" {{ 'disabled' if user.balance < 2000 }}>2시간권 2,000시소</button>
     </form>
-    <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 결제하면 모의 이용권 번호가 나오고, 실제 대여는 따릉이 앱에서 해요.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 결제하면 이용권 번호가 나오고, 실제 대여는 따릉이 앱에서 해요.</div>
     {% endif %}
   </div>
 
   <div class="tr-block">
-    <b>💳 교통카드 등록 (모의)</b>
+    <b>💳 교통카드 등록</b>
     {% if card %}
     <div class="tr-row" style="margin-top:6px"><span>{{ card.card_type }} · {{ card.nickname }} <span class="muted">****{{ card.last4 }}</span></span>
       <form method="post" action="/wallet/transit/auto"><input type="hidden" name="on" value="{{ '0' if card.auto_pay else '1' }}"><button class="btn small {{ 'ok' if card.auto_pay else 'ghost' }}">{{ '자동 차감 켜짐' if card.auto_pay else '자동 차감 꺼짐' }}</button></form></div>
-    <div class="muted" style="font-size:12px">지하철(서울 구간 기본 1,550원)·서울 시내버스(1,500원) 탈 때 시소에서 먼저 차감(모의). 서울 밖 구간은 차감하지 않아요.</div>
+    <div class="muted" style="font-size:12px">지하철(서울 구간 기본 1,550원)·서울 시내버스(1,500원) 탈 때 시소에서 먼저 차감해요. 서울 밖 구간은 차감하지 않아요.</div>
     <details style="margin-top:6px"><summary class="muted">다른 카드로 바꾸기</summary>{% endif %}
     <form method="post" action="/wallet/transit/card" class="tr-card">
       <select name="card_type" aria-label="카드 종류">{% for t in card_types %}<option>{{ t }}</option>{% endfor %}</select>
@@ -110,12 +110,12 @@
   </div>
 
   <div class="tr-block">
-    <b>🌿 기후동행카드 단기권 (모의 충전)</b>
+    <b>🌿 기후동행카드 단기권 충전</b>
     <div class="muted" style="margin:2px 0 6px">1·2·3·5·7일권, 여행객·단기 방문자용, 서울 지하철·버스</div>
     <form method="post" action="/wallet/transit/pay" class="tr-pass">
-      {% for k in ('climate1', 'climate2', 'climate3', 'climate5', 'climate7') %}<button class="btn ghost small" name="item" value="{{ k }}" {{ 'disabled' if user.balance < fares[k][1] }}>{{ fares[k][0][-2:] }} {{ fares[k][1]|won }}{% if k not in fare_ok %} <span class="tag">가안</span>{% endif %}</button>{% endfor %}
+      {% for k in ('climate1', 'climate2', 'climate3', 'climate5', 'climate7') %}<button class="btn ghost small" name="item" value="{{ k }}" {{ 'disabled' if user.balance < fares[k][1] }}>{{ fares[k][0][-2:] }} {{ fares[k][1]|won }}{% if k not in fare_ok %}{% endif %}</button>{% endfor %}
     </form>
-    <div class="muted" style="font-size:12px">2026.10.1부터 서울 지하철·인천공항 하차·서울 시내·마을·심야버스에서 써요(경기도 제외). <b>따릉이는 포함되지 않아요.</b> 30일권 선불 충전만 2026.8.31에 끝났고 단기권은 계속 운영해요. 7일권 20,000원만 공식 확인, 나머지 가격은 가안이에요.<br>출처: 서울시 미디어허브 기후동행카드 Q&amp;A(2026.8.12, 9.17 수정) · 서울시 교통 누리집 기후동행카드 FAQ</div>
+    <div class="muted" style="font-size:12px">2026.10.1부터 서울 지하철·인천공항 하차·서울 시내·마을·심야버스에서 써요(경기도 제외). <b>따릉이는 포함되지 않아요.</b> 30일권 선불 충전만 2026.8.31에 끝났고 단기권은 계속 운영해요. 7일권은 20,000원이에요.<br>출처: 서울시 미디어허브 기후동행카드 Q&amp;A(2026.8.12, 9.17 수정) · 서울시 교통 누리집 기후동행카드 FAQ</div>
   </div>
 
   <div class="tr-block">

@@ -19,7 +19,7 @@ STEPS = [
     ("earn", "시소 적립"),
     ("use", "시소 사용"),
 ]
-STEP_LABELS = dict(STEPS) | {"store_view": "점포 상세 조회", "spot": "명소 방문 적립", "reserve": "예약", "fraud": "부정 의심", "transit": "교통카드 등록", "taxi": "제휴 택시(모의)"}
+STEP_LABELS = dict(STEPS) | {"store_view": "점포 상세 조회", "spot": "명소 방문 적립", "reserve": "예약", "fraud": "부정 의심", "transit": "교통카드 등록", "taxi": "제휴 택시"}
 
 
 class SisoError(Exception):
@@ -324,7 +324,7 @@ def use_coupon(session: Session, user: User, store: Store, amount: int) -> Ledge
         raise SisoError("잔액이 부족해요.")
     user.balance -= amount
     entry = Ledger(user_id=user.id, kind="use", amount=-amount, store_id=store.id,
-                   memo=f"{store.name} 할인권 {amount:,}원 사용(모의). 할인분은 SISO 정산 계정이 점포에 보전")
+                   memo=f"{store.name} 할인권 {amount:,}원 사용. 할인분은 SISO 정산 계정이 점포에 보전")
     session.add_all([user, entry])
     session.commit()
     log_step(session, user.id, "use", f"{store.name} {amount:,}시소")
