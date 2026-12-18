@@ -143,3 +143,8 @@ body.fg-open { overflow: hidden; }
 .ob-word .o { color: #F26918; }
 .ob-siso ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; color: #3B4456; }
 .ob-siso li b { display: inline-block; min-width: 30px; color: #F26918; }
+.ob-uses li { padding: 9px 13px; }
+.ob-uses li b { font-size: 15px !important; }
+.ob-uses li span { font-size: 12.5px; line-height: 1.4; }
+.ob-also { margin: -6px 0 14px; font-size: 13px; color: #5B6475; line-height: 1.5; }
+.ob-also b { color: #07214A; }

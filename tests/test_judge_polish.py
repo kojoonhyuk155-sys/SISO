@@ -184,7 +184,7 @@ def test_onboarding_cards_match_rates(client):  # noqa: F811
     from app import payback as pb
     home = client.get("/customer").text
     for s in ("가게 결제 마일리지", "정해진 페이백 비율만큼", "시소처럼", ">시간</text>", ">참여</text>", ">수요</text>", ">페이백</text>", "ob-plank", "이름이 SISO인 이유", "Seoul In, Seoul Out", "서울 골목 가게 결제로 받고",
-              "교통 지원", "온라인 입점 상품", "가게 메뉴 할인 프로모션", "4단계면",
+              "제휴 가게 결제", "가게 쿠폰", "SISO 제휴 택시", "야경명소 방문", "교통 지원", "온라인 입점 상품", "가게 메뉴 할인 프로모션", "숙박 예약", "4단계면",
               "건너뛰기", 'id="obTrack"', "1 / 4", "4 / 4"):
         assert s in home, s
     g = lambda bp: "%g" % (bp / 100)

@@ -11,6 +11,7 @@
         <h2 id="obT1">결제하면<br><em>시소</em>가 쌓여요</h2>
         <p class="ob-lead">제휴 가게에서 결제하면, 정해진 페이백 비율만큼 <b>시소</b>(마일리지)로 적립돼요. 1시소 = 1원.</p>
         {% set ex_bp = pb.BASE_BP['indie'] %}
+        <p class="ob-also">결제 말고도 <b>첫 관람 인증 +{{ pb.VISIT_SISO|won }}</b> · <b>야경명소 방문 +{{ pb.SPOT_SISO|won }}</b>(하루 {{ pb.SPOT_DAILY_MAX }}곳) 시소를 받아요.</p>
         <div class="ob-calc"><span>{{ pb.EXAMPLE_AMOUNT|won }}원 결제</span><i>×</i><span>{{ p(ex_bp) }}%</span><i>=</i><b>{{ (pb.EXAMPLE_AMOUNT * ex_bp // 10000)|won }}시소</b></div>
       </article>
 
@@ -75,21 +76,23 @@
         <p class="ob-eyebrow">모은 시소로</p>
         <h2>이렇게 <em>써요</em></h2>
         <ul class="ob-uses">
-          <li><b>🚲 교통 지원</b><span>따릉이 · 택시 · 지하철 · 버스</span></li>
-          <li><b>🛍️ 온라인 입점 상품</b><span>시소몰에서 시소로 구매</span></li>
-          <li><b>🍺 가게 메뉴 할인 프로모션</b><span>원하는 가게의 메뉴 할인(핫딜)을 시소로 구매</span></li>
+          <li><b>🧾 제휴 가게 결제</b><span>시소 페이 · 가게 쿠폰으로 바로 결제 · 시소 먼저, 모자라면 카드</span></li>
+          <li><b>🚕 교통 지원</b><span>SISO 제휴 택시 · 따릉이 (서울 안 이동)</span></li>
+          <li><b>🍺 가게 메뉴 할인 프로모션</b><span>원하는 가게의 메뉴 할인(시소 핫딜)을 시소로 구매</span></li>
+          <li><b>🛍️ 온라인 입점 상품</b><span>시소몰 특가 · 시소 최대 30%</span></li>
+          <li><b>🏨 숙박 예약</b><span>숙박 요금의 30%까지 시소로</span></li>
         </ul>
-        <p class="ob-note">시소는 적립일부터 1년 동안 쓸 수 있어요.</p>
+        <p class="ob-note">1시소 = 1원 · 적립일부터 1년 동안 쓸 수 있어요.</p>
       </article>
 
       <article class="ob-slide" aria-label="4 / 4">
         <p class="ob-eyebrow">이렇게 써요</p>
         <h2>4단계면 <em>끝</em></h2>
         <ol class="ob-steps">
-          <li><b>관람 QR 인증</b><span>행사장 포스터 QR(또는 행사 코드). 첫 인증 +{{ pb.VISIT_SISO|won }}시소</span></li>
-          <li><b>가게 고르기</b><span>지도에서 페이백률 높은 골목 가게</span></li>
-          <li><b>결제 · 영수증</b><span>시소 페이로 결제하거나 영수증을 올려요</span></li>
-          <li><b>시소 쓰기</b><span>월렛에서 가게 · 상품 · 예약 · 이동</span></li>
+          <li><b>관람 QR 인증</b><span>'모으기' 탭 · 행사장 포스터 QR(또는 행사 코드) · 첫 인증 +{{ pb.VISIT_SISO|won }}시소</span></li>
+          <li><b>가게 고르기</b><span>'지도' 탭에서 지금 페이백률 높은 골목 가게</span></li>
+          <li><b>결제 · 영수증 인증</b><span>시소 페이로 결제하거나, 카드로 낸 영수증을 올리면 사장님 승인 뒤 적립</span></li>
+          <li><b>시소 쓰기</b><span>'쓰기' 탭에서 가게 결제 · 할인 상품 · 예약 · 이동</span></li>
         </ol>
       </article>
     </div>
