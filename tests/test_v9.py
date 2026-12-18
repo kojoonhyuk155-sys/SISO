@@ -1,0 +1,119 @@
+"""12/18 v9: 핫딜 정가 구간 할인율, 시소몰·숙박 시소 30%, 숙박 예약, 모으기·쓰기 분류, 관람 QR 행사 배너,
+페이백률 근거, 교통카드 충전 삭제, QR·영수증 찍어 보기(/kit)."""
+from datetime import datetime, timedelta
+
+from sqlmodel import Session, select
+
+from app import growth as gr
+from app import stay as st
+from app.models import Ledger, StayBooking, User
+from tests.test_flow import client  # noqa: F401
+
+
+def _me(client):  # noqa: F811
+    with Session(client.engine) as s:
+        return s.exec(select(User)).all()[-1]
+
+
+def _give(client, n):  # noqa: F811
+    with Session(client.engine) as s:
+        u = s.exec(select(User)).all()[-1]
+        u.balance = n
+        s.add(u)
+        s.commit()
+
+
+def test_hotdeal_bands_follow_table():
+    assert gr.hotdeal_max_off_bp(2_000) == 4_000 and gr.hotdeal_max_off_bp(5_000) == 3_500
+    assert gr.hotdeal_max_off_bp(10_000) == 3_000 and gr.hotdeal_max_off_bp(15_000) == 2_500
+    assert gr.hotdeal_max_off_bp(3_500) == 3_750 and gr.hotdeal_max_off_bp(7_500) == 3_250
+    assert gr.hotdeal_max_off_bp(1_000) == 4_000 and gr.hotdeal_max_off_bp(30_000) == 2_500
+    for d in gr.HOTDEALS:  # 실제 할인율은 그 정가의 최대 할인율을 넘지 않는다(10시소 올림)
+        off = (1 - d["siso"] / d["list_price"]) * 10_000
+        assert off <= d["max_off_bp"] + 0.01 and d["siso"] % 10 == 0
+    assert gr.hotdeal_price(2_000) == 1_200 and gr.hotdeal_price(12_000) == 8_640
+
+
+def test_hotdeal_page_shows_band_table(client):  # noqa: F811
+    t = client.get("/app/hotdeal").text
+    assert "정가 구간별 최대 할인율" in t and "2,000 → 5,000원" in t and "40% → 35%" in t and "1,200시소" in t
+
+
+def test_stay_book_split_and_cancel(client):  # noqa: F811
+    client.get("/customer")
+    t = client.get("/app/stay").text
+    assert "늦게까지 놀고, 근처에서 묵기" in t and "낙산 성곽 한옥스테이" in t and "시소 최대 <b>35,700</b>" in t
+    client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
+    _give(client, 100_000)
+    tomorrow = (datetime.now() + timedelta(days=1)).date()
+    d = client.get(f"/app/stay/st-03?day={tomorrow}&nights=2&guests=2").text
+    assert "238,000원" in d and "71,400" in d and "166,600원" in d
+    r = client.post("/app/stay/st-03/book", data={"day": str(tomorrow), "nights": 2, "guests": 2, "use": "max"},
+                    follow_redirects=False)
+    assert r.headers["location"].startswith("/wallet/stay/")
+    with Session(client.engine) as s:
+        b = s.exec(select(StayBooking)).one()
+        assert (b.total, b.siso, b.card, b.fee) == (238_000, 71_400, 166_600, 23_800) and b.code.startswith("ST")
+        assert s.exec(select(Ledger).where(Ledger.kind == "stay")).one().amount == -71_400
+    assert _me(client).balance == 100_000 - 71_400
+    page = client.get(r.headers["location"]).text
+    assert "예약 확정" in page and "71,400시소" in page
+    assert "낙산 성곽 한옥스테이" in client.get("/wallet").text
+    with Session(client.engine) as s:
+        rv = gr.revenue(s)
+        assert rv["stay_count"] == 1 and rv["stay_fee"] == 23_800
+    client.post(r.headers["location"].split("?")[0] + "/cancel")
+    with Session(client.engine) as s:
+        assert s.exec(select(StayBooking)).one().status == "cancelled"
+        assert s.exec(select(Ledger).where(Ledger.kind == "stay_refund")).one().amount == 71_400
+
+
+def test_stay_siso_capped_by_balance(client):  # noqa: F811
+    client.get("/customer")
+    client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
+    _give(client, 10_000)
+    r = client.post("/app/stay/st-01/book", data={"day": str(datetime.now().date()), "nights": 1, "guests": 2,
+                                                  "use": "max"}, follow_redirects=False)
+    with Session(client.engine) as s:
+        b = s.exec(select(StayBooking)).one()
+        assert b.siso == 10_000 and b.card == 49_000 and b.total == 59_000
+        assert s.exec(select(User)).all()[-1].balance == 0
+    assert "체크인 당일" in client.post(r.headers["location"].split("?")[0] + "/cancel").text  # 당일은 앱에서 취소 불가
+    assert st.MAX_NIGHTS == 3
+
+
+def test_use_and_earn_hubs_and_tabs(client):  # noqa: F811
+    u = client.get("/app/use").text
+    for w in ("가게에서 결제", "할인 상품 사기", "예약하기", "집까지 이동", "시소 30%까지", "숙박 예약", "따릉이"):
+        assert w in u
+    e = client.get("/app/earn").text
+    for w in ("관람 QR 인증", "영수증 인증", "야경명소 방문", "오늘 서울 행사"):
+        assert w in e
+    h = client.get("/customer").text
+    assert "<h1>Home</h1>" in h and 'href="/app/use#book"' in h and "따릉이·교통카드" not in h
+
+
+def test_event_banner_api(client):  # noqa: F811
+    client.get("/customer")
+    d = client.get("/api/event?qr=EVENT_01").json()
+    assert d["ok"] and d["name"] == "야간경제 해커톤 박람회" and d["demo"] and d["reward"] == 500 and d["program"]
+    d = client.get("/api/event?qr=SISO-DDP-SEOULLIGHT").json()
+    assert d["ok"] and d["name"] == "서울라이트 DDP" and not d["demo"] and d["radius_m"] == 1000
+    assert client.get("/api/event?qr=nope").status_code == 400
+    v = client.get("/verify").text
+    assert 'id="evWrap"' in v and "인증 완료하기" in v
+
+
+def test_payback_basis_on_map_and_store(client):  # noqa: F811
+    client.get("/customer")
+    m = client.get("/app/map").text
+    assert "근거 · 기본" in m and "한산 가산" in m and "서울 실시간 도시데이터" in m and "상권분석서비스" in m
+    s = client.get("/store/3").text
+    assert "페이백률 근거" in s and "S(한산 점수) = 0.5×A + 0.3×B + 0.2×C" in s and "A 야간 매출" in s
+
+
+def test_kit_page(client):  # noqa: F811
+    k = client.get("/kit").text
+    assert "EVENT_01" in k and "SISO-DDP-SEOULLIGHT" in k and "SISO-SPOT-32" in k and "<svg" in k
+    assert "sample-receipt.png" in k
+    assert client.get("/static/images/sample-receipt.png").status_code == 200

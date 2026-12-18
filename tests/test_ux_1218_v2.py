@@ -44,11 +44,12 @@ def test_owner_sees_own_store_reviews(client):  # noqa: F811
 def test_wallet_one_card_form_with_kind_dropdown(client):  # noqa: F811
     t = client.get("/wallet").text
     assert t.index('id="cards"') < t.index('id="coupons"')  # 쿠폰 블럭 위
-    assert 'name="kind"' in t and '<option value="transit"' in t and '<option value="pay"' in t
+    # 12/18 v9: 교통카드 등록은 뺐다(결제 카드만)
+    assert 'name="kind" value="pay"' in t and '<option value="transit"' not in t
     assert 'action="/wallet/transit/card"' not in t and t.count('action="/wallet/card"') == 1
     r = client.post("/wallet/card", data={"kind": "transit", "company": "티머니", "nickname": "출근", "last4": "4321"},
                     follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].endswith("#cards") and "msg=" in r.headers["location"]
+    assert r.status_code == 303 and r.headers["location"].endswith("#cards") and "err=" in r.headers["location"]
     client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
     bad = client.post("/wallet/card", data={"kind": "pay", "company": "티머니", "last4": "1111"}, follow_redirects=False)
     assert "err=" in bad.headers["location"]  # 종류와 카드사가 안 맞으면 거절
@@ -57,11 +58,11 @@ def test_wallet_one_card_form_with_kind_dropdown(client):  # noqa: F811
     assert "err=" in full.headers["location"]
     me = _me(client)
     with Session(client.engine) as s:
-        assert s.exec(select(TransitCard).where(TransitCard.user_id == me.id)).one().last4 == "4321"
+        assert not s.exec(select(TransitCard).where(TransitCard.user_id == me.id)).all()
         assert [c.last4 for c in s.exec(select(PayCard).where(PayCard.user_id == me.id)).all()] == ["1234"]
     t = client.get("/wallet").text
     cards = t[t.index('id="cards"'):t.index('id="coupons"')]
-    assert "****4321" in cards and "****1234" in cards and "자동 차감" in cards
+    assert "****4321" not in cards and "****1234" in cards and "자동 차감" not in cards
     with Session(client.engine) as s:
         cid = s.exec(select(PayCard).where(PayCard.user_id == me.id)).one().id
     r = client.post(f"/pay/card/{cid}/delete", data={"back": "wallet"}, follow_redirects=False)

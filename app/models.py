@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from pydantic import NaiveDatetime
@@ -336,4 +336,27 @@ class MallOrder(SQLModel, table=True):
     list_price: int = 0  # 정가(원)
     fee: int = 0  # SISO 입점 수수료(원)
     status: str = "ordered"  # ordered(주문 완료·배송 준비)
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    siso: int = 0  # 12/18 v9: 낸 시소(가격의 30%까지)
+    card: int = 0  # 나머지 카드(모의) 금액
+    card_label: str = ""
+
+
+class StayBooking(SQLModel, table=True):
+    """시소로 숙박 예약(12/18 v9): 행사·골목에서 늦게까지 머문 뒤 근처에 묵기. 시소는 30%까지, 나머지는 카드(모의)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    stay_key: str = Field(index=True)
+    name: str
+    room: str = ""
+    check_in: date
+    nights: int = 1
+    guests: int = 2
+    total: int = 0  # 숙박 요금(원)
+    siso: int = 0
+    card: int = 0
+    card_label: str = ""
+    fee: int = 0  # SISO 예약 수수료(원, 가정)
+    code: str = ""  # 예약 번호
+    status: str = "booked"  # booked | cancelled
     created_at: NaiveDatetime = Field(default_factory=datetime.now)

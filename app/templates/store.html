@@ -24,6 +24,24 @@
   <a class="btn secondary" href="#reserve">{{ icon("calendar", 17) }} 예약</a>
 </div>
 
+<section class="card rate-basis" id="basis" aria-labelledby="basisT">
+  <div class="row"><h2 id="basisT" style="margin:0">페이백률 근거</h2><span class="muted" style="font-size:12px">{{ now_hm }} 기준</span></div>
+  <table class="basis-t">
+    <tr><td>기본</td><td class="muted">{{ '프랜차이즈 1.5%' if store.is_franchise else '개인 점포 2%' }}</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
+    <tr><td>한산 가산</td><td class="muted">3%p × S {{ '%.2f'|format(rate.s) }}{% if scores.full %} · 좌석이 다 차서 멈춤{% endif %}</td><td class="num">+{{ rate.low_demand_bp|pct }}p</td></tr>
+    {% if rate.after_bp %}<tr><td>애프터</td><td class="muted">관람 인증 뒤 2시간 · 행사장 1km 안</td><td class="num">+{{ rate.after_bp|pct }}p</td></tr>{% endif %}
+    {% if rate.promo_bp %}<tr><td>가게 직접 가산</td><td class="muted">한산 시간대에 사장님이 건 가산</td><td class="num">+{{ rate.promo_bp|pct }}p</td></tr>{% endif %}
+    {% if rate.action_bp %}<tr><td>예약·크루·리뷰</td><td class="muted">조건을 채우면 각 +0.5%p</td><td class="num">+{{ rate.action_bp|pct }}p</td></tr>{% endif %}
+    <tr class="sum"><td>합계</td><td class="muted">상한 {{ rate.cap_bp|pct }}{{ ' (상한 적용)' if rate.capped }}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
+  </table>
+  <div class="basis-s"><b>S(한산 점수) = 0.5×A + 0.3×B + 0.2×C = {{ '%.2f'|format(rate.s) }}</b></div>
+  <ul class="basis-l">
+    <li><b>A 야간 매출 {{ '%.2f'|format(scores.a) }}</b> · {{ scores.a_reason }}</li>
+    <li><b>B 지금 혼잡도 {{ '%.2f'|format(scores.b) }}</b> · {{ scores.b_reason }} (출처: {{ source }})</li>
+    <li><b>C 빈자리 {{ '%.2f'|format(scores.c) }}</b> · {{ scores.c_reason }}</li>
+  </ul>
+</section>
+
 <form class="card" action="/store/{{ store.id }}/reserve" method="post" id="reserve">
   <div class="row"><h2 style="margin:0">예약</h2><button type="button" class="info-btn" aria-expanded="false" aria-controls="resvInfo">ⓘ 혜택 정보</button></div>
   <div class="info-pop" id="resvInfo" hidden>{% if 'reservation' in enabled %}예약 시 +{{ pb.ACTION_BP|pct }}p{% else %}이 점포는 예약 가산이 없어요{% endif %} · {{ pb.CREW_MIN }}인 이상 크루 {% if 'crew' in enabled %}+{{ pb.ACTION_BP|pct }}p{% else %}가산 없음{% endif %}<br><span style="font-size:12px">예약은 사장님 화면에 바로 보이고, 영수증 인증 때 '예약 방문'이 자동으로 체크돼요.</span></div>

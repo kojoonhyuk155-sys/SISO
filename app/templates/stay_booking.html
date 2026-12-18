@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}숙박 예약 확인{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/wallet#stays">{{ icon("back", 17) }} 월렛</a>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<section class="card stack stay-done" style="border-left:4px solid {{ 'var(--ok)' if b.status == 'booked' else 'var(--line)' }}">
+  <div class="row"><b>{{ '예약 확정' if b.status == 'booked' else '취소된 예약' }}</b><span class="pill">{{ b.code }}</span></div>
+  <h1 style="margin:0">{{ b.name }}</h1>
+  <div class="muted">{{ s.area }} · {{ b.room }} · {{ b.guests }}명</div>
+  <div class="kv">
+    <dt>체크인</dt><dd><b>{{ b.check_in.month }}.{{ b.check_in.day }}</b> {{ s.late }}</dd>
+    <dt>체크아웃</dt><dd>{{ (b.check_in + td(days=b.nights)).month }}.{{ (b.check_in + td(days=b.nights)).day }} 오전 11시 · {{ b.nights }}박</dd>
+    <dt>숙박 요금</dt><dd>{{ b.total|won }}원</dd>
+    <dt>시소</dt><dd><b class="minus">−{{ b.siso|won }}시소</b></dd>
+    <dt>카드</dt><dd>{{ b.card|won }}원{% if b.card_label %} <span class="muted">{{ b.card_label }}</span>{% endif %}</dd>
+  </div>
+  {% if b.status == 'booked' %}<div class="alert info" style="margin:0">프런트에서 예약 번호 <b>{{ b.code }}</b>를 말해 주세요. {{ s.near }}.</div>{% endif %}
+  <div class="row" style="gap:8px"><a class="btn" href="/app/map" style="flex:1">근처 골목 가게</a><a class="btn secondary" href="/taxi" style="flex:1">🚕 택시로 가기</a></div>
+  {% if b.status == 'booked' and b.check_in > today %}
+  <form method="post" action="/wallet/stay/{{ b.id }}/cancel" onsubmit="return confirm('예약을 취소할까요? 쓴 시소는 돌려받아요.')"><button class="btn ghost">예약 취소</button></form>
+  {% endif %}
+</section>
+{% if new %}{% include "components/_done_pop.html" %}{% endif %}
+{% endblock %}
+{% block scripts %}{% if new %}
+<script>
+SisoDone.open({ title: '숙박 예약 완료', big: {{ b.name|tojson }},
+  lines: ['{{ b.check_in.month }}.{{ b.check_in.day }} 체크인 · {{ b.nights }}박 · 예약 번호 {{ b.code }}', '시소 {{ b.siso|won }} + 카드 {{ b.card|won }}원'],
+  go: { href: '/wallet#stays', label: '내 예약 보기' } });
+</script>{% endif %}{% endblock %}

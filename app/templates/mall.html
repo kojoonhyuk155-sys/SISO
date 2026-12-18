@@ -5,7 +5,7 @@
 <section class="card mall-hero">
   <span class="pill" style="background:rgba(255,255,255,.2);color:#fff">시소몰 특가 · 입점 쇼핑몰</span>
   <h1>모은 시소로 온라인 쇼핑</h1>
-  <div class="muted keep">입점한 온라인 쇼핑몰의 오늘 특가 상품을 시소로 사요. 1시소 = 1원, 시소로 전액 결제돼요.</div>
+  <div class="muted keep">입점한 온라인 쇼핑몰의 오늘 특가 상품을 사요. <b style="color:#fff">가격의 30%까지 시소</b>, 나머지는 등록 카드(원화)로 내요.</div>
   <div class="row" style="margin-top:12px"><span>내가 쓸 수 있는 시소 <b style="font-size:20px">{{ avail|won }}</b></span><a class="text-link" style="color:#fff" href="/wallet#mall">내 주문 {{ icon("chevron", 16) }}</a></div>
 </section>
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
@@ -21,7 +21,9 @@
     <div>
       <h3>{{ m.title }}</h3>
       <div class="muted mall-seller">{{ m.seller }} · {{ m.cat }}</div>
-      <div class="mall-price"><span class="off">{{ m.off }}%↓</span><b>{{ m.price|won }}시소</b><s>{{ m.list_price|won }}원</s></div>
+      <div class="mall-price"><span class="off">{{ m.off }}%↓</span><b>{{ m.price|won }}원</b><s>{{ m.list_price|won }}원</s></div>
+      {% set use = [m.cap, avail]|min %}
+      <div class="mall-split">시소 <b>{{ use|won }}</b> <span class="muted">(최대 {{ m.cap|won }})</span> + 카드 <b>{{ (m.price - use)|won }}원</b></div>
       <div class="hd-stock" aria-label="오늘 {{ m.stock }}개 중 {{ m.sold }}개 나감"><i style="width:{{ (m.sold / m.stock * 100)|round|int }}%"></i></div>
       <div class="row muted" style="font-size:12px;margin:0 0 8px"><span>{{ '오늘 마감' if not m.left else '오늘 ' ~ m.left ~ '개 남음' }}</span><span>하루 {{ m.stock }}개</span></div>
       {% if m.mine %}
@@ -29,10 +31,9 @@
       {% elif not m.left %}
         <button class="btn" disabled>오늘 마감</button>
       {% else %}
-        <form method="post" action="/app/mall/{{ m.key }}/buy" onsubmit="return confirm('{{ m.title }}을(를) {{ m.price|won }}시소로 살까요?')">
-          <button class="btn accent-btn" {{ 'disabled' if avail < m.price }}>{{ m.price|won }}시소로 사기</button>
+        <form method="post" action="/app/mall/{{ m.key }}/buy" onsubmit="return confirm('{{ m.title }}을(를) 시소 {{ use|won }} + 카드 {{ (m.price - use)|won }}원으로 살까요?')">
+          <button class="btn accent-btn">시소 {{ use|won }} + 카드 {{ (m.price - use)|won }}원으로 사기</button>
         </form>
-        {% if avail < m.price %}<div class="muted" style="font-size:12px;margin-top:4px">시소가 {{ (m.price - avail)|won }} 모자라요</div>{% endif %}
       {% endif %}
     </div>
   </article>

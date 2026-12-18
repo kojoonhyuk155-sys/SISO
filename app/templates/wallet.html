@@ -27,18 +27,12 @@
     <dt>가장 빠른 만료</dt><dd>{{ summary.next_expiry.strftime('%Y.%m.%d') if summary.next_expiry else '-' }}</dd>
     <dt>30일 안 만료 예정</dt><dd>{% if summary.expiring_soon %}<span class="minus">{{ summary.expiring_soon|won }}시소</span>{% else %}없음{% endif %}</dd>
   </div>
-  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 시소 페이·가게 쿠폰과 교통에 쓸 수 있어요.</div>
+  <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 쓰는 곳은 '쓰기' 탭에 4갈래(가게 결제 · 할인 상품 · 예약 · 이동)로 모아 뒀어요.</div>
 </div>
 
 <section class="card" id="cards">
-  <div class="row"><h2 style="margin:0">내 카드</h2><span class="muted">교통 {{ 1 if card else 0 }} · 결제 {{ pay_cards|length }}</span></div>
+  <div class="row"><h2 style="margin:0">내 결제 카드</h2><span class="muted">{{ pay_cards|length }}장</span></div>
   <div class="card-list">
-    {% if card %}
-    <div class="tr-row wcard">
-      <span><span class="pill">교통</span> {{ card.card_type }} · {{ card.nickname }} <span class="muted">****{{ card.last4 }}</span></span>
-      <form method="post" action="/wallet/transit/auto"><input type="hidden" name="on" value="{{ '0' if card.auto_pay else '1' }}"><input type="hidden" name="back" value="cards"><button class="btn small {{ 'ok' if card.auto_pay else 'ghost' }}">{{ '자동 차감 켜짐' if card.auto_pay else '자동 차감 꺼짐' }}</button></form>
-    </div>
-    {% endif %}
     {% for c in pay_cards %}
     <div class="tr-row wcard">
       <span><span class="pill siso">결제</span> {{ c.company }} · {{ c.nickname }} <span class="muted">****{{ c.last4 }}</span>{% if c.is_default %} <span class="pill ok">대표</span>{% endif %}</span>
@@ -48,47 +42,21 @@
       </span>
     </div>
     {% endfor %}
-    {% if not card and not pay_cards %}<div class="muted keep" style="margin:6px 0">등록된 카드가 없어요.</div>{% endif %}
+    {% if not pay_cards %}<div class="muted keep" style="margin:6px 0">등록된 카드가 없어요.</div>{% endif %}
   </div>
   <form method="post" action="/wallet/card" class="wcard-new" autocomplete="off">
-    <div class="grid2">
-      <div><label for="cardKind">카드 종류</label>
-        <select name="kind" id="cardKind">
-          <option value="pay"{{ ' selected' if card }}>결제 카드</option>
-          <option value="transit"{{ ' selected' if not card }}>교통카드</option>
-        </select></div>
-      <div><label for="cardCo">카드사</label>
-        <select name="company" id="cardCo">
-          <optgroup label="결제 카드" data-kind="pay">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</optgroup>
-          <optgroup label="교통카드" data-kind="transit">{% for t in card_types %}<option>{{ t }}</option>{% endfor %}</optgroup>
-        </select></div>
-    </div>
+    <input type="hidden" name="kind" value="pay">
+    <div><label for="cardCo">카드사</label>
+      <select name="company" id="cardCo">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</select></div>
     <div class="grid2" style="margin-top:8px">
       <input name="nickname" placeholder="별칭 (예: 출근 카드)" maxlength="20" aria-label="별칭" autocomplete="off">
       <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required aria-label="카드 끝 4자리" autocomplete="off">
     </div>
     <button class="btn accent-btn" style="margin-top:10px">카드 등록</button>
   </form>
-  <div class="muted" style="font-size:12px;margin-top:6px" id="cardKindNote">교통카드는 지하철·버스 탈 때 시소에서 먼저 차감해요(서울 구간, 한 장). 결제 카드는 시소 페이에서 시소가 모자랄 때 대표 카드로 내요(여러 장).</div>
+  <div class="muted" style="font-size:12px;margin-top:6px">시소가 모자라거나 시소몰·숙박처럼 시소를 30%까지만 쓰는 곳에서 나머지를 대표 카드로 내요.</div>
   <div class="muted" style="font-size:12px;margin-top:4px">카드사·별칭·끝 4자리만 받아요. 카드 번호 전체, 유효기간, CVC, 비밀번호는 받지도 저장하지도 않아요.</div>
 </section>
-<script>
-(function () {
-  var kind = document.getElementById('cardKind'), co = document.getElementById('cardCo');
-  if (!kind || !co) return;
-  function sync() {
-    var first = null;
-    co.querySelectorAll('optgroup').forEach(function (g) {
-      var on = g.dataset.kind === kind.value;
-      g.hidden = !on; g.disabled = !on;
-      if (on && !first) first = g.querySelector('option');
-    });
-    var cur = co.options[co.selectedIndex];
-    if (!cur || cur.parentNode.dataset.kind !== kind.value) first.selected = true;
-  }
-  kind.addEventListener('change', sync); sync();
-})();
-</script>
 
 <section class="card" id="hotdeals">
   <div class="row"><h2 style="margin:0">핫딜 쿠폰</h2><a class="text-link" href="/app/hotdeal">핫딜 보러 가기 {{ icon("chevron", 16) }}</a></div>
@@ -113,9 +81,22 @@
   <div class="row"><h2 style="margin:0">시소몰 주문</h2><a class="text-link" href="/app/mall">특가 보러 가기 {{ icon("chevron", 16) }}</a></div>
   <div class="list">
   {% for o in mall_orders %}
-    <div class="item"><div><b>{{ o.title }}</b><div class="muted">{{ o.seller }} · {{ o.created_at|mdhm }} 주문 · 배송 준비</div></div><b class="minus">-{{ o.price|won }}</b></div>
+    <div class="item"><div><b>{{ o.title }}</b><div class="muted">{{ o.seller }} · {{ o.created_at|mdhm }} 주문 · 배송 준비</div><div class="muted" style="font-size:12px">{{ o.price|won }}원 = 시소 {{ (o.siso if o.siso or o.card else o.price)|won }}{% if o.card %} + {{ o.card_label }} {{ o.card|won }}원{% endif %}</div></div><b class="minus">-{{ (o.siso if o.siso or o.card else o.price)|won }}</b></div>
   {% else %}
     <div class="empty muted">아직 주문이 없어요. 모은 시소로 입점 쇼핑몰 특가 상품을 살 수 있어요.</div>
+  {% endfor %}
+  </div>
+</section>
+
+<section class="card" id="stays">
+  <div class="row"><h2 style="margin:0">숙박 예약</h2><a class="text-link" href="/app/stay">숙소 보러 가기 {{ icon("chevron", 16) }}</a></div>
+  <div class="list">
+  {% for b in stays %}
+    <a class="item" href="/wallet/stay/{{ b.id }}"><span class="quick-icon">{{ icon("bed", 19) }}</span>
+      <div><b>{{ b.name }}</b><div class="muted">{{ b.check_in.month }}.{{ b.check_in.day }} 체크인 · {{ b.nights }}박 · {{ b.guests }}명 · {{ '취소됨' if b.status == 'cancelled' else '예약 확정' }}</div></div>
+      <span class="muted" style="font-size:12px;text-align:right">시소 {{ b.siso|won }}<br>카드 {{ b.card|won }}원</span></a>
+  {% else %}
+    <div class="empty muted">아직 예약이 없어요. 행사·골목 근처 숙소를 시소(30%까지)로 예약할 수 있어요.</div>
   {% endfor %}
   </div>
 </section>
@@ -155,8 +136,8 @@
 </section>
 
 <section class="card" id="transit">
-  <div class="row"><h2 style="margin:0">교통에 쓰기</h2></div>
-  <div class="muted" style="margin:4px 0 10px">이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
+  <div class="row"><h2 style="margin:0">이동에 쓰기</h2><span class="muted">택시 · 따릉이</span></div>
+  <div class="muted" style="margin:4px 0 10px">이번 달 이동에 {{ transit_used|won }}시소 썼어요.</div>
   {% if code %}<div class="alert ok tr-code">이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b></div>{% endif %}
 
   <div class="tr-go">
@@ -174,38 +155,16 @@
     {% if not drank %}
     <div class="muted" style="margin:2px 0 6px">DDP 가까운 대여소 · {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %}</div>
     {% for b in near_bikes %}<div class="tr-row"><span>{{ b.name }} <span class="muted">{{ b.dist_m }}m</span></span><b class="{{ '' if b.bikes else 'muted' }}">{{ b.bikes }}대</b></div>{% else %}<div class="muted">대여소 정보를 불러오지 못했어요.</div>{% endfor %}
-    {% endif %}
-    {% if drank %}
-    <div class="alert bad" style="margin:8px 0 0">오늘 주점 결제가 있어 따릉이는 시소로 결제할 수 없어요. 술을 마신 날은 지하철·버스·택시로 귀가해 주세요. <a href="/taxi">택시 부르기 ›</a></div>
-    {% else %}
     <form method="post" action="/wallet/transit/pay" class="grid2" style="margin-top:8px">
       <button class="btn secondary" name="item" value="bike1" {{ 'disabled' if user.balance < 1000 }}>1시간권 1,000시소</button>
       <button class="btn secondary" name="item" value="bike2" {{ 'disabled' if user.balance < 2000 }}>2시간권 2,000시소</button>
     </form>
     <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 이용권만 미리 사 둘 수도 있어요. 바로 타려면 '따릉이 타기'를 눌러요.</div>
+    {% else %}
+    <div class="alert bad" style="margin:8px 0 0">오늘 주점 결제가 있어 따릉이는 시소로 결제할 수 없어요. 술을 마신 날은 지하철·버스·택시로 귀가해 주세요. <a href="/taxi">택시 부르기 ›</a></div>
     {% endif %}
   </div>
-
-  <a class="tr-block" href="#cards" style="display:block;text-decoration:none;color:inherit">
-    <div class="row"><b>💳 교통카드</b><span class="muted">{% if card %}{{ card.card_type }} ****{{ card.last4 }} · 자동 차감 {{ '켜짐' if card.auto_pay else '꺼짐' }}{% else %}등록 전{% endif %} ›</span></div>
-  </a>
-
-  <div class="tr-block">
-    <b>🌿 기후동행카드 단기권 충전</b>
-    <div class="muted" style="margin:2px 0 6px">1·2·3·5·7일권, 여행객·단기 방문자용, 서울 지하철·버스</div>
-    <form method="post" action="/wallet/transit/pay" class="tr-pass">
-      {% for k in ('climate1', 'climate2', 'climate3', 'climate5', 'climate7') %}<button class="btn ghost small" name="item" value="{{ k }}" {{ 'disabled' if user.balance < fares[k][1] }}>{{ fares[k][0][-2:] }} {{ fares[k][1]|won }}{% if k not in fare_ok %}{% endif %}</button>{% endfor %}
-    </form>
-    <div class="muted" style="font-size:12px">2026.10.1부터 서울 지하철·인천공항 하차·서울 시내·마을·심야버스에서 써요(경기도 제외). <b>따릉이는 포함되지 않아요.</b> 30일권 선불 충전만 2026.8.31에 끝났고 단기권은 계속 운영해요. 7일권은 20,000원이에요.<br>출처: 서울시 미디어허브 기후동행카드 Q&amp;A(2026.8.12, 9.17 수정) · 서울시 교통 누리집 기후동행카드 FAQ</div>
-  </div>
-
-  <div class="tr-block">
-    <b>시소 쓰는 곳</b>
-    <div class="chips" style="flex-wrap:wrap;padding:6px 0 0">
-      <span class="chip">가게 쿠폰 · 시소 페이</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip">SISO 제휴 택시(서울 택시 · 서울 안 운행)</span>
-    </div>
-    <div class="muted" style="font-size:12px;margin-top:4px">1시소 = 1원 · 현금 환급 불가</div>
-  </div>
+  <div class="muted" style="font-size:12px;margin-top:8px">지하철·버스는 시소로 충전하지 않아요. 여행객·단기 방문자는 서울시 기후동행카드 단기권(1~7일권)을 써 주세요.</div>
 </section>
 
 {% include "_home_guide.html" %}

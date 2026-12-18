@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/app/stay?day={{ day.isoformat() }}">{{ icon("back", 17) }} 숙박 예약</a>
+<section class="card stay-head">
+  <div class="stay-thumb big" aria-hidden="true">{{ s.emoji }}</div>
+  <div>
+    <div class="muted" style="font-size:12px">{{ s.kind }} · {{ s.area }}</div>
+    <h1 style="margin:2px 0 4px">{{ s.name }}</h1>
+    <div class="muted">{{ icon("pin", 13) }} {{ s.near }}</div>
+    <div class="stay-tags">{% for t in s.tags %}<span class="chip">{{ t }}</span>{% endfor %}<span class="chip">{{ s.late }}</span></div>
+  </div>
+</section>
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<form class="card stack" method="get" action="/app/stay/{{ s.key }}" id="stayForm">
+  <h2 style="margin:0">{{ s.room }} <span class="muted" style="font-size:14px">· 1박 {{ s.price|won }}원 · {{ s.max_guests }}명까지</span></h2>
+  <div class="grid2">
+    <div><label for="sd">체크인</label><input type="date" id="sd" name="day" value="{{ day.isoformat() }}" min="{{ today.isoformat() }}"></div>
+    <div><label for="sn">박</label><select id="sn" name="nights">{% for n in range(1, max_nights + 1) %}<option value="{{ n }}" {{ 'selected' if n == nights }}>{{ n }}박</option>{% endfor %}</select></div>
+  </div>
+  <div><label for="sg">인원</label><select id="sg" name="guests">{% for n in range(1, s.max_guests + 1) %}<option value="{{ n }}" {{ 'selected' if n == guests }}>{{ n }}명</option>{% endfor %}</select></div>
+  <div><label>시소 쓰기 <span class="muted">(쓸 수 있는 시소 {{ avail|won }})</span></label>
+    <div class="amt-chips stay-use">
+      {% for v, l in (('max', '최대로(30%까지)'), ('half', '절반만'), ('none', '안 쓰기')) %}<label><input type="radio" name="use" value="{{ v }}" {{ 'checked' if use == v }}><span>{{ l }}</span></label>{% endfor %}
+    </div></div>
+  <noscript><button class="btn secondary">요금 다시 계산</button></noscript>
+</form>
+{% if q %}
+<section class="card stay-quote" aria-label="결제 금액">
+  <div class="kv">
+    <dt>숙박 요금</dt><dd>{{ s.price|won }}원 × {{ nights }}박 = <b>{{ q.total|won }}원</b></dd>
+    <dt>시소</dt><dd><b class="minus">−{{ q.siso|won }}시소</b> <span class="muted">(최대 {{ q.cap|won }} · 30%)</span></dd>
+    <dt>카드</dt><dd><b>{{ q.card|won }}원</b>{% if q.card_label %} <span class="muted">{{ q.card_label }}</span>{% endif %}</dd>
+    <dt>체크아웃</dt><dd>{{ (day + td(days=nights)).month }}.{{ (day + td(days=nights)).day }} 오전 11시</dd>
+  </div>
+  <form method="post" action="/app/stay/{{ s.key }}/book" style="margin-top:12px">
+    <input type="hidden" name="day" value="{{ day.isoformat() }}"><input type="hidden" name="nights" value="{{ nights }}">
+    <input type="hidden" name="guests" value="{{ guests }}"><input type="hidden" name="use" value="{{ use }}">
+    <button class="btn accent-btn" id="stayBook">시소 {{ q.siso|won }} + 카드 {{ q.card|won }}원으로 예약하기 {{ icon("arrow", 17) }}</button>
+  </form>
+  <div class="muted" style="font-size:12px;margin-top:6px">체크인 전날까지 취소하면 시소는 그대로 돌려받아요 · 시소는 30%까지만 써요</div>
+</section>
+{% else %}
+<div class="alert bad">{{ qerr }}</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var f = document.getElementById('stayForm');
+  f.querySelectorAll('input, select').forEach(function (el) { el.addEventListener('change', function () { f.submit(); }); });
+})();
+</script>
+{% endblock %}

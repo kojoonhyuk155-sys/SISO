@@ -20,7 +20,7 @@ STEPS = [
     ("earn", "시소 적립"),
     ("use", "시소 사용"),
 ]
-STEP_LABELS = dict(STEPS) | {"store_view": "점포 상세 조회", "spot": "명소 방문 적립", "reserve": "예약", "fraud": "부정 의심", "transit": "교통카드 등록", "taxi": "제휴 택시", "bike": "따릉이"}
+STEP_LABELS = dict(STEPS) | {"store_view": "점포 상세 조회", "spot": "명소 방문 적립", "reserve": "예약", "fraud": "부정 의심", "transit": "교통카드 등록", "taxi": "제휴 택시", "bike": "따릉이", "stay_cancel": "숙박 취소", "mall": "시소몰 주문", "hotdeal": "시소 핫딜"}
 
 
 class SisoError(Exception):

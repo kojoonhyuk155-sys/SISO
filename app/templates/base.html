@@ -7,6 +7,9 @@
   <script>
   // 노트북(넓은 화면)에서 고객용 화면을 열면 휴대폰 크기 앱 화면(/phone)으로 보여 준다.
   // 점주·운영 화면, 휴대폰, 이미 /phone 안에 들어 있는 경우, '넓은 화면으로 보기'를 고른 경우는 그대로 둔다.
+  // 설치한 안드로이드 앱(SISOApp): 앱이 이미 시스템 내비게이션 바 높이만큼 화면을 올려 두므로
+  // 웹에서 safe-area 여백을 한 번 더 주면 아래 탭이 떠 보인다(12/18 v9) → 앱 안에서는 여백을 빼서 내비게이션 바 바로 위에 붙인다.
+  if (/SISOApp\//.test(navigator.userAgent)) document.documentElement.classList.add('siso-app');
   (function () {
     try {
       var p = location.pathname, q = location.search;
@@ -34,6 +37,7 @@
   <link rel="stylesheet" href="/static/css/v52.css?v={{ static_v }}">
   <link rel="stylesheet" href="/static/css/v7.css?v={{ static_v }}">
   <link rel="stylesheet" href="/static/css/v8.css?v={{ static_v }}">
+  <link rel="stylesheet" href="/static/css/v9.css?v={{ static_v }}">
   {% block page_styles %}{% endblock %}
   {% block head %}{% endblock %}
 </head>

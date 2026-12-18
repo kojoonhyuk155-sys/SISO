@@ -18,12 +18,14 @@ def test_ui_feedback(client):  # noqa: F811
 
 
 def test_mall_buy_and_revenue(client):  # noqa: F811
+    """12/18 v9: 시소몰은 가격의 30%까지 시소, 나머지는 등록 카드(원화)."""
     client.get("/")
     client.post("/api/checkin", json={"qr": "EVENT_01"})  # 500시소
     page = client.get("/app/mall").text
-    assert "시소몰 특가" in page and "엽서" in page
-    r = client.post("/app/mall/m-06/buy", follow_redirects=False)  # 2,900시소: 모자람
+    assert "시소몰 특가" in page and "엽서" in page and "가격의 30%까지 시소" in page
+    r = client.post("/app/mall/m-06/buy", follow_redirects=False)  # 카드가 없어 나머지를 못 냄
     assert "err=" in r.headers["location"]
+    client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
     with Session(client.engine) as s:
         from app.models import User
         u = s.exec(select(User)).all()[-1]
@@ -36,12 +38,14 @@ def test_mall_buy_and_revenue(client):  # noqa: F811
     assert "err=" in again.headers["location"]  # 1인 하루 1개
     with Session(client.engine) as s:
         o = s.exec(select(MallOrder)).one()
-        assert o.price == 2_900 and o.fee == 290
-        assert s.exec(select(Ledger).where(Ledger.kind == "mall")).one().amount == -2_900
+        assert o.price == 2_900 and o.fee == 290 and o.siso == 870 and o.card == 2_030 and "****1234" in o.card_label
+        assert s.exec(select(Ledger).where(Ledger.kind == "mall")).one().amount == -870
+        assert s.exec(select(User)).all()[-1].balance == 10_000 - 870
         rv = gr.revenue(s)
         assert rv["mall_fee"] == 290 and rv["mall_count"] == 1
-    assert "서울 야경 엽서 8종" in client.get("/wallet").text
-    assert "시소몰 특가" in client.get("/").text
+    w = client.get("/wallet").text
+    assert "서울 야경 엽서 8종" in w and "2,030원" in w
+    assert "할인 상품" in client.get("/").text and "시소몰 특가" in client.get("/app/use").text
 
 
 def test_banner_photos_with_credit(client):  # noqa: F811

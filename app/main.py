@@ -8,7 +8,7 @@ import secrets
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -40,12 +40,13 @@ from app import install as inst
 from app import public
 from app import version as appver
 from app import growth as gr
+from app import stay as stay_mod
 from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
 from app.models import (BikeRide, Checkin, HotdealVoucher, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide,
-                        User)
+                        StayBooking, User)
 from app.providers import seoul
 from app.providers.ocr import get_ocr
 from app.seed import default_event_end, reset, seed
@@ -128,6 +129,7 @@ def tmap_attr() -> Markup:
 
 templates.env.globals["tmap_attr"] = tmap_attr
 templates.env.globals["rate_tier"] = pb.rate_tier
+templates.env.globals["td"] = timedelta  # 12/18 v9: 숙박 날짜 계산
 
 
 def sample_count(request: Request) -> int:
@@ -456,7 +458,9 @@ def _store_rows(session: Session, user: User, now: datetime) -> list[dict]:
                          rate_bp=rate.total_bp, best_bp=best.total_bp, s=scores["s"], a=scores["a"],
                          b=scores["b"], c=scores["c"],
                          franchise=s.is_franchise, dist_m=scores["dist_m"], slot=fin.best_slot(session, s, now),
-                         example_siso=pb.siso_for(40_000, rate.total_bp)))
+                         example_siso=pb.siso_for(40_000, rate.total_bp),
+                         base_bp=rate.base_bp, low_bp=rate.low_demand_bp, after_bp=rate.after_bp, promo_bp=rate.promo_bp,
+                         full=scores["full"]))
     return rows
 
 
@@ -504,7 +508,7 @@ def app_hotdeal(request: Request, kind: str = "", msg: str = "", err: str = "",
     if kind in gr.HOTDEAL_KINDS:
         deals = [d for d in deals if d["kind"] == kind]
     return render(request, "hotdeal.html", user=user, deals=deals, kind=kind, kinds=gr.HOTDEAL_KINDS,
-                  avail=sp.available(session, user), rule=gr.HOTDEAL_RULE, msg=msg, err=err,
+                  avail=sp.available(session, user), rule=gr.HOTDEAL_RULE, msg=msg, err=err, bands=gr.HOTDEAL_BANDS,
                   ends=next(iter(gr.hotdeals(session, user, now)), {}).get("ends"))
 
 
@@ -535,8 +539,134 @@ def app_mall_buy(key: str, session: Session = Depends(get_session), user: User =
         o = gr.buy_mall(session, user, key)
     except sv.SisoError as e:
         return RedirectResponse(f"/app/mall?err={quote(str(e))}", status_code=303)
-    return RedirectResponse(f"/app/mall?msg={quote(f'주문 완료! {o.title} · {o.price:,}시소. 배송은 {o.seller}에서 해요.')}#{key}",
+    paid = f"시소 {o.siso:,}" + (f" + {o.card_label} {o.card:,}원" if o.card else "")
+    return RedirectResponse(f"/app/mall?msg={quote(f'주문 완료! {o.title} {o.price:,}원 · {paid}. 배송은 {o.seller}에서 해요.')}#{key}",
                             status_code=303)
+
+
+# ── 시소 쓰기·모으기(12/18 v9): 쓰는 곳을 기준별로 묶은 한 화면 ─────────────
+@app.get("/app/use", response_class=HTMLResponse)
+def app_use(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    return render(request, "use.html", user=user, groups=gr.USE_GROUPS, avail=sp.available(session, user),
+                  card=sp.default_card(session, user.id), card_label=sp.card_label,
+                  share=gr.PARTNER_SISO_BP, bands=gr.HOTDEAL_BANDS)
+
+
+@app.get("/app/earn", response_class=HTMLResponse)
+def app_earn(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    now = datetime.now()
+    checkin = sv.active_checkin(session, user.id, now)
+    return render(request, "earn.html", user=user, items=gr.EARN_ITEMS, avail=sp.available(session, user),
+                  summary=ua.wallet_summary(session, user, now), checkin=checkin,
+                  after_left=sv.after_remaining(checkin, now), event=sv.event_of(session, checkin))
+
+
+# ── 시소로 숙박 예약(12/18 v9) ─────────────────────────────
+def _stay_day(v: str) -> date:
+    try:
+        return date.fromisoformat(v) if v else datetime.now().date()
+    except ValueError:
+        return datetime.now().date()
+
+
+@app.get("/app/stay", response_class=HTMLResponse)
+def app_stay(request: Request, day: str = "", msg: str = "", err: str = "",
+             session: Session = Depends(get_session), user: User = Depends(current_user)):
+    d = _stay_day(day)
+    sv.log_step(session, user.id, "stay_view")
+    return render(request, "stay.html", user=user, stays=stay_mod.stays(session, d), day=d,
+                  today=datetime.now().date(), avail=sp.available(session, user), rule=stay_mod.STAY_RULE,
+                  msg=msg, err=err)
+
+
+@app.get("/app/stay/{key}", response_class=HTMLResponse)
+def app_stay_detail(key: str, request: Request, day: str = "", nights: int = 1, guests: int = 2, use: str = "max",
+                    err: str = "", session: Session = Depends(get_session), user: User = Depends(current_user)):
+    s = stay_mod.stay(key)
+    if not s:
+        raise HTTPException(404, "숙소를 찾을 수 없어요.")
+    d = _stay_day(day)
+    nights = max(1, min(stay_mod.MAX_NIGHTS, nights))
+    guests = max(1, min(s["max_guests"], guests))
+    q, qerr = None, ""
+    try:
+        want = None if use == "max" else 0 if use == "none" else gr.siso_cap(s["price"] * nights) // 2 // 10 * 10
+        q = stay_mod.quote(session, user, key, d, nights, guests, want)
+    except sv.SisoError as e:
+        qerr = str(e)
+    return render(request, "stay_detail.html", user=user, s=s, day=d, nights=nights, guests=guests, use=use, q=q,
+                  qerr=qerr, err=err, today=datetime.now().date(), max_nights=stay_mod.MAX_NIGHTS,
+                  avail=sp.available(session, user), rule=stay_mod.STAY_RULE, timedelta=timedelta,
+                  left=stay_mod.booked_rooms(session, key, d))
+
+
+@app.post("/app/stay/{key}/book")
+def app_stay_book(key: str, day: str = Form(...), nights: int = Form(1), guests: int = Form(2), use: str = Form("max"),
+                  session: Session = Depends(get_session), user: User = Depends(current_user)):
+    s = stay_mod.stay(key)
+    if not s:
+        raise HTTPException(404, "숙소를 찾을 수 없어요.")
+    d = _stay_day(day)
+    try:
+        want = None if use == "max" else 0 if use == "none" else gr.siso_cap(s["price"] * nights) // 2 // 10 * 10
+        b = stay_mod.book(session, user, key, d, nights, guests, want)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/app/stay/{key}?day={d}&nights={nights}&guests={guests}&use={use}&err={quote(str(e))}",
+                                status_code=303)
+    return RedirectResponse(f"/wallet/stay/{b.id}?new=1", status_code=303)
+
+
+@app.get("/wallet/stay/{bid}", response_class=HTMLResponse)
+def wallet_stay(bid: int, request: Request, new: int = 0, msg: str = "", err: str = "",
+                session: Session = Depends(get_session), user: User = Depends(current_user)):
+    b = session.get(StayBooking, bid)
+    if not b or b.user_id != user.id:
+        raise HTTPException(404, "예약을 찾을 수 없어요.")
+    return render(request, "stay_booking.html", user=user, b=b, s=stay_mod.stay(b.stay_key) or {}, new=new, msg=msg,
+                  err=err, timedelta=timedelta, today=datetime.now().date())
+
+
+@app.post("/wallet/stay/{bid}/cancel")
+def wallet_stay_cancel(bid: int, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    b = session.get(StayBooking, bid)
+    if not b or b.user_id != user.id:
+        raise HTTPException(404, "예약을 찾을 수 없어요.")
+    try:
+        stay_mod.cancel(session, user, b)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet/stay/{bid}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/wallet/stay/{bid}?msg={quote('예약을 취소했어요. 쓴 시소는 돌려받았어요.')}", status_code=303)
+
+
+# ── 시연 준비물(12/18 v9): 다른 화면(노트북)에 띄워 놓고 휴대폰으로 찍는 QR·영수증 ───────────
+@app.get("/kit", response_class=HTMLResponse, include_in_schema=False)
+def demo_kit(request: Request, session: Session = Depends(get_session)):
+    main_ev = sv.get_event(session)
+    demo = sv.demo_events(session)
+    spot = ua.spot(32) or {}
+    qrs = [dict(code=e.qr_code, name=e.name, venue=e.venue, note="위치 확인 없이 바로 인증돼요", svg=ops.qr_svg(e.qr_code))
+           for e in demo[:1]]
+    qrs.append(dict(code=main_ev.qr_code, name=main_ev.name, venue=main_ev.venue,
+                    note="행사장 1km 안에서 인증해요. 멀리 있으면 '행사장 위치로 인증'을 눌러요", svg=ops.qr_svg(main_ev.qr_code)))
+    return templates.TemplateResponse(request, "kit.html", {
+        "qrs": qrs, "spot": dict(id=32, name=spot.get("name", "낙산공원"), code=ua.spot_qr(32), svg=ops.qr_svg(ua.spot_qr(32))),
+        "others": [dict(code=e.qr_code, name=e.name) for e in demo[1:]]})
+
+
+@app.get("/api/event")
+def api_event(qr: str = "", session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """관람 QR 스캔 직후: 어떤 행사인지 보여 주는 배너용 정보(12/18 v9)."""
+    ev = sv.checkin_event(session, qr)
+    if not ev:
+        return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
+    info = sv.demo_info(ev.qr_code) if ev.demo else {}
+    now = datetime.now()
+    ended = now >= ev.end_at
+    return {"ok": True, "code": ev.qr_code, "name": ev.name, "venue": ev.venue, "demo": ev.demo,
+            "tagline": info.get("tagline", ""), "program": [f"{t} {n}" for t, n in info.get("program", [])],
+            "end": ev.end_at.strftime("%H:%M"), "ended": ended, "radius_m": ev.radius_m,
+            "reward": 0 if _visit_rewarded(session, user.id) else pb.VISIT_SISO, "after_bp": pb.AFTER_BP,
+            "after_hours": int(pb.AFTER_WINDOW.total_seconds() // 3600)}
 
 
 def _my_voucher(session: Session, user: User, vid: int) -> HotdealVoucher:
@@ -610,7 +740,7 @@ def store_page(store_id: int, request: Request, session: Session = Depends(get_s
                   my_resv=ua.my_reservation_today(session, user.id, store.id, now),
                   default_visit=(now + timedelta(minutes=30)).strftime("%Y-%m-%dT%H:%M"),
                   checkin=checkin, level=level, source=source, example=pb.siso_for(40_000, rate.total_bp),
-                  min_bp=rate.total_bp - rate.action_bp, pb=pb)
+                  min_bp=rate.total_bp - rate.action_bp, pb=pb, now_hm=now.strftime("%H:%M"))
 
 
 # ── 5. 영수증 인증 ───────────────────────────────────────
@@ -731,13 +861,14 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
                   store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE,
                   pay_cards=sp.cards(session, user.id), companies=sp.CARD_COMPANIES,
                   vouchers=gr.vouchers(session, user.id, now), mall_orders=gr.mall_orders(session, user.id),
+                  stays=stay_mod.bookings(session, user.id), today=now.date(),
                   hotdeal_used=-sum(l.amount for l in ledger if l.kind == "hotdeal"))
 
 
 @app.post("/wallet/card")
 def wallet_card_any(kind: str = Form(...), company: str = Form(...), nickname: str = Form(""), last4: str = Form(...),
                     session: Session = Depends(get_session), user: User = Depends(current_user)):
-    """월렛 '내 카드': 교통카드·결제 카드를 한 폼에서 등록한다(카드 종류는 드롭다운)."""
+    """월렛 '내 카드': 결제 카드 등록(12/18 v9: 교통카드 등록은 뺐다)."""
     try:
         if kind == "transit":
             c = tr.register_card(session, user, company, nickname, last4)
@@ -770,8 +901,7 @@ def wallet_auto(on: str = Form(""), back: str = Form(""), session: Session = Dep
         c = tr.set_auto_pay(session, user, on == "1")
     except sv.SisoError as e:
         return RedirectResponse(f"/wallet?err={quote(str(e))}{frag}", status_code=303)
-    msg = "지하철·버스 탈 때 시소로 자동 차감을 켰어요." if c.auto_pay else "자동 차감을 껐어요."
-    return RedirectResponse(f"/wallet?msg={quote(msg)}{frag}", status_code=303)
+    return RedirectResponse(f"/wallet?msg={quote('자동 차감을 껐어요.')}{frag}", status_code=303)
 
 
 @app.post("/wallet/transit/pay")
@@ -1643,7 +1773,7 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
             ops.record(session, "점주 승인 모두", f"{len(rs)}건")
             return _ops(msg=f"대기 영수증 {len(rs)}건을 모두 승인했어요")
         if action == "ride":
-            entry, _ = tr.pay(session, u, ride)
+            entry, _ = tr.pay(session, u, ride)  # 12/18 v9: 지하철·버스는 막혀 있다(SisoError)
             ops.record(session, "교통 탑승 발생", f"{u.name} · {entry.memo}")
             return _ops(msg=f"{u.name}: {tr.FARES[ride][0]} 탑승 → {-entry.amount:,}시소 차감(잔액 {u.balance:,})")
         if action == "sample_on":

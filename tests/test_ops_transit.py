@@ -66,7 +66,7 @@ def test_ops_demo_user_join_link(local, client):  # noqa: F811
 
 def test_no_bike_pass_after_pub(client):  # noqa: F811
     me_html = client.get("/wallet").text
-    assert "교통에 쓰기" in me_html and 'href="/bike"' in me_html
+    assert "이동에 쓰기" in me_html and 'href="/bike"' in me_html
     me = _user(client.engine)
     with Session(client.engine) as s:
         u = s.get(User, me.id); u.balance = 10_000; s.add(u); s.commit()
@@ -81,24 +81,20 @@ def test_no_bike_pass_after_pub(client):  # noqa: F811
 
 
 def test_card_register_and_ride(client, local):  # noqa: F811
+    """12/18 v9: 교통카드 등록·자동 차감·기후동행 충전은 없앴다. 지하철·버스 탑승 발생도 막힌다."""
     client.get("/wallet")
     me = _user(client.engine)
     with Session(client.engine) as s:
         u = s.get(User, me.id); u.balance = 10_000; s.add(u); s.commit()
-    # 전체 번호는 받지 않는다
-    assert "끝 4자리" in client.post("/wallet/transit/card", data={"card_type": "티머니", "last4": "1234567812345678"}).text
-    client.post("/wallet/transit/card", data={"card_type": "티머니", "nickname": "출근", "last4": "4321"})
+    r = client.post("/wallet/transit/card", data={"card_type": "티머니", "nickname": "출근", "last4": "4321"})
+    assert "기후동행카드 단기권" in r.text
     with Session(client.engine) as s:
-        card = s.exec(select(TransitCard)).one()
-        assert card.last4 == "4321" and card.auto_pay
-    r = local.post("/ops/scenario", data={"action": "ride", "user_id": me.id, "ride": "subway"})
-    assert "1,550시소 차감" in r.text
+        assert not s.exec(select(TransitCard)).all()
+    assert "기후동행카드 단기권" in local.post("/ops/scenario", data={"action": "ride", "user_id": me.id, "ride": "subway"}).text
+    assert "기후동행카드 단기권" in client.post("/wallet/transit/pay", data={"item": "climate1"}).text
     with Session(client.engine) as s:
-        assert s.get(User, me.id).balance == 10_000 - 1_550
-        assert s.exec(select(Ledger).where(Ledger.user_id == me.id)).all()[-1].memo.startswith("교통 사용 ·")
-    assert "교통 사용 ·" in client.get("/wallet").text
-    r = client.post("/wallet/transit/pay", data={"item": "climate1"})
-    assert "기후동행카드 단기권 1일 결제 완료" in r.text
+        assert s.get(User, me.id).balance == 10_000
+    assert "교통 탑승 발생" not in local.get("/ops").text
 
 
 def test_ops_scenarios(local):

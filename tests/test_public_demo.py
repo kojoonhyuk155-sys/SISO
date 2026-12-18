@@ -25,7 +25,7 @@ def _me(client):  # noqa: F811
 def test_off_by_default_root_is_customer_app(client, monkeypatch):  # noqa: F811
     monkeypatch.delenv("PUBLIC_DEMO", raising=False)
     page = client.get("/").text
-    assert "시소 홈" in page and "3분 체험" not in page
+    assert "<h1>Home</h1>" in page and "3분 체험" not in page
     assert client.get("/ops").status_code == 200  # 노트북(localhost) 운영 그대로
 
 

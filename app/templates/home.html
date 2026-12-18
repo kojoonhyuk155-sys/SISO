@@ -8,7 +8,7 @@
 {% import "_event_sheet.html" as evs with context %}
 {% from "components/_icons.html" import icon %}
 <div class="page-heading">
-  <h1>시소 홈</h1>
+  <h1>Home</h1>
   <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }}</span>
 </div>
 <div class="fg-modal" id="firstGuide" hidden>
@@ -18,7 +18,7 @@
       <li><b>관람 QR 인증</b><span>행사장 포스터 QR을 찍으면 끝난 뒤 2시간 페이백 +2%p</span></li>
       <li><b>골목 가게에서 결제</b><span>지도에서 페이백률이 높은 한산한 가게를 골라요</span></li>
       <li><b>영수증 인증</b><span>사장님이 확인하면 바로 시소가 쌓여요</span></li>
-      <li><b>시소 쓰기</b><span>시소 페이·가게 쿠폰·시소몰 특가, 따릉이·교통에 1시소 = 1원</span></li>
+      <li><b>시소 쓰기</b><span>가게 결제 · 할인 상품 · 예약 · 이동, 4갈래로 1시소 = 1원</span></li>
     </ol>
     <button type="button" class="btn" id="fgOk" style="margin-top:14px">시작하기</button>
   </section>
@@ -75,7 +75,7 @@
     </div>
     <div class="home-event-actions">
       <a class="btn" href="/pay">시소 페이</a>
-      <a class="text-link" href="/wallet">월렛 보기 {{ icon("chevron", 16) }}</a>
+      <a class="text-link" href="/app/use">시소 쓰기 {{ icon("chevron", 16) }}</a>
     </div>
   </section>
 </div>
@@ -86,16 +86,29 @@
   <div class="muted">2곳 중 {{ progress.paid }}곳 결제{% if progress.bonus_done %} · 1,000시소 보너스 받음{% else %} · 2곳이면 1,000시소 추가{% endif %}</div>
 </section>
 {% endif %}
-<nav class="quick-actions" aria-label="빠른 메뉴">
-  {% for url, label, glyph in (('/verify', '관람 QR 인증', 'scan'), ('/receipt', '영수증 인증', 'receipt'), ('/app/hotdeal', '시소 핫딜', 'wallet'), ('/app/mall', '시소몰 특가', 'shop')) %}
-  <a class="quick-action" href="{{ url }}"><span class="quick-icon">{{ icon(glyph, 23) }}</span><strong>{{ label }}</strong></a>
-  {% endfor %}
-</nav>
+<section class="home-cats" aria-label="시소 모으기와 쓰기">
+  <div class="home-cat">
+    <div class="home-cat-h"><b>{{ icon("coin", 17) }} 모으기</b><a class="text-link" href="/app/earn">전체 {{ icon("chevron", 14) }}</a></div>
+    <nav class="quick-actions" aria-label="시소 모으기">
+      {% for url, label, glyph in (('/verify', '관람 QR 인증', 'scan'), ('/receipt', '영수증 인증', 'receipt'), ('/app/spots', '야경명소', 'moon')) %}
+      <a class="quick-action" href="{{ url }}"><span class="quick-icon">{{ icon(glyph, 23) }}</span><strong>{{ label }}</strong></a>
+      {% endfor %}
+    </nav>
+  </div>
+  <div class="home-cat">
+    <div class="home-cat-h"><b>{{ icon("bag", 17) }} 쓰기</b><a class="text-link" href="/app/use">전체 {{ icon("chevron", 14) }}</a></div>
+    <nav class="quick-actions four" aria-label="시소 쓰기">
+      {% for url, label, sub, glyph in (('/app/use#store', '가게 결제', '시소 페이', 'shop'), ('/app/use#deal', '할인 상품', '핫딜·시소몰', 'tag'), ('/app/use#book', '예약', '숙박·가게', 'bed'), ('/app/use#move', '이동', '택시·따릉이', 'car')) %}
+      <a class="quick-action" href="{{ url }}"><span class="quick-icon">{{ icon(glyph, 23) }}</span><strong>{{ label }}</strong><small>{{ sub }}</small></a>
+      {% endfor %}
+    </nav>
+  </div>
+</section>
 
 {% if deals %}
 <section class="card deal-strip" aria-labelledby="dealTitle">
   <div class="row"><h2 id="dealTitle" style="margin:0">시소 핫딜 <span class="pill deal-pill">오늘만</span></h2><a class="text-link" href="/app/hotdeal">전체 보기 {{ icon("chevron", 16) }}</a></div>
-  <div class="muted" style="margin:2px 0 10px">모은 시소로 골목 가게 음료·안주·사이드를 싸게</div>
+  <div class="muted" style="margin:2px 0 10px">모은 시소로 골목 가게 메뉴를 싸게 · 정가 구간별 최대 40% 할인</div>
   <div class="deal-row">
     {% for d in deals %}
     <a class="deal-mini{{ ' sold' if not d.left }}" href="/app/hotdeal#{{ d.key }}">
@@ -110,29 +123,9 @@
 </section>
 {% endif %}
 
-{% if mall %}
-<section class="card" aria-labelledby="mallTitle">
-  <div class="row"><h2 id="mallTitle" style="margin:0">시소몰 특가 <span class="pill">온라인</span></h2><a class="text-link" href="/app/mall">전체 보기 {{ icon("chevron", 16) }}</a></div>
-  <div class="muted" style="margin:2px 0 10px">입점 쇼핑몰 특가 상품을 모은 시소로 · 1시소 = 1원</div>
-  <div class="mall-strip">
-    {% for m in mall %}
-    <a class="mall-mini" href="/app/mall#{{ m.key }}">
-      <span class="mall-thumb" aria-hidden="true">{{ m.emoji }}</span>
-      <b>{{ m.title }}</b>
-      <span class="muted mall-seller">{{ m.seller }}</span>
-      <span class="mall-price"><span class="off">{{ m.off }}%</span><b>{{ m.price|won }}<small>시소</small></b></span>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 
-<div class="home-links">
-  <a class="card text-link" href="/app/map">{{ icon("map") }} 페이백 지도 {{ icon("chevron", 16) }}</a>
-  <a class="card text-link" href="/app/events">{{ icon("calendar") }} 이벤트 {{ icon("chevron", 16) }}</a>
-  <a class="card text-link" href="/app/me">{{ icon("user") }} 내 활동 {{ icon("chevron", 16) }}</a>
-  <a class="card text-link" href="/wallet#transit">{{ icon("wallet") }} 따릉이·교통카드 {{ icon("chevron", 16) }}</a>
-</div>
+
+
 
 {% if recent %}
 <div class="card">

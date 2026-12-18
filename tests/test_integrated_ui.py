@@ -11,9 +11,9 @@ def _tabs(page: str) -> list[str]:
 
 
 def test_bottom_tabs_have_events(client):  # noqa: F811
-    assert _tabs(client.get("/").text) == ["홈", "지도", "이벤트", "인증", "월렛", "마이"]
+    assert _tabs(client.get("/").text) == ["홈", "지도", "모으기", "쓰기", "월렛", "마이"]  # 12/18 v9
     ev = client.get("/app/events").text.split('aria-label="이용자 메뉴"', 1)[1].split("</nav>", 1)[0]
-    assert re.search(r'href="/app/events" class="on"', ev)
+    assert re.search(r'href="/app/earn" class="on"', ev)  # 12/18 v9: 이벤트는 모으기 탭 아래
 
 
 def test_no_script_looks_for_removed_map_tab():

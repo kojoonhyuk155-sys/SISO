@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QR·영수증 찍어 보기 · SISO</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
+  <style>
+    body { margin: 0; background: #F5F7FB; color: #18234A; }
+    .kit { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+    .kit-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .kit h1 { margin: 0; font-size: 28px; }
+    .kit-back { font-weight: 700; color: #C77700; text-decoration: none; }
+    .kit-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 16px 0 20px; padding: 0; list-style: none; counter-reset: s; }
+    .kit-steps li { counter-increment: s; background: #fff; border: 1px solid #E3E7EF; border-radius: 14px; padding: 12px 14px; font-size: 15px; line-height: 1.5; }
+    .kit-steps li::before { content: counter(s); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #FFA733; color: #18234A; font-weight: 800; margin-right: 8px; }
+    .kit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .kit-card { background: #fff; border: 1px solid #E3E7EF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+    .kit-card .tag { align-self: flex-start; background: #FFF1DC; color: #9A5B00; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; }
+    .kit-card h2 { margin: 0; font-size: 20px; }
+    .kit-card .qr { width: 100%; max-width: 240px; aspect-ratio: 1; align-self: center; background: #fff; }
+    .kit-card .qr svg { width: 100%; height: 100%; }
+    .kit-card .code { align-self: center; font-family: ui-monospace, Consolas, monospace; font-weight: 700; background: #F1F4FA; border-radius: 8px; padding: 2px 10px; }
+    .kit-card .how { margin: 0; padding-left: 18px; color: #475467; font-size: 14px; line-height: 1.6; }
+    .kit-card img.rcpt { width: 100%; max-width: 260px; align-self: center; border: 1px solid #E3E7EF; border-radius: 8px; }
+    .kit-card a.dl { align-self: center; font-weight: 700; color: #C77700; }
+    .kit-note { margin-top: 18px; color: #667085; font-size: 13px; }
+  </style>
+</head>
+<body>
+<main class="kit">
+  <div class="kit-top">
+    <h1>QR·영수증 찍어서 인증해 보기</h1>
+    <a class="kit-back" href="/">← 처음으로</a>
+  </div>
+  <ol class="kit-steps">
+    <li>휴대폰으로 이 주소를 열고 <b>고객 앱으로 들어가기</b></li>
+    <li>아래 <b>모으기</b> 탭(또는 홈의 관람 QR 인증·영수증 인증)으로 가요</li>
+    <li><b>카메라로 스캔</b>을 누르고 이 화면의 QR·영수증을 비춰요</li>
+  </ol>
+  <div class="kit-grid">
+    {% for q in qrs %}
+    <section class="kit-card">
+      <span class="tag">관람 QR 인증</span>
+      <h2>{{ q.name }}</h2>
+      <div class="qr" role="img" aria-label="{{ q.name }} 관람 QR">{{ q.svg|safe }}</div>
+      <span class="code">{{ q.code }}</span>
+      <ul class="how"><li>모으기 → 관람 QR 인증 → 카메라로 스캔</li><li>행사 정보 배너가 뜨면 <b>인증 완료하기</b></li><li>{{ q.note }}</li></ul>
+    </section>
+    {% endfor %}
+    <section class="kit-card">
+      <span class="tag">영수증 인증</span>
+      <h2>샘플 영수증</h2>
+      <img class="rcpt" src="/static/images/sample-receipt.png?v={{ static_v }}" alt="샘플 영수증: 시장전집 3, 합계 40,000원">
+      <a class="dl" href="/static/images/sample-receipt.png" download="SISO_샘플_영수증.png">이미지 저장</a>
+      <ul class="how"><li>모으기 → 영수증 인증 → 가게 고르기(시장전집 3)</li><li>사진 찍기로 이 영수증을 찍거나 저장한 이미지를 올려요</li><li>영수증 읽기 → 제출 → 사장님 화면에서 승인하면 적립</li></ul>
+    </section>
+    <section class="kit-card">
+      <span class="tag">야경명소 적립</span>
+      <h2>{{ spot.name }} 현장 QR</h2>
+      <div class="qr" role="img" aria-label="{{ spot.name }} 현장 QR">{{ spot.svg|safe }}</div>
+      <span class="code">{{ spot.code }}</span>
+      <ul class="how"><li>모으기 → 야경명소 방문 → {{ spot.name }} → 현장 QR 스캔</li><li>명소 300m 안이어야 해요. 멀리 있으면 '명소 위치로 인증'을 눌러요</li></ul>
+    </section>
+    <section class="kit-card">
+      <span class="tag">시소 페이 바코드 결제</span>
+      <h2>카운터에서 결제 받기</h2>
+      <ul class="how">
+        <li>노트북에서 <a href="/counter?store=1" target="_blank" rel="noopener">카운터 화면</a>을 열어 테이블 주문 → 결제</li>
+        <li>휴대폰 홈 → <b>시소 페이</b> → 결제 바코드 열기</li>
+        <li>카운터의 <b>시소 결제</b> → 카메라로 휴대폰 바코드(QR)를 비추면 승인</li>
+      </ul>
+    </section>
+  </div>
+  {% if others %}<p class="kit-note">다른 팜플렛 행사 코드(직접 입력용): {% for o in others %}<b>{{ o.code }}</b> {{ o.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <p class="kit-note">결제·택시 호출·따릉이 대여·숙박 예약은 실제로 이루어지지 않아요. 영수증은 샘플이에요.</p>
+</main>
+</body>
+</html>

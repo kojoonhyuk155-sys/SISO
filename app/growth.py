@@ -104,15 +104,48 @@ def fee_rows(amount: int = 30_000) -> list[dict]:
 # ── 3. 시소 핫딜: 마일리지로 가게 음료·안주·사이드 교환권 사기 ────────────
 # 가게는 메뉴 하나를 내주고(원가 부담), 손님이 낸 시소는 SISO 수익이 된다(가게 보전 없음).
 # 주류는 넣지 않는다(리뷰·이벤트 대가 주류 무상 제공 규정 위험).
+# 핫딜 할인율(12/18 v9): 정가 구간별 최대 할인율. 구간 안에서는 정가가 오를수록 선형으로 낮아진다.
+# 정가 2천~5천 원 40%→35%, 5천~1만 원 35%→30%, 1만~1만5천 원 30%→25%. 시소 가격은 10시소 단위 올림.
+HOTDEAL_BANDS = [  # (정가 시작, 정가 끝, 시작 할인율 bp, 끝 할인율 bp)
+    (2_000, 5_000, 4_000, 3_500),
+    (5_000, 10_000, 3_500, 3_000),
+    (10_000, 15_000, 3_000, 2_500),
+]
+
+
+def hotdeal_max_off_bp(list_price: int) -> int:
+    """정가에 맞는 최대 할인율(bp). 2천 원 밑은 40%, 1만5천 원 위는 25%."""
+    lo, hi = HOTDEAL_BANDS[0], HOTDEAL_BANDS[-1]
+    if list_price <= lo[0]:
+        return lo[2]
+    if list_price >= hi[1]:
+        return hi[3]
+    for a, b, oa, ob in HOTDEAL_BANDS:
+        if a <= list_price <= b:
+            return round(oa + (ob - oa) * (list_price - a) / (b - a))
+    return hi[3]
+
+
+def hotdeal_price(list_price: int) -> int:
+    """핫딜 시소 가격 = 정가 × (1 − 최대 할인율), 10시소 단위 올림(실제 할인율은 최대치 이하)."""
+    raw = list_price * (10_000 - hotdeal_max_off_bp(list_price)) / 10_000
+    return int(-(-raw // 10) * 10)
+
+
+def _deal(key, store_id, title, kind, list_price, stock):
+    return dict(key=key, store_id=store_id, title=title, kind=kind, list_price=list_price,
+                siso=hotdeal_price(list_price), max_off_bp=hotdeal_max_off_bp(list_price), stock=stock)
+
+
 HOTDEALS = [
-    dict(key="hd-01", store_id=7, title="아메리카노 1잔", kind="음료", list_price=4_000, siso=900, stock=20),
-    dict(key="hd-02", store_id=3, title="음료 1캔", kind="음료", list_price=2_000, siso=400, stock=30),
-    dict(key="hd-03", store_id=1, title="계란말이 1접시", kind="안주", list_price=12_000, siso=1_900, stock=10),
-    dict(key="hd-04", store_id=6, title="감자튀김", kind="안주", list_price=9_000, siso=1_500, stock=12),
-    dict(key="hd-05", store_id=9, title="볶음밥 1인분 추가", kind="사이드", list_price=3_000, siso=700, stock=15),
-    dict(key="hd-06", store_id=11, title="모둠튀김 3종", kind="사이드", list_price=4_000, siso=800, stock=15),
-    dict(key="hd-07", store_id=14, title="어묵탕 하프", kind="안주", list_price=7_500, siso=1_200, stock=10),
-    dict(key="hd-08", store_id=13, title="크로플 1개", kind="사이드", list_price=5_500, siso=1_200, stock=12),
+    _deal("hd-01", 7, "아메리카노 1잔", "음료", 4_000, 20),
+    _deal("hd-02", 3, "음료 1캔", "음료", 2_000, 30),
+    _deal("hd-03", 1, "계란말이 1접시", "안주", 12_000, 10),
+    _deal("hd-04", 6, "감자튀김", "안주", 9_000, 12),
+    _deal("hd-05", 9, "볶음밥 1인분 추가", "사이드", 3_000, 15),
+    _deal("hd-06", 11, "모둠튀김 3종", "사이드", 4_000, 15),
+    _deal("hd-07", 14, "어묵탕 하프", "안주", 7_500, 10),
+    _deal("hd-08", 13, "크로플 1개", "사이드", 5_500, 12),
 ]
 HOTDEAL_KINDS = ("음료", "안주", "사이드")
 HOTDEAL_RULE = "이 가게에서 식사·음료를 주문할 때 함께 써요 · 1인 하루 1장(같은 핫딜) · 오늘 자정까지"
@@ -241,7 +274,27 @@ MALL_ITEMS = [
          list_price=8_000, price=2_900, stock=40),
 ]
 MALL_CATS = ("식품", "생활", "디지털", "굿즈")
-MALL_RULE = "하루 수량 한정 · 1인 하루 1개(같은 상품) · 시소로 전액 결제 · 배송은 입점 쇼핑몰이 해요"
+# 12/18 v9: 시소몰·숙박 같은 '제휴 상품'은 결제 금액의 30%까지만 시소로, 나머지는 원화(등록 카드, 모의)로 낸다.
+# 시소는 골목 가게 페이백에서 나온 돈이라, 온라인·숙박 판매자에게 시소만 받게 하지 않고 원화 매출을 함께 보장한다.
+PARTNER_SISO_BP = 3_000
+MALL_RULE = "하루 수량 한정 · 1인 하루 1개(같은 상품) · 가격의 30%까지 시소, 나머지는 등록 카드 · 배송은 입점 쇼핑몰이 해요"
+
+
+def siso_cap(price: int, bp: int = PARTNER_SISO_BP) -> int:
+    """가격 중 시소로 낼 수 있는 최대치(10시소 단위 버림)."""
+    return price * bp // 10_000 // 10 * 10
+
+
+def split_partner(session: Session, user: User, price: int, want: int | None = None) -> dict:
+    """제휴 상품 결제 나누기: 시소(상한 30%·잔액 안에서) + 카드(나머지)."""
+    cap = siso_cap(price)
+    avail = sp.available(session, user)
+    siso = min(cap, avail) if want is None else max(0, min(int(want), cap, avail))
+    card_amt = price - siso
+    card = sp.default_card(session, user.id)
+    if card_amt > 0 and not card:
+        raise sv.SisoError("나머지 금액을 낼 결제 카드가 없어요. 월렛 '내 카드'에서 등록해 주세요.")
+    return dict(price=price, cap=cap, siso=siso, card=card_amt, card_label=sp.card_label(card) if card else "")
 
 
 def mall_item(key: str) -> dict | None:
@@ -256,7 +309,7 @@ def mall_items(session: Session, user: User | None, now: datetime | None = None)
     for m in MALL_ITEMS:
         sold = sum(1 for o in today if o.item_key == m["key"])
         mine = next((o for o in today if o.item_key == m["key"] and user and o.user_id == user.id), None)
-        out.append(dict(m, sold=sold, left=max(0, m["stock"] - sold), mine=mine,
+        out.append(dict(m, sold=sold, left=max(0, m["stock"] - sold), mine=mine, cap=siso_cap(m["price"]),
                         off=round((1 - m["price"] / m["list_price"]) * 100)))
     return out
 
@@ -271,16 +324,17 @@ def buy_mall(session: Session, user: User, key: str, now: datetime | None = None
         raise sv.SisoError("오늘 이 상품은 이미 샀어요. 월렛 '시소몰 주문'에서 볼 수 있어요.")
     if row["left"] <= 0:
         raise sv.SisoError("오늘 준비한 수량이 다 나갔어요.")
-    if sp.available(session, user) < m["price"]:
-        raise sv.SisoError(f"시소가 모자라요. {m['price']:,}시소가 필요해요.")
+    pay = split_partner(session, user, m["price"])
     o = MallOrder(user_id=user.id, item_key=key, title=m["title"], seller=m["seller"], price=m["price"],
-                  list_price=m["list_price"], fee=m["price"] * MALL_FEE_BP // 10_000, created_at=now)
-    user.balance -= m["price"]
-    session.add_all([o, user, Ledger(user_id=user.id, kind="mall", amount=-m["price"], at=now,
-                                     memo=f"시소몰 · {m['title']}")])
+                  list_price=m["list_price"], fee=m["price"] * MALL_FEE_BP // 10_000, created_at=now,
+                  siso=pay["siso"], card=pay["card"], card_label=pay["card_label"])
+    user.balance -= pay["siso"]
+    session.add_all([o, user])
+    if pay["siso"]:
+        session.add(Ledger(user_id=user.id, kind="mall", amount=-pay["siso"], at=now, memo=f"시소몰 · {m['title']}"))
     session.commit()
     session.refresh(o)
-    sv.log_step(session, user.id, "mall", f"{m['title']} · {m['price']}시소")
+    sv.log_step(session, user.id, "mall", f"{m['title']} · {m['price']:,}원(시소 {pay['siso']:,} + 카드 {pay['card']:,})")
     return o
 
 
@@ -384,7 +438,8 @@ def revenue(session: Session, now: datetime | None = None) -> dict:
     by_plan = {k: sum(1 for s in stores if (s.plan or "basic") == k) for k in PLANS}
     monthly = sum(PLANS[k]["monthly"] * n for k, n in by_plan.items())
     mall = session.exec(select(MallOrder)).all()
-    return dict(deal_siso=deal_siso, deal_count=len(session.exec(select(HotdealVoucher.id)).all()),
+    from app import stay as st  # 순환 import 피하기(stay 가 growth 를 쓴다)
+    return dict(**st.revenue(session), deal_siso=deal_siso, deal_count=len(session.exec(select(HotdealVoucher.id)).all()),
                 mall_count=len(mall), mall_sales=sum(o.price for o in mall), mall_fee=sum(o.fee for o in mall),
                 mall_fee_bp=MALL_FEE_BP,
                 sponsor_daily=SPONSOR_DAILY * len(sponsor), sponsor_n=len(sponsor),
@@ -401,8 +456,48 @@ def regions(rows: list[dict]) -> list[dict]:
         by.setdefault(r["alley"], []).append(r)
     out = []
     for name, rs in by.items():
-        out.append(dict(name=name, n=len(rs), avg_bp=round(sum(r["rate_bp"] for r in rs) / len(rs)),
+        n = len(rs)
+        avg = lambda k: sum(r.get(k, 0) for r in rs) / n  # noqa: E731
+        basis = dict(base_bp=round(avg("base_bp")), low_bp=round(avg("low_bp")), after_bp=round(avg("after_bp")),
+                     promo_bp=round(avg("promo_bp")), a=round(avg("a"), 2), b=round(avg("b"), 2), c=round(avg("c"), 2),
+                     s=round(avg("s"), 2), franchise=sum(1 for r in rs if r.get("franchise")))
+        out.append(dict(basis, name=name, n=len(rs), avg_bp=round(sum(r["rate_bp"] for r in rs) / len(rs)),
                         max_bp=max(r["rate_bp"] for r in rs), best_bp=max(r["best_bp"] for r in rs),
                         lat=sum(r["lat"] for r in rs) / len(rs), lng=sum(r["lng"] for r in rs) / len(rs),
                         cats=sorted({r["category"] for r in rs}), ids=[r["id"] for r in rs]))
     return sorted(out, key=lambda x: (-x["avg_bp"], x["name"]))
+
+
+# ── 6. 시소 쓰기·모으기 분류(12/18 v9) ─────────────────────────────
+# 기능이 늘어(핫딜·시소몰·숙박) 복잡해지지 않게, 쓰는 곳을 '어디서·무엇을'과 '시소로 낼 수 있는 몫'으로 4갈래로 묶는다.
+USE_GROUPS = [
+    dict(key="store", title="가게에서 결제", icon="shop", where="제휴 골목 가게 카운터",
+         rule="시소 먼저 · 모자라면 등록 카드", items=[
+             dict(href="/pay", icon="scan", name="시소 페이", desc="결제 바코드를 카운터에 보여 주면 끝", tag="시소 100%"),
+             dict(href="/wallet#coupons", icon="receipt", name="가게 쿠폰", desc="가게 이름이 적힌 시소 쿠폰을 미리 만들기", tag="시소 100%"),
+         ]),
+    dict(key="deal", title="할인 상품 사기", icon="tag", where="SISO가 특가를 붙인 상품",
+         rule="핫딜은 시소로 · 시소몰은 30%까지 시소", items=[
+             dict(href="/app/hotdeal", icon="tag", name="시소 핫딜", desc="골목 가게 메뉴 · 정가 구간별 최대 40% 할인", tag="시소 100%"),
+             dict(href="/app/mall", icon="bag", name="시소몰 특가", desc="입점 온라인몰 특가 · 집으로 배송", tag="시소 30%까지"),
+         ]),
+    dict(key="book", title="예약하기", icon="calendar", where="날짜를 정해 두고 쓰는 곳",
+         rule="숙박은 30%까지 시소 · 가게 예약은 페이백 가산", items=[
+             dict(href="/app/stay", icon="bed", name="숙박 예약", desc="행사·골목 근처에서 묵기 · 늦은 체크인", tag="시소 30%까지"),
+             dict(href="/app/map", icon="calendar", name="가게 예약", desc="예약하고 가면 페이백 +0.5%p", tag="+0.5%p"),
+         ]),
+    dict(key="move", title="집까지 이동", icon="car", where="서울 안 이동",
+         rule="시소 먼저 · 모자라면 등록 카드", items=[
+             dict(href="/taxi", icon="car", name="SISO 제휴 택시", desc="서울 택시 · 출발·도착이 서울 안", tag="시소 100%"),
+             dict(href="/bike", icon="bike", name="따릉이", desc="대여소에서 바로 타고 반납하면 결제", tag="시소 100%"),
+         ]),
+]
+USE_PATHS = ("/app/use", "/pay", "/app/hotdeal", "/app/mall", "/app/stay", "/taxi", "/bike")
+
+EARN_ITEMS = [
+    dict(href="/verify", icon="scan", name="관람 QR 인증", desc="행사장 QR · 첫 관람 +500시소 · 끝난 뒤 2시간 페이백 +2%p"),
+    dict(href="/receipt", icon="receipt", name="영수증 인증", desc="제휴 가게 결제 영수증 · 지금 페이백률만큼 시소"),
+    dict(href="/app/spots", icon="moon", name="야경명소 방문", desc="현장 QR과 위치로 인증 · 명소당 +500시소(하루 2곳)"),
+    dict(href="/app/events", icon="star", name="오늘 서울 행사", desc="서울 문화행사 정보로 관람 인증할 행사 찾기"),
+]
+EARN_PATHS = ("/app/earn", "/verify", "/receipt", "/app/spots", "/spot", "/app/events", "/app/promo")

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}숙박 예약{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/app/use#book">{{ icon("back", 17) }} 시소 쓰기</a>
+<section class="card mall-hero stay-hero">
+  <span class="pill" style="background:rgba(255,255,255,.2);color:#fff">예약하기 · 숙박</span>
+  <h1>늦게까지 놀고, 근처에서 묵기</h1>
+  <div class="muted keep">행사·골목·야경명소 가까운 숙소를 시소로 예약해요. 시소는 요금의 30%까지, 나머지는 등록 카드로 내요.</div>
+  <div class="row" style="margin-top:12px"><span>쓸 수 있는 시소 <b style="font-size:20px">{{ avail|won }}</b></span><a class="text-link" style="color:#fff" href="/wallet#stays">내 예약 {{ icon("chevron", 16) }}</a></div>
+</section>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<form class="chips stay-days" method="get" action="/app/stay" role="group" aria-label="체크인 날짜">
+  {% for i in range(4) %}{% set dd = today + td(days=i) %}
+  <button class="fchip{{ ' on' if dd == day }}" name="day" value="{{ dd.isoformat() }}">{{ '오늘 밤' if i == 0 else '내일' if i == 1 else dd.month ~ '.' ~ dd.day }}</button>
+  {% endfor %}
+</form>
+<div class="stay-list">
+{% for s in stays %}
+  <a class="card stay-card" href="/app/stay/{{ s.key }}?day={{ day.isoformat() }}">
+    <div class="stay-thumb" aria-hidden="true">{{ s.emoji }}</div>
+    <div class="stay-body">
+      <div class="muted" style="font-size:12px">{{ s.kind }} · {{ s.area }}</div>
+      <h3>{{ s.name }}</h3>
+      <div class="muted stay-near">{{ icon("pin", 13) }} {{ s.near }}</div>
+      <div class="stay-tags">{% for t in s.tags %}<span class="chip">{{ t }}</span>{% endfor %}</div>
+      <div class="stay-price"><b>{{ s.price|won }}원</b><span class="muted">/ 1박 · {{ s.room }}</span></div>
+      <div class="stay-split">시소 최대 <b>{{ s.cap|won }}</b> + 카드 {{ (s.price - s.cap)|won }}원 <span class="muted">· {{ '남은 방 ' ~ s.left ~ '개' if s.left else '이 날은 만실' }}</span></div>
+    </div>
+  </a>
+{% endfor %}
+</div>
+<div class="card muted keep" style="font-size:13px;margin-top:12px">
+  <b style="color:var(--ink)">이렇게 써요</b><br>{{ rule }}.
+</div>
+{% endblock %}

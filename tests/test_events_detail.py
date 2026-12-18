@@ -38,8 +38,6 @@ def test_home_today_events_open_detail(client):  # noqa: F811
 
 
 def test_climate_short_pass_labels(client):  # noqa: F811
+    """12/18 v9: 시소로 교통카드·기후동행카드를 충전하는 기능은 뺐다(기후동행카드 단기권 안내 한 줄만)."""
     page = client.get("/wallet").text
-    assert "1·2·3·5·7일권, 여행객·단기 방문자용, 서울 지하철·버스" in page
-    assert "따릉이는 포함되지 않아요" in page and "서울시 교통 누리집 기후동행카드 FAQ" in page
-    btns = re.findall(r'value="(climate\d)"[^>]*>(.*?)</button>', page, re.S)
-    assert len(btns) == 5 and all("가안" not in t for k, t in btns)  # 화면에는 가안 표시를 두지 않는다
+    assert not re.findall(r'value="(climate\d)"', page) and "기후동행카드 단기권(1~7일권)" in page

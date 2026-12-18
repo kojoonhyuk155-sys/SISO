@@ -54,6 +54,10 @@ def card_of(session: Session, user_id: int) -> TransitCard | None:
 
 
 def register_card(session: Session, user: User, card_type: str, nickname: str, last4: str) -> TransitCard:
+    raise SisoError(REMOVED_MSG)
+
+
+def _register_card_old(session: Session, user: User, card_type: str, nickname: str, last4: str) -> TransitCard:
     if card_type not in CARD_TYPES:
         raise SisoError("카드 종류를 골라 주세요.")
     digits = "".join(ch for ch in last4 if ch.isdigit())
@@ -71,6 +75,10 @@ def register_card(session: Session, user: User, card_type: str, nickname: str, l
 
 
 def set_auto_pay(session: Session, user: User, on: bool) -> TransitCard:
+    raise SisoError(REMOVED_MSG)
+
+
+def _set_auto_pay_old(session: Session, user: User, on: bool) -> TransitCard:
     card = card_of(session, user.id)
     if not card:
         raise SisoError("교통카드를 먼저 등록해 주세요.")
@@ -80,10 +88,17 @@ def set_auto_pay(session: Session, user: User, on: bool) -> TransitCard:
     return card
 
 
+# 12/18 v9: 시소로 교통카드를 충전·자동 차감하는 기능은 뺐다(지하철·버스는 기후동행카드 단기권이 같은 역할).
+# 시소로 내는 이동은 SISO 제휴 택시와 따릉이만 남긴다.
+REMOVED_MSG = "시소로 교통카드를 충전·차감하는 기능은 없어졌어요. 지하철·버스는 기후동행카드 단기권을 써 주세요."
+PAY_KEYS = ("bike1", "bike2")
+
+
 def pay(session: Session, user: User, key: str, now: datetime | None = None) -> tuple[Ledger, str]:
-    """시소로 교통 결제(모의). 따릉이·기후동행 단기권은 모의 이용권 번호를 돌려준다.
-    지하철·버스는 등록한 교통카드의 자동 차감이 켜져 있어야 한다(탑승은 /ops에서 발생)."""
+    """시소로 따릉이 일일권 결제(모의). 모의 이용권 번호를 돌려준다."""
     now = now or datetime.now()
+    if key in FARES and key not in PAY_KEYS:
+        raise SisoError(REMOVED_MSG)
     if key not in FARES:
         raise SisoError("결제할 교통수단을 골라 주세요.")
     name, amount = FARES[key]

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}시소 쓰기{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="page-heading"><h1>시소 쓰기</h1><span class="heading-meta">1시소 = 1원</span></div>
+<section class="card balance-card use-balance">
+  <div>
+    <h2 class="heading-meta">{{ icon("wallet", 18) }} 쓸 수 있는 시소</h2>
+    <div class="balance-amount">{{ avail|won }} <span>시소</span></div>
+    <div class="muted">{% if card %}모자란 몫은 {{ card_label(card) }}{% else %}결제 카드 없음 · 월렛에서 등록{% endif %}</div>
+  </div>
+  <a class="text-link" href="/wallet">월렛 · 내 쿠폰·주문·예약 {{ icon("chevron", 16) }}</a>
+</section>
+<div class="use-why muted">쓰는 곳을 <b>어디서 쓰는지</b>와 <b>시소로 낼 수 있는 몫</b>으로 4갈래로 나눴어요.</div>
+<div class="use-groups">
+{% for g in groups %}
+<section class="card use-group" id="{{ g.key }}" aria-labelledby="ug-{{ g.key }}">
+  <div class="use-head">
+    <span class="use-num">{{ loop.index }}</span>
+    <div><h2 id="ug-{{ g.key }}">{{ g.title }}</h2><div class="muted">{{ g.where }}</div></div>
+  </div>
+  <div class="use-rule">{{ icon("coin", 15) }} {{ g.rule }}</div>
+  <div class="use-items">
+  {% for it in g["items"] %}
+    <a class="use-item" href="{{ it.href }}">
+      <span class="quick-icon">{{ icon(it.icon, 21) }}</span>
+      <span class="use-txt"><b>{{ it.name }}</b><span class="muted">{{ it.desc }}</span></span>
+      <span class="use-tag">{{ it.tag }}</span>
+    </a>
+  {% endfor %}
+  </div>
+</section>
+{% endfor %}
+</div>
+<section class="card use-note">
+  <b>왜 몫이 다른가요?</b>
+  <ul>
+    <li><b>골목 가게·이동</b>은 시소를 다 쓸 수 있어요. 시소가 다시 골목 가게 매출로 돌아가요.</li>
+    <li><b>시소 핫딜</b>은 가게 메뉴를 정가 구간별 최대 할인율(2천~5천 원 40→35%, 5천~1만 원 35→30%, 1만~1만5천 원 30→25%)만큼 싸게, 시소로 사요.</li>
+    <li><b>시소몰·숙박</b>은 바깥 판매자 상품이라 시소는 {{ (share / 100)|int }}%까지, 나머지는 원화(카드)로 내요. 판매자는 원화 매출을 지키고, SISO는 판매 수수료를 받아요.</li>
+  </ul>
+</section>
+{% endblock %}

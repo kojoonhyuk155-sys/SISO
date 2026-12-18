@@ -90,10 +90,6 @@
         <button class="btn secondary" name="action" value="receipt">만들기</button>
       </div>
       <div class="grid2" style="grid-template-columns:2fr auto;margin-top:10px;align-items:end">
-        <div><label for="sr">교통 탑승 발생 (등록 카드 자동 차감)</label><select name="ride" id="sr"><option value="subway">지하철 1,550</option><option value="bus">시내버스 1,500</option></select></div>
-        <button class="btn secondary" name="action" value="ride">탑승</button>
-      </div>
-      <div class="grid2" style="grid-template-columns:2fr auto;margin-top:10px;align-items:end">
         <div><label for="sl">DDP 혼잡도 (지금 {{ level }})</label><select name="level" id="sl">{% for l in levels %}<option {{ 'selected' if l == level }}>{{ l }}</option>{% endfor %}</select></div>
         <button class="btn secondary" name="action" value="congestion">바꾸기</button>
       </div>

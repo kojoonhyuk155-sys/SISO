@@ -14,10 +14,12 @@
   <nav class="nav" aria-label="이용자 메뉴">
     {{ nav_link("/customer", "홈", "home", path in ("/", "/app", "/customer") or path.startswith("/store")) }}
     {{ nav_link("/app/map", "지도", "map", path.startswith("/app/map") or path.startswith("/map")) }}
-    {{ nav_link("/app/events", "이벤트", "star", path.startswith("/app/events") or path.startswith("/app/hotdeal") or path.startswith("/app/promo")) }}
-    {{ nav_link("/verify", "인증", "scan", path.startswith("/verify") or path.startswith("/receipt")) }}
+    {% set earn_on = path.startswith("/app/earn") or path.startswith("/verify") or path.startswith("/receipt") or path.startswith("/app/events") or path.startswith("/app/promo") or path.startswith("/app/spots") or path.startswith("/spot") %}
+    {% set use_on = path.startswith("/app/use") or path.startswith("/pay") or path.startswith("/app/hotdeal") or path.startswith("/app/mall") or path.startswith("/app/stay") or path.startswith("/taxi") or path.startswith("/bike") %}
+    {{ nav_link("/app/earn", "모으기", "coin", earn_on) }}
+    {{ nav_link("/app/use", "쓰기", "bag", use_on) }}
     {{ nav_link("/wallet", "월렛", "wallet", path.startswith("/wallet")) }}
-    {{ nav_link("/app/me", "마이", "user", path.startswith("/app/me") or path.startswith("/app/spots")) }}
+    {{ nav_link("/app/me", "마이", "user", path.startswith("/app/me")) }}
   </nav>
 </div>
 {% endif %}

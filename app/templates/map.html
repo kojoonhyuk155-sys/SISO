@@ -40,23 +40,35 @@
             <span class="rate">{{ g.avg_bp|pct }}</span>
             <span class="rbar"><i style="width:{{ (g.avg_bp / top_bp * 100)|round|int }}%;background:{{ rcolor(g.avg_bp) }}"></i></span>
             <span class="muted" style="grid-column:1/-1;font-size:12px">가게 중 최고 {{ g.max_bp|pct }} · 예약·크루·리뷰까지 최대 {{ g.best_bp|pct }}</span>
+            <span class="reg-why" style="grid-column:1/-1">근거 · 기본 {{ g.base_bp|pct }} + 한산 가산 {{ g.low_bp|pct }}p{% if g.after_bp %} + 애프터 {{ g.after_bp|pct }}p{% endif %}{% if g.promo_bp %} + 가게 가산 {{ g.promo_bp|pct }}p{% endif %} <span class="muted">(한산 점수 S {{ '%.2f'|format(g.s) }} = 매출 A {{ '%.2f'|format(g.a) }} · 혼잡 B {{ '%.2f'|format(g.b) }} · 빈자리 C {{ '%.2f'|format(g.c) }})</span></span>
           </button>
           {% endfor %}
         </div>
       </div>
       <div id="regOne" hidden>
         <div class="reg-head"><span><b id="regName"></b> <span class="muted" id="regMeta"></span></span><button type="button" class="btn ghost small" id="regBack" style="width:auto">← 전체 지역</button></div>
+        <div class="reg-basis" id="regBasis"></div>
         <div class="list reg-stores" id="regStores">
           {% for r in rows %}
           <a class="item" href="/store/{{ r.id }}" data-reg="{{ r.alley }}" data-id="{{ r.id }}" hidden>
             <span class="quick-icon">{{ icon("shop", 19) }}</span>
-            <div><b>{{ r.name }}</b>{% if r.id in deal_stores %}<span class="deal-dot">핫딜</span>{% endif %}<div class="muted">{{ r.category }}{% if r.franchise %} · 프랜차이즈{% endif %} · 행사장 {{ r.dist_m }}m</div></div>
+            <div><b>{{ r.name }}</b>{% if r.id in deal_stores %}<span class="deal-dot">핫딜</span>{% endif %}<div class="muted">{{ r.category }}{% if r.franchise %} · 프랜차이즈{% endif %} · 행사장 {{ r.dist_m }}m</div><div class="reg-why">기본 {{ r.base_bp|pct }} + 한산 {{ r.low_bp|pct }}p{% if r.after_bp %} + 애프터 {{ r.after_bp|pct }}p{% endif %}{% if r.promo_bp %} + 가게 {{ r.promo_bp|pct }}p{% endif %} <span class="muted">· S {{ '%.2f'|format(r.s) }}</span></div></div>
             <div class="rate-col"><div class="rate">{{ r.rate_bp|pct }}</div>{% if r.best_bp > r.rate_bp %}<div class="muted">최대 {{ r.best_bp|pct }}</div>{% endif %}</div>
           </a>
           {% endfor %}
         </div>
       </div>
-      <div class="muted" style="font-size:12px;margin-top:10px">지금 페이백률 = 기본 + 한산할수록 붙는 저수요 가산(예약·크루·리뷰 조건 제외) · DDP 혼잡도 '{{ level }}' ({{ source }})</div>
+      <details class="rate-why" style="margin-top:10px">
+        <summary>지금 페이백률은 이렇게 정해져요</summary>
+        <div class="rate-why-f"><b>지금 페이백률</b> = 기본(개인 2% · 프랜차이즈 1.5%) + <b>한산 가산 3%p × S</b> (+ 관람 인증 뒤 2시간 애프터 +2%p) · 상한 6.5%(애프터 8.5%)</div>
+        <div class="rate-why-f"><b>S(한산 점수, 0~1)</b> = 0.5×A + 0.3×B + 0.2×C</div>
+        <ul>
+          <li><b>A 야간 매출</b>: 분기 야간 매출이 낮을수록 1에 가까워요 · 서울시 상권분석서비스 추정매출</li>
+          <li><b>B 지금 혼잡도</b>: 여유 1 · 보통 0.67 · 약간 붐빔 0.33 · 붐빔 0 · 서울 실시간 도시데이터(DDP 반경 500m, 밖은 0.5) · 지금 '{{ level }}' ({{ source }})</li>
+          <li><b>C 빈자리</b>: 1 − 예약÷좌석 (예약 자료가 없으면 사장님이 넣은 빈자리)</li>
+        </ul>
+        <div class="muted" style="font-size:12px">예약·4인 크루·리뷰는 각각 +0.5%p 더 붙어요(가게가 켠 경우). 비율과 가중치는 시범 운영에서 조정해요.</div>
+      </details>
     </div>
   </section>
 </div>
@@ -141,6 +153,11 @@
     if (g) {
       document.getElementById('regName').textContent = g.name;
       document.getElementById('regMeta').textContent = `${g.n}곳 · 평균 ${pct(g.avg_bp)} · 최고 ${pct(g.max_bp)}`;
+      const lv = (b) => b >= 0.99 ? '여유' : b >= 0.6 ? '보통' : b >= 0.3 ? '약간 붐빔' : '붐빔';
+      document.getElementById('regBasis').innerHTML = `<b>${g.name} 평균 ${pct(g.avg_bp)}의 근거</b>
+        <div class="rb-sum">기본 ${pct(g.base_bp)} + 한산 가산 ${pct(g.low_bp)}p${g.after_bp ? ' + 애프터 ' + pct(g.after_bp) + 'p' : ''}${g.promo_bp ? ' + 가게 가산 ' + pct(g.promo_bp) + 'p' : ''}</div>
+        <div class="rb-grid"><span><i>A 야간 매출</i><b>${g.a.toFixed(2)}</b><small>상권분석서비스</small></span><span><i>B 혼잡도</i><b>${g.b.toFixed(2)}</b><small>실시간 도시데이터</small></span><span><i>C 빈자리</i><b>${g.c.toFixed(2)}</b><small>예약÷좌석</small></span><span><i>S 한산 점수</i><b>${g.s.toFixed(2)}</b><small>0.5A+0.3B+0.2C</small></span></div>
+        <div class="muted" style="font-size:12px">한산 가산 = 3%p × S · 가게별 값은 아래 목록과 가게 상세에서 볼 수 있어요</div>`;
       document.getElementById('rTitle').textContent = g.name + ' 가게';
     } else document.getElementById('rTitle').textContent = '지역별 페이백';
     if (api) {
@@ -163,7 +180,7 @@
     m.pin([ev.lat, ev.lng], '#1E2A4A', 'venue', '').pop(`<b>${ev.name}</b><br>행사장 · 반경 1km 안이 애프터 대상`);
     const g = m.group(true);
     rows.forEach((r) => { tags[r.id] = m.tag([r.lat, r.lng], color(r.rate_bp), pct(r.rate_bp), r.rate_bp >= 450, g)
-      .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)}<br>4만 원 쓰면 약 ${r.example_siso.toLocaleString('ko-KR')}시소<br><a href="/store/${r.id}">자세히 보기 ›</a>`)
+      .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)} = 기본 ${pct(r.base_bp)} + 한산 ${pct(r.low_bp)}p${r.after_bp ? ' + 애프터 ' + pct(r.after_bp) + 'p' : ''}<br><span style="color:#667085">S ${r.s.toFixed(2)} (매출 ${r.a.toFixed(2)} · 혼잡 ${r.b.toFixed(2)} · 빈자리 ${r.c.toFixed(2)})</span><br>4만 원 쓰면 약 ${r.example_siso.toLocaleString('ko-KR')}시소<br><a href="/store/${r.id}">근거 자세히 보기 ›</a>`)
       .click(() => { if (sel !== r.alley) pick(r.alley); }); });
     spotG = m.group(true);
     spots.forEach((s) => m.pin([s.lat, s.lng], doneSpots.has(s.id) ? '#98A2B3' : '#F59F00', 'spot', '', spotG)

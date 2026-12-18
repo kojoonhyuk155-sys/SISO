@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}시소 모으기{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="page-heading"><h1>시소 모으기</h1><span class="heading-meta">이번 달 +{{ summary.month_earned|won }}</span></div>
+{% if after_left %}<div class="alert ok">{{ event.name }} 관람 인증 중 · 애프터 타임 남은 시간 {{ after_left|remain }} · 근처 제휴점 페이백 +2%p</div>{% endif %}
+<div class="use-why muted">밤 행사를 보고, 골목 가게에서 쓰고, 야경명소를 걸으면 시소가 쌓여요.</div>
+<section class="card use-group">
+  <div class="use-items">
+  {% for it in items %}
+    <a class="use-item" href="{{ it.href }}">
+      <span class="quick-icon">{{ icon(it.icon, 21) }}</span>
+      <span class="use-txt"><b>{{ it.name }}</b><span class="muted">{{ it.desc }}</span></span>
+      <span class="use-go">{{ icon("chevron", 16) }}</span>
+    </a>
+  {% endfor %}
+  </div>
+</section>
+<a class="btn secondary" href="/app/use">모은 시소 쓰러 가기 {{ icon("arrow", 17) }}</a>
+{% endblock %}

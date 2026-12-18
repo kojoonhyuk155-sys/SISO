@@ -5,11 +5,18 @@
 <section class="card hd-hero">
   <div class="row"><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">SISO 핫딜</span>{% if ends %}<span class="hd-timer">{{ icon("clock", 15) }} <span id="hdTimer" data-left="{{ ends.total_seconds()|int }}">{{ ends|remain }}</span></span>{% endif %}</div>
   <h1>모은 시소로 오늘만 핫딜</h1>
-  <div class="muted keep">골목 가게 음료·안주·사이드를 정가의 15~25%만큼의 시소로. 영수증 리뷰 이벤트처럼 가볍게, 대신 리뷰 조건 없이.</div>
+  <div class="muted keep">골목 가게 음료·안주·사이드를 정가 구간별 최대 할인율만큼 싸게, 모은 시소로 사요.</div>
   <div class="row" style="margin-top:12px"><span>내가 쓸 수 있는 시소 <b style="font-size:20px">{{ avail|won }}</b></span><a class="text-link" style="color:#fff" href="/wallet#hotdeals">내 핫딜 쿠폰 {{ icon("chevron", 16) }}</a></div>
 </section>
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<section class="card hd-bands" aria-labelledby="hdBandT">
+  <div class="row"><b id="hdBandT">정가 구간별 최대 할인율</b><span class="muted" style="font-size:12px">구간 안에서는 정가가 오를수록 조금씩 낮아져요</span></div>
+  <table class="hd-band-t">
+    <tr><th>구간</th><th>정가</th><th>최대 할인율</th></tr>
+    {% for a, b, oa, ob in bands %}<tr><td>{{ loop.index }}구간</td><td>{{ a|won }} → {{ b|won }}원</td><td><b>{{ (oa / 100)|int }}% → {{ (ob / 100)|int }}%</b></td></tr>{% endfor %}
+  </table>
+</section>
 <div class="chips" role="group" aria-label="핫딜 종류" style="margin:4px 0 10px">
   <a class="fchip{{ ' on' if not kind }}" href="/app/hotdeal">전체</a>
   {% for k in kinds %}<a class="fchip{{ ' on' if kind == k }}" href="/app/hotdeal?kind={{ k }}">{{ k }}</a>{% endfor %}
@@ -22,6 +29,7 @@
       <h3>{{ d.title }}</h3>
       <div class="muted"><a href="/store/{{ d.store_id }}">{{ d.store_name }}</a> · {{ d.alley }}</div>
       <div class="hd-price"><span class="off">{{ d.off }}%↓</span><b>{{ d.siso|won }}시소</b><s>{{ d.list_price|won }}원</s></div>
+      <div class="muted" style="font-size:12px;margin:-2px 0 6px">정가 {{ d.list_price|won }}원 구간 최대 {{ (d.max_off_bp / 100)|round(1) }}% 할인 적용</div>
       <div class="hd-stock" aria-label="오늘 {{ d.stock }}장 중 {{ d.sold }}장 나감"><i style="width:{{ (d.sold / d.stock * 100)|round|int }}%"></i></div>
       <div class="row muted" style="font-size:12px;margin:0 0 8px"><span>{{ '오늘 마감' if not d.left else '오늘 ' ~ d.left ~ '장 남음' }}</span><span>하루 {{ d.stock }}장</span></div>
       {% if d.mine %}

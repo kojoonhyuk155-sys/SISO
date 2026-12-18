@@ -63,7 +63,7 @@ def test_hotdeal_buy_use_and_siso_revenue(local):  # noqa: F811
     _give(client, 5000)
     r = client.post("/app/hotdeal/hd-01/buy", follow_redirects=False)
     assert r.headers["location"].startswith("/wallet/hotdeal/")
-    assert _me(client).balance == 5000 - 900
+    assert _me(client).balance == 5000 - 2540  # 12/18 v9: 정가 4,000원 → 최대 36.7% 할인 → 2,540시소
     v = client.get(r.headers["location"]).text
     assert "아메리카노 1잔" in v and "직원 확인" in v
     again = client.post("/app/hotdeal/hd-01/buy", follow_redirects=False)
@@ -71,7 +71,7 @@ def test_hotdeal_buy_use_and_siso_revenue(local):  # noqa: F811
     assert "핫딜 쿠폰" in client.get("/wallet").text
     with Session(client.engine) as s:
         hv = s.exec(select(HotdealVoucher)).one()
-        assert s.exec(select(Ledger).where(Ledger.kind == "hotdeal")).one().amount == -900
+        assert s.exec(select(Ledger).where(Ledger.kind == "hotdeal")).one().amount == -2540
         code, store_id = hv.code, hv.store_id
     # 사장님 화면에서 번호로 사용 처리
     o = client.get(f"/owner?store={store_id}").text
@@ -81,7 +81,7 @@ def test_hotdeal_buy_use_and_siso_revenue(local):  # noqa: F811
         assert s.exec(select(HotdealVoucher)).one().status == "used"
     # 운영: 핫딜 시소가 SISO 수익
     p = client.get("/ops?tab=perf").text
-    assert "SISO 수익" in p and "시소 핫딜 판매 (1장)" in p and "900원" in p
+    assert "SISO 수익" in p and "시소 핫딜 판매 (1장)" in p and "2,540원" in p
 
 
 def test_owner_plans_with_basis(client):  # noqa: F811
