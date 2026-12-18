@@ -4,12 +4,12 @@ from tests.test_flow import client  # noqa: F401
 
 
 def test_rate_tier_thresholds():
-    assert pb.rate_tier(250, False)["label"] == "기본"        # 개인 2% + 0.5%p
-    assert pb.rate_tier(300, False)["label"] == "좋음"        # +1%p
-    assert pb.rate_tier(400, False)["label"] == "아주 좋음"   # +2%p
-    assert pb.rate_tier(350, True)["label"] == "아주 좋음"    # 프랜차이즈 1.5% + 2%p
-    t = pb.rate_tier(600, False, after_bp=200)               # 애프터는 등급에서 빼고 태그로
+    assert pb.rate_tier(500, False)["label"] == "기본"        # 기본 4% + 1%p
+    assert pb.rate_tier(550, False)["label"] == "좋음"        # +1.5%p
+    assert pb.rate_tier(700, False)["label"] == "아주 좋음"   # +3%p
+    t = pb.rate_tier(900, False, after_bp=200)               # 관람 후 가산은 등급에서 빼고 태그로
     assert t["label"] == "아주 좋음" and t["after"] and t["cap_bp"] == pb.CAP_AFTER_BP
+    assert pb.rate_tier(1100, False, after_bp=500)["cap_bp"] == pb.CAP_LINKED_BP
     assert pb.rate_tier(400, False)["example"] == 1600       # 4만 원 × 4%
 
 

@@ -43,7 +43,7 @@ class Store(SQLModel, table=True):
     vacancy: str = "보통"  # 점주 입력 빈자리: 많음·보통·없음
     opt_reservation: bool = False
     opt_crew: bool = False
-    opt_review: bool = False
+    opt_review: bool = False  # v2부터 가산 없음(가게 선택 가산으로 대체)
     monthly_bonus_cap: int = 300_000  # 점포 월 가산 상한(시소), 가안
     promo_bp: int = 0  # 점포가 한산 시간대에 직접 거는 가산(점포 부담), 최대 1.5%p
     promo_from: int = 17  # 직접 가산 시작 시(포함)
@@ -84,6 +84,7 @@ class Receipt(SQLModel, table=True):
     siso: int = 0
     bonus_siso: int = 0
     multi_bonus: int = 0
+    public_siso: Optional[int] = 0  # 적립 중 공공 지원분(1인 월 2.5만 원 한도 계산용)
     base_only_reason: Optional[str] = None
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     decided_at: Optional[NaiveDatetime] = None

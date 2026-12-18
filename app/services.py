@@ -136,7 +136,8 @@ def store_full(store: Store) -> bool:
 
 
 def promo_for(store: Store, at: datetime) -> int:
-    return store.promo_bp if store.promo_bp and store.promo_from <= at.hour < store.promo_to else 0
+    """가게 선택 가산(0~1%p): 가게가 켜 두면 야간 결제 내내 붙는다(v2)."""
+    return max(0, min(pb.PROMO_MAX_BP, store.promo_bp or 0))
 
 
 def active_checkin(session: Session, user_id: int, at: datetime) -> Optional[Checkin]:
@@ -206,8 +207,11 @@ def rate_for_store(session: Session, store: Store, user_id: int, at: datetime,
     checkin = active_checkin(session, user_id, at)
     scores = store_scores(session, store, at, level, all_sales, event_of(session, checkin))
     after = bool(checkin) and scores["in_venue"]
+    from app import rules
+    linked = after and rules.is_linked(session, event_of(session, checkin))
     rate = pb.compute_rate(is_franchise=store.is_franchise, s=scores["s"], actions_used=actions_used,
-                           actions_enabled=enabled_actions(store), after=after, promo_bp=promo_for(store, at))
+                           actions_enabled=enabled_actions(store), after=after, promo_bp=promo_for(store, at),
+                           linked=linked)
     return rate, scores, (checkin if after else None)
 
 
@@ -228,6 +232,15 @@ def store_bonus_in_month(session: Session, store_id: int, at: datetime) -> int:
                and (r.decided_at.year, r.decided_at.month) == (at.year, at.month))
 
 
+def month_usage(session: Session, user_id: int, at: datetime) -> dict:
+    """이번 달 결제 적립(영수증·시소 페이)과 그중 공공 지원분."""
+    rs = [r for r in _approved_like(session) if r.status == "approved" and r.user_id == user_id and r.decided_at
+          and (r.decided_at.year, r.decided_at.month) == (at.year, at.month)]
+    earned, public = sum(r.siso for r in rs), sum(r.public_siso or 0 for r in rs)
+    return dict(earned=earned, public=public, cap=pb.MONTH_USER_CAP, public_cap=pb.MONTH_PUBLIC_CAP,
+                left=max(0, pb.MONTH_USER_CAP - earned), public_left=max(0, pb.MONTH_PUBLIC_CAP - public))
+
+
 def daily_budget(session: Session) -> int:
     return int(get_setting(session, "daily_budget", "300000"))
 
@@ -235,7 +248,10 @@ def daily_budget(session: Session) -> int:
 # ── 영수증 ──────────────────────────────────────────────
 def submit_receipt(session: Session, *, user_id: int, store: Store, amount: int, approval_no: str,
                    paid_at: datetime, photo_path: str | None = None, used_reservation: bool = False,
-                   crew_size: int = 1, wrote_review: bool = False, commit: bool = True) -> Receipt:
+                   crew_size: int = 1, wrote_review: bool = False, commit: bool = True,
+                   pay_method: str = "card") -> Receipt:
+    if pay_method == "voucher":  # 공공 혜택 중복 방지
+        raise SisoError("서울사랑상품권·달빛상품권으로 낸 금액은 적립되지 않아요(이미 공공 할인을 받은 결제예요).")
     approval_no = "".join(ch for ch in approval_no if ch.isalnum())
     if not approval_no:
         raise SisoError("승인번호를 입력해 주세요.")
@@ -282,10 +298,27 @@ def approve_receipt(session: Session, receipt: Receipt, now: datetime | None = N
     budget_left = daily_budget(session) - budget_spent_on(session, now.date())
     cap_left = store.monthly_bonus_cap - store_bonus_in_month(session, store.id, now)
     p = pb.payout(receipt.amount, rate, budget_left, cap_left)
+    # 1인 월 한도: 공공 지원분 2.5만 원까지, 합계 5만 시소까지. 공공 한도를 다 쓰면 가게 부담분만 적립.
+    if p.base_only_reason:
+        store_part = pb.siso_for(receipt.amount, min(pb.STORE_BASE_BP, rate.base_bp))
+    else:
+        store_part = pb.siso_for(receipt.amount, rate.store_bp)
+    public_part = p.siso - store_part
+    used = month_usage(session, user.id, now)
+    public_ok = max(0, min(public_part, pb.MONTH_PUBLIC_CAP - used["public"]))
+    total = max(0, min(store_part + public_ok, pb.MONTH_USER_CAP - used["earned"]))
+    reason = p.base_only_reason
+    if store_part + public_ok > total:
+        reason = f"이번 달 적립 한도 {pb.MONTH_USER_CAP:,}시소에 닿아 {total:,}시소만 적립"
+    elif public_ok < public_part:
+        reason = f"이번 달 공공 지원 한도 {pb.MONTH_PUBLIC_CAP:,}원을 다 써서 가게 부담분 위주로 적립"
+    public_ok = min(public_ok, total)
+    receipt.public_siso = public_ok
+    p = pb.Payout(total, min(p.base_siso, total), max(0, total - min(p.base_siso, total)), reason)
     receipt.siso, receipt.bonus_siso, receipt.base_only_reason = p.siso, p.bonus_siso, p.base_only_reason
     receipt.status, receipt.decided_at = "approved", now
     user.balance += p.siso
-    pct = pb.RateBreakdown.pct(rate.base_bp if p.base_only_reason else rate.total_bp)
+    pct = pb.RateBreakdown.pct(rate.base_bp if p.base_only_reason and "기본" in p.base_only_reason else rate.total_bp)
     session.add(Ledger(user_id=user.id, kind="earn", amount=p.siso, receipt_id=receipt.id, store_id=store.id,
                        memo=f"{store.name} {receipt.amount:,}원 × {pct} 적립", at=now))
     session.add_all([receipt, user])

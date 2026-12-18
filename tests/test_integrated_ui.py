@@ -50,7 +50,7 @@ def test_laptop_phone_frame_view(client):  # noqa: F811
 def test_polish2_user_hints(client):  # noqa: F811
     home = client.get("/").text
     assert 'id="firstGuide"' in home and "4단계면" in home and "siso_guide" in home
-    assert "애프터 미적용" not in home and "관람 QR 인증 · +2%p" in home
+    assert "애프터 미적용" not in home and "관람 QR 인증 · +5%p" in home
     assert 'class="fg-modal"' in home and 'aria-modal="true"' in home  # 12/18 v8: 처음 안내는 모달
     store = client.get("/store/1").text
     assert "오늘 가장 높을 때" in store and 'class="nowrap"' in store

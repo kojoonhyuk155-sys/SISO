@@ -10,6 +10,7 @@ from sqlmodel import Session, SQLModel, select
 
 from app.models import Event, Setting, Store, User
 from app.public import on as public_on
+from app import payback as pb
 
 EVENT = dict(
     name="서울라이트 DDP",
@@ -137,6 +138,7 @@ def seed(session: Session) -> None:
             quarterly_night_sales=quarterly, sales_area=area_name, sales_source=source,
             reservations=res, vacancy=vac,
             opt_reservation=o_res, opt_crew=o_crew, opt_review=o_rev,
+            promo_bp=pb.PROMO_MAX_BP if name in ("시장전집 3", "광장 빈대떡집") else 0,  # 예시 점포: 가게 선택 +1%p
         ))
     for k, v in DEFAULT_SETTINGS.items():
         session.add(Setting(key=k, value=v))

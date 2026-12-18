@@ -94,15 +94,14 @@ def test_owner_dashboard_and_settings(client):  # noqa: F811
     page = client.get("/owner?store=1").text
     for word in ("지금 페이백률", "이 지역 수요", "승인 대기", "이번 달 정산", "페이백률 구성", "오늘 페이백률 흐름", "예약 · 좌석", "이번 달 성과"):
         assert word in page, word
-    # 직접 가산: 점포 부담 상한 5% 안으로 맞춘다(개인 2% + 행동 3개 1.5% → 직접은 1.5%p까지)
-    r = client.post("/owner/store/1", data={"vacancy": "많음", "opt_reservation": "true", "opt_crew": "true",
-                                            "opt_review": "true", "promo_bp": "150", "promo_from": "0",
-                                            "promo_to": "24"}, follow_redirects=False)
+    # 가게 선택 가산: 0~1%p(v2). 1.5%p를 보내도 1%p로 맞춘다
+    r = client.post("/owner/store/1", data={"vacancy": "많음", "opt_crew": "true", "promo_bp": "150"},
+                    follow_redirects=False)
     assert r.status_code == 303
     with Session(client.engine) as s:
-        assert s.get(Store, 1).promo_bp == 150
+        assert s.get(Store, 1).promo_bp == 100
         st = s.get(Store, 2)  # 프랜차이즈 1.5% + 행동 3개 1.5% → 2%p 여유, 직접 1.5%p 그대로
-    assert "직접 가산" in client.get("/owner?store=1").text
+    assert "가게 선택 가산" in client.get("/owner?store=1").text
 
 
 def test_full_seats_pause_low_demand(client):  # noqa: F811
@@ -118,13 +117,15 @@ def test_full_seats_pause_low_demand(client):  # noqa: F811
     assert before > 0 and after["s"] == 0 and after["full"]
 
 
-def test_promo_only_in_window(client):  # noqa: F811
+def test_store_choice_bonus_all_night(client):  # noqa: F811
     from app import services as sv
     with Session(client.engine) as s:
         st = s.get(Store, 1)
         st.promo_bp, st.promo_from, st.promo_to = 100, 17, 19
         assert sv.promo_for(st, datetime(2026, 12, 18, 18, 0)) == 100
-        assert sv.promo_for(st, datetime(2026, 12, 18, 19, 0)) == 0
+        assert sv.promo_for(st, datetime(2026, 12, 18, 23, 0)) == 100  # v2: 켜 두면 야간 내내
+        st.promo_bp = 300
+        assert sv.promo_for(st, datetime(2026, 12, 18, 23, 0)) == 100  # 최대 1%p
 
 
 def test_finance_split_sums_to_paid(client):  # noqa: F811

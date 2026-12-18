@@ -19,9 +19,9 @@
     <div class="home-event-copy" data-hint-end>
       <div class="muted home-event-label"><i></i>{{ '지금은 애프터 타임' if event_ended else '오늘의 행사' }}</div>
       <h2 id="home-event-title">{{ event.name }}</h2>
-      <div class="muted">{% if event_ended %}{{ event.end_at|hm }} 행사 끝 · 관람 인증하면 2시간 동안 페이백 +2%p{% else %}{{ event.end_at|hm }} 종료 예정 · 끝난 뒤 2시간은 페이백 +2%p{% endif %} · 혼잡도 {{ level }}</div>
+      <div class="muted">{% if event_ended %}{{ event.end_at|hm }} 행사 끝 · 관람 인증하면 2시간 동안 페이백 +{{ pb.MAIN_AFTER_BP|pct }}p{% else %}{{ event.end_at|hm }} 종료 예정 · 끝난 뒤 2시간은 페이백 +{{ pb.MAIN_AFTER_BP|pct }}p{% endif %} · 혼잡도 {{ level }}</div>
       <div class="home-event-actions">
-        <a class="btn accent-btn" href="{{ '/app/map' if after_left else '/verify' }}">{{ '혜택 지도 보기' if after_left else '관람 QR 인증 · +2%p' }} {{ icon("arrow", 17) }}</a>
+        <a class="btn accent-btn" href="{{ '/app/map' if after_left else '/verify' }}">{{ '혜택 지도 보기' if after_left else '관람 QR 인증 · +' ~ (pb.MAIN_AFTER_BP|pct) ~ 'p' }} {{ icon("arrow", 17) }}</a>
         {% if after_left %}<span class="heading-meta">{{ icon("clock", 17) }}<b id="countdown" data-end="{{ (now.timestamp() + after_left.total_seconds())|int }}">{{ after_left|remain }}</b></span>{% endif %}
       </div>
     </div>
@@ -58,7 +58,7 @@
 </div>
 {% if after_left %}
 <section class="card home-progress" aria-label="애프터 이벤트 결제 진행">
-  <div class="row"><b>애프터 이벤트 · 다른 매장 2곳 결제</b><span class="pill ok">+2%p 적용 중</span></div>
+  <div class="row"><b>애프터 이벤트 · 다른 매장 2곳 결제</b><span class="pill ok">관람 후 가산 적용 중</span></div>
   <progress max="2" value="{{ [progress.paid, 2]|min }}" aria-label="다른 매장 결제 횟수"></progress>
   <div class="muted">2곳 중 {{ progress.paid }}곳 결제{% if progress.bonus_done %} · 1,000시소 보너스 받음{% else %} · 2곳이면 1,000시소 추가{% endif %}</div>
 </section>

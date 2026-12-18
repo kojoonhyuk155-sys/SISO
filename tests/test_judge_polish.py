@@ -45,7 +45,7 @@ def test_receipt_photo_notice(client, pub):  # noqa: F811
 def test_receipt_confirm_checks_off_by_default(client, pub):  # noqa: F811
     client.get("/customer")
     page = client.post("/receipt/ocr", data={"store_id": "9"}).text
-    assert 'id="r1" >' in page or 'id="r1">' in page
+    assert 'name="pay_method"' in page and "상품권으로 낸 금액은" in page
     assert 'id="r3" >' in page or 'id="r3">' in page
 
 
@@ -154,7 +154,7 @@ def test_edit_list_1217(client):  # noqa: F811
     page = client.get("/store/9").text
     assert "페이백률 분해" not in page and "왜 이 페이백률인가요" not in page
     assert "조건 충족 시 페이백률" in page and 'id="reserve"' in page and 'id="reviews"' in page
-    assert 'aria-controls="resvInfo"' in page and 'id="resvInfo" hidden' in page and "예약 시 +" in page
+    assert 'aria-controls="resvInfo"' in page and 'id="resvInfo" hidden' in page and "인 이상 크루" in page
     assert '<span class="tag">예약 가산' not in page and '<span class="tag">리뷰 가산' not in page
     assert 'id="reviewInfo" hidden' in page and "/static/hints.js" in page
     paid = (_dt.now() - _td(minutes=10)).strftime("%Y-%m-%dT%H:%M")
@@ -164,7 +164,7 @@ def test_edit_list_1217(client):  # noqa: F811
     head, more = res.split('<details class="calc-more">', 1)
     calc = head.split("<h2>계산 내역</h2>", 1)[1]
     assert "결제 금액" in calc and "전체 페이백률" in calc and "받을 시소" in calc and "저수요" not in calc
-    assert "자세히 보기" in more and "저수요 가산" in more and "애프터 이벤트" in more
+    assert "자세히 보기" in more and "한산 가산" in more and "관람 후 가산" in more and "가게 선택 가산" in more
     for u in ("/customer", "/store/9", "/wallet", "/owner?store=9", "/counter?store=9", "/ops", "/"):
         assert "가안" not in client.get(u).text, u
     assert "SISOApp" in client.get("/customer").text  # 앱 안에서는 홈 화면 추가 안내를 건너뜀
@@ -189,9 +189,13 @@ def test_onboarding_cards_match_rates(client):  # noqa: F811
         assert s in home, s
     g = lambda bp: "%g" % (bp / 100)
     ex = pb.EXAMPLE_AMOUNT * pb.BASE_BP['indie'] // 10000
-    for s in (f"{g(pb.BASE_BP['indie'])}%", f"{ex:,}시소", f"최대 +{g(pb.LOW_DEMAND_MAX_BP)}%p", f"+{g(pb.AFTER_BP)}%p",
-              f"각 +{g(pb.ACTION_BP)}%p", f"{g(pb.CAP_AFTER_BP)}%"):
+    assert ex == 1_600  # 재계산 v2: 4만 원 × 기본 4%
+    for s in (f"{g(pb.BASE_BP['indie'])}%", f"{ex:,}시소", f"최대 +{g(pb.LOW_DEMAND_MAX_BP)}%p", f"관람 후 +{g(pb.AFTER_BP)}%p",
+              f"행사 연계 +{g(pb.AFTER_LINKED_BP)}%p", f"4인 크루 +{g(pb.ACTION_BP)}%p", f"0~{g(pb.PROMO_MAX_BP)}%p",
+              f"{g(pb.CAP_LINKED_BP)}%"):
         assert s in home, s
+    for old in ("예약·크루·리뷰", "8.5%", "6.18%"):
+        assert old not in home, old
     for bad in ("가안", "모의", "체험판", "시연"):
         assert bad not in home.split('id="firstGuide"')[1].split("</script>")[0], bad
 

@@ -17,7 +17,7 @@
     {% if event.demo %}<dt>행사</dt><dd>{{ event.venue }} · 행사 ID {{ event.qr_code }}</dd>{% endif %}
     <dt>조건</dt><dd>관람 QR 인증 후 {{ (pb.AFTER_WINDOW.total_seconds() // 3600)|int }}시간 · {% if after.nearest %}행사장에서 가까운 제휴점 {{ after.stores|length }}곳{% else %}행사장 {{ pb.EVENT_RADIUS_M // 1000 }}km 안 제휴점{% endif %}</dd>
     <dt>추천</dt><dd>{% for s in after.stores %}<a href="/store/{{ s.id }}">{{ s.name }}</a> <span class="muted">{{ '%.1fkm'|format(s.dist_m / 1000) if s.dist_m >= 1000 else s.dist_m ~ 'm' }}</span>{{ ' · ' if not loop.last }}{% else %}<span class="muted">가까운 제휴점이 없어요</span>{% endfor %}</dd>
-    <dt>혜택</dt><dd>페이백 +{{ pb.AFTER_BP|pct }}p</dd>
+    <dt>혜택</dt><dd>페이백 +{{ pb.AFTER_BP|pct }}p (행사 연계 행사는 +{{ pb.AFTER_LINKED_BP|pct }}p)</dd>
     <dt>보너스</dt><dd>2곳 이상 결제 시 {{ pb.MULTI_STORE_BONUS|won }}시소</dd>
   </div>
   {% if progress.active %}

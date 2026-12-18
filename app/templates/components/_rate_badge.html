@@ -1,9 +1,9 @@
 {# 페이백률 상태 배지(가안). tier = pb.rate_tier(...) 결과 #}
 {% macro rate_badge(t, bar=true, example=true) %}
-<span class="tier tier-{{ t.cls }}" title="기본률보다 +{{ (t.extra_bp / 100)|round(1) }}%p">{{ t.label }}</span>{% if t.after %} <span class="tier tier-after">애프터</span>{% endif %}
+<span class="tier tier-{{ t.cls }}" title="기본률보다 +{{ (t.extra_bp / 100)|round(1) }}%p">{{ t.label }}</span>{% if t.after %} <span class="tier tier-after">관람 후</span>{% endif %}
 {% if bar %}<span class="tier-bar" role="img" aria-label="상한 {{ (t.cap_bp / 100)|round(1) }}% 중 {{ t.bar }}%"><i class="tier-{{ t.cls }}" style="width:{{ t.bar }}%"></i></span>{% endif %}
 {% if example %}<span class="tier-ex">4만 원 쓰면 약 {{ "{:,}".format(t.example) }}시소</span>{% endif %}
 {% endmacro %}
 {% macro tier_note() %}
-<p class="muted tier-note">상태 기준: 기본률(개인 2%·프랜차이즈 1.5%)보다 +1%p 미만 <b>기본</b>, +1~2%p <b>좋음</b>, +2%p 이상 <b>아주 좋음</b>. 애프터 가산은 따로 표시해요. 막대는 상한(평소 6.5%, 애프터 8.5%) 대비예요.</p>
+<p class="muted tier-note">상태 기준: 기본 {{ pb.BASE_BP['indie']|pct }}보다 +{{ pb.TIER_GOOD_BP|pct }}p 미만 <b>기본</b>, +{{ pb.TIER_GOOD_BP|pct }}~{{ pb.TIER_GREAT_BP|pct }}p <b>좋음</b>, +{{ pb.TIER_GREAT_BP|pct }}p 이상 <b>아주 좋음</b>. 관람 후 가산은 따로 표시해요. 막대는 상한(평소 {{ pb.CAP_NORMAL_BP|pct }}, 관람 후 {{ pb.CAP_AFTER_BP|pct }}, 행사 연계 {{ pb.CAP_LINKED_BP|pct }}) 대비예요.</p>
 {% endmacro %}

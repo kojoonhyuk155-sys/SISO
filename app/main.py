@@ -45,7 +45,7 @@ from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
-from app.models import (BikeRide, Checkin, HotdealVoucher, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide,
+from app.models import (BikeRide, Checkin, Event, HotdealVoucher, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide,
                         StayBooking, User)
 from app.providers import seoul
 from app.providers.ocr import get_ocr
@@ -398,9 +398,14 @@ def _checkin_result(session: Session, event, code: str, checkin: Checkin | None 
     if checkin and user:
         until = checkin.at + pb.AFTER_WINDOW
         out.update(reward=checkin.reward, rewarded_before=checkin.reward == 0 and _visit_rewarded(session, user.id),
-                   balance=user.balance, after_bp=pb.AFTER_BP, after_until=until.strftime("%H:%M"),
+                   balance=user.balance, after_bp=_after_bp(session, event), after_until=until.strftime("%H:%M"),
                    after_left_min=max(0, int((until - datetime.now()).total_seconds() // 60)))
     return out
+
+
+def _after_bp(session: Session, event) -> int:
+    """관람 후 가산: 행사 연계 행사면 +5%p, 아니면 +2%p."""
+    return pb.AFTER_LINKED_BP if rules.is_linked(session, event) else pb.AFTER_BP
 
 
 def _visit_rewarded(session: Session, user_id: int) -> bool:
@@ -420,7 +425,7 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
     # 12/18 v9: 관람 인증은 행사장에 붙은 QR만으로 해요(위치 확인 없음). 기록 좌표는 행사장 좌표.
     demo, lat, lng, how = True, event.lat, event.lng, "QR 인증"
     c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
-    # 관람 적립: 이용자당 첫 관람 인증 1회만(가안). 두 번째부터는 다른 행사여도 적립 없이 애프터 +2%p만.
+    # 관람 적립: 이용자당 첫 관람 인증 1회만(가안). 두 번째부터는 다른 행사여도 적립 없이 관람 후 가산만.
     if pb.VISIT_SISO > 0 and not _visit_rewarded(session, user.id):
         c.reward = pb.VISIT_SISO
         user.balance += c.reward
@@ -434,7 +439,7 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
                 + (f" · 관람 적립 {c.reward}" if c.reward else ""))
     got = f"첫 방문 {c.reward:,}시소 적립! " if c.reward else "첫 방문 적립은 이미 받았어요. "
     return {"ok": True, **_checkin_result(session, event, event.qr_code, c, user),
-            "message": f"{event.name} 관람 인증 완료. {got}지금부터 2시간 동안 근처 제휴점 결제 페이백 +2%p예요."}
+            "message": f"{event.name} 관람 인증 완료. {got}지금부터 2시간 동안 근처 제휴점 결제 페이백 +{pb.RateBreakdown.pct(_after_bp(session, event))}p예요."}
 
 
 # ── 3. 페이백률 지도 ─────────────────────────────────────
@@ -666,7 +671,7 @@ def api_event(qr: str = "", session: Session = Depends(get_session), user: User 
     return {"ok": True, "code": ev.qr_code, "name": ev.name, "venue": ev.venue, "demo": ev.demo,
             "tagline": info.get("tagline", ""), "program": [f"{t} {n}" for t, n in info.get("program", [])],
             "end": ev.end_at.strftime("%H:%M"), "ended": ended, "radius_m": ev.radius_m,
-            "reward": 0 if _visit_rewarded(session, user.id) else pb.VISIT_SISO, "after_bp": pb.AFTER_BP,
+            "reward": 0 if _visit_rewarded(session, user.id) else pb.VISIT_SISO, "after_bp": _after_bp(session, ev),
             "after_hours": int(pb.AFTER_WINDOW.total_seconds() // 3600)}
 
 
@@ -794,7 +799,7 @@ def _save_upload(filename: str, data: bytes) -> Optional[str]:
 def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Form(...),
                    approval_no: str = Form(...), paid_at: str = Form(...), photo: str = Form(""),
                    used_reservation: bool = Form(False), crew_size: int = Form(1),
-                   wrote_review: bool = Form(False), review_photo: str = Form(""),
+                   wrote_review: bool = Form(False), review_photo: str = Form(""), pay_method: str = Form("card"),
                    review_file: Optional[UploadFile] = File(None), session: Session = Depends(get_session),
                    user: User = Depends(current_user)):
     store = session.get(Store, store_id)
@@ -815,7 +820,7 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
                 raise sv.SisoError(f"하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. 내일 다시 올려 주세요.")
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
                               paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
-                              crew_size=crew_size, wrote_review=wrote_review)
+                              crew_size=crew_size, wrote_review=wrote_review, pay_method=pay_method)
     except (sv.SisoError, ValueError) as e:
         if isinstance(e, sv.DuplicateApprovalError):
             sv.log_step(session, user.id, "fraud", f"승인번호 중복 거절: {approval_no} ({store.name})")
@@ -874,7 +879,7 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
     now = datetime.now()
     guide = home_guide(session, user)
     bike = _live(seoul.bikes)
-    return render(request, "wallet.html", guide=guide, user=user, ledger=ledger, stores=stores, earned=earned, used=used,
+    return render(request, "wallet.html", guide=guide, user=user, month_cap=sv.month_usage(session, user.id, datetime.now()), ledger=ledger, stores=stores, earned=earned, used=used,
                   summary=ua.wallet_summary(session, user, now), pb=pb, clawed=clawed, msg=msg, err=err,
                   card=tr.card_of(session, user.id), fares=tr.FARES, card_types=tr.CARD_TYPES, bike_site=tr.BIKE_SITE, fare_ok=tr.CONFIRMED,
                   drank=tr.drank_today(session, user.id, now), code=request.query_params.get("code", ""),
@@ -1273,10 +1278,11 @@ def _owner_dashboard(session: Session, store: Store) -> dict:
     now_rate = pb.compute_rate(is_franchise=store.is_franchise, s=sc["s"], actions_used=set(),
                                actions_enabled=enabled, promo_bp=promo)
     best = pb.compute_rate(is_franchise=store.is_franchise, s=sc["s"], actions_used=enabled,
-                           actions_enabled=enabled, after=sc["in_venue"], promo_bp=promo)
+                           actions_enabled=enabled, after=sc["in_venue"], promo_bp=promo,
+                           linked=rules.is_linked(session, event))
     series = fin.rate_series(session, store, now, start_hour=min(15, now.hour))
     to_end = event.end_at - now
-    base = pb.BASE_BP["franchise" if store.is_franchise else "indie"]
+    base = pb.STORE_BASE_BP  # 가게 부담 기본(기본 4% 중 가게 2%)
     return dict(
         sc=sc, now_rate=now_rate, best=best, enabled=enabled, level=level, source=source,
         pop=citydata.last_population(), event=event, now=now,
@@ -1344,12 +1350,12 @@ def owner_store(store_id: int, vacancy: str = Form(...), reservations: str = For
     s.opt_reservation, s.opt_crew, s.opt_review = opt_reservation, opt_crew, opt_review
     note = ""
     if promo_bp.strip().isdigit():
-        base = pb.BASE_BP["franchise" if s.is_franchise else "indie"]
+        base = pb.STORE_BASE_BP
         room = pb.STORE_BURDEN_MAX_BP - base - pb.ACTION_BP * len(sv.enabled_actions(s))
         want = int(promo_bp)
         s.promo_bp = max(0, min(want, pb.PROMO_MAX_BP, room))
         if s.promo_bp < want:
-            note = f" (점포 부담 상한 5% 때문에 직접 가산을 {pb.RateBreakdown.pct(s.promo_bp)}p로 맞췄어요)"
+            note = f" (가게 부담 상한 5% 때문에 가게 선택 가산을 {pb.RateBreakdown.pct(s.promo_bp)}p로 맞췄어요)"
     if promo_from.isdigit() and promo_to.isdigit() and 0 <= int(promo_from) < int(promo_to) <= 24:
         s.promo_from, s.promo_to = int(promo_from), int(promo_to)
     session.add(s)
@@ -1444,8 +1450,10 @@ def _ops_data(request: Request, session: Session) -> dict:
     rows, alleys = [], {}
     for s in stores:
         sc = sv.store_scores(session, s, now, level, sales)
-        normal = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set())
-        after = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set(), after=sc["in_venue"])
+        normal = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set(),
+                                 promo_bp=sv.promo_for(s, now))
+        after = pb.compute_rate(is_franchise=s.is_franchise, s=sc["s"], actions_used=set(), after=sc["in_venue"],
+                                promo_bp=sv.promo_for(s, now), linked=rules.is_linked(session, sv.get_event(session)))
         mine = [r for r in receipts if r.store_id == s.id and r.status == "approved"]
         row = dict(store=s, sc=sc, normal=normal.total_bp, after=after.total_bp,
                    month_bonus=sv.store_bonus_in_month(session, s.id, now), receipts=len(mine),
@@ -1481,7 +1489,8 @@ def _ops_data(request: Request, session: Session) -> dict:
                   api_on=bool(os.getenv("SEOUL_API_KEY", "").strip()),
                   kpi=fin.kpis(session, now), targets=fin.TARGETS, funding=fin.funding(session, now),
                   funders=fin.FUNDERS, settle=fin.settlement(session, now), fee_waived=fin.fee_waived(session),
-                  rules_vals=rules.load(session), rule_fields=rules.FIELDS, fraud=fin.fraud(session),
+                  rules_vals=rules.load(session), rule_fields=rules.FIELDS,
+                  rule_events=session.exec(select(Event)).all(), linked_codes=rules.linked_codes(session), fraud=fin.fraud(session),
                   rule_err=request.query_params.get("rule_err", ""),
                   break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session), bike_total=bike.total_used(session),
                   revenue=gr.revenue(session, now), plans=gr.PLANS)
@@ -1519,7 +1528,9 @@ def owner_layer_live(session: Session = Depends(get_session)):
 
 @app.post("/admin/rules", dependencies=[Depends(require_ops)])
 async def admin_rules(request: Request, session: Session = Depends(get_session)):
-    form = dict(await request.form())
+    raw = await request.form()
+    form = dict(raw)
+    form["linked"] = raw.getlist("linked")
     if form.get("action") == "reset":
         rules.reset(session)
         return _ops(msg="규칙을 기획안 기본값으로 되돌렸어요", tab="rules")
@@ -1764,7 +1775,7 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
     try:
         if action == "checkin":
             ops.demo_checkin(session, u)
-            return _ops(msg=f"{u.name}: 관람 QR 인증 완료(행사장 위치). 2시간 동안 애프터 +2%p")
+            return _ops(msg=f"{u.name}: 관람 QR 인증 완료(행사장 위치). 2시간 동안 관람 후 가산")
         if action.startswith("end_event:"):  # 시연 행사 하나만 종료를 지금으로
             ev = sv.checkin_event(session, action.split(":", 1)[1])
             if not ev:
