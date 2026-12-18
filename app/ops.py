@@ -65,7 +65,7 @@ def adjust(session: Session, user: User, amount: int, memo: str) -> Ledger:
         raise SisoError(f"{user.name} 잔액 {user.balance:,}보다 많이 뺄 수 없어요.")
     memo = (memo or "").strip()[:40]
     entry = Ledger(user_id=user.id, kind=ADJUST_KIND, amount=amount,
-                   memo=f"운영 조정(시연){' · ' + memo if memo else ''}")
+                   memo=f"운영 조정{' · ' + memo if memo else ''}")
     user.balance += amount
     session.add_all([user, entry])
     session.commit()

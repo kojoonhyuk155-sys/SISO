@@ -7,7 +7,7 @@
   <div class="site-header-inner">
     {% set landing = "/counter" if path.startswith("/counter") or path.startswith("/owner/counter") else "/owner" if path.startswith("/owner") else "/ops" if path.startswith("/ops") else "/customer" %}
     <a class="logo" href="{{ landing }}" aria-label="SISO 홈"><span class="logo-mark">{{ mark() }}</span><span>SISO</span></a>
-    <span class="site-mode"><i></i>시연 모드</span>
+    <span class="site-mode"><i></i>체험판</span>
   </div>
 </header>
 {% if not staff_page %}

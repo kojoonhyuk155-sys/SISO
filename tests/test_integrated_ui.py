@@ -90,7 +90,7 @@ def test_admin_merged(client):  # noqa: F811
         r = local.get("/admin?msg=hi", follow_redirects=False)
         assert r.status_code == 307 and r.headers["location"].startswith("/ops?tab=perf")
         demo = local.get("/ops").text
-        assert "SISO 운영" in demo and "시연 조작" in demo and "성과·정산" in demo and "규칙·부정 방지" in demo and "점포 점수" in demo
+        assert "SISO 운영" in demo and "운영 조작" in demo and "시연" not in demo and "성과·정산" in demo and "규칙·부정 방지" in demo and "점포 점수" in demo
         assert 'aria-label="서비스 전환"' not in demo and 'href="/owner?store=1"' not in demo
         assert 'href="/ops" aria-label="SISO 홈"' in demo
         assert "성과 지표" in local.get("/ops?tab=perf").text

@@ -13,7 +13,7 @@
   <form method="get" action="/owner" class="own-pick">
     <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
     <select name="store" id="st" onchange="this.form.submit()">
-      <option value="">가게 고르기 (시연)</option>
+      <option value="">가게 고르기</option>
       {% for s in stores %}<option value="{{ s.id }}" {{ 'selected' if current and current.id == s.id }}>{{ s.name }} · {{ s.alley }}</option>{% endfor %}
     </select>
   </form>

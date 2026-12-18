@@ -43,7 +43,7 @@ def test_ops_adjust_ledger_and_undo(local):
         u = s.get(User, me.id)
         led = s.exec(select(Ledger).where(Ledger.user_id == me.id)).all()
         assert u.balance == 5000
-        assert led[-1].kind == "adjust" and led[-1].memo.startswith("운영 조정(시연)")
+        assert led[-1].kind == "adjust" and led[-1].memo.startswith("운영 조정") and "시연" not in led[-1].memo
         assert s.exec(select(OpsLog)).first().action == "시소 조정"
     local.post("/ops/undo")
     with Session(local.engine) as s:

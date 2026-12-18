@@ -65,8 +65,8 @@
 </section>
 
 <section class="card" id="transit">
-  <div class="row"><h2 style="margin:0">교통에 쓰기</h2><span class="tag">시연용 모의 결제</span></div>
-  <div class="muted" style="margin:4px 0 10px">지금은 시연용 모의 결제예요. 실제 교통 결제는 시범 운영 뒤 카드사 캐시백 방식으로 붙여요(기획안). 이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
+  <div class="row"><h2 style="margin:0">교통에 쓰기</h2><span class="tag">모의 결제</span></div>
+  <div class="muted" style="margin:4px 0 10px">지금은 모의 결제예요. 실제 교통 결제는 시범 운영 뒤 카드사 캐시백 방식으로 붙여요(기획안). 이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
   {% if code %}<div class="alert ok tr-code">모의 이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
 
   <div class="tr-block">

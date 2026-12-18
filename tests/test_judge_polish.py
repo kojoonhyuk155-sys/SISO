@@ -90,3 +90,34 @@ def test_public_names_and_sample_seed(pub):
         assert s.exec(select(Receipt)).first() is not None
         assert public.seed_sample(s) == 0  # 두 번 넣지 않는다
         assert s.exec(select(User).where(User.token.startswith("sample-"))).first()
+
+
+@pytest.mark.parametrize("mode", ["local", "public"])
+def test_no_siyeon_word_on_screens(client, monkeypatch, mode):  # noqa: F811
+    if mode == "public":
+        monkeypatch.setenv("PUBLIC_DEMO", "1")
+    else:
+        monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    client.get("/customer")
+    for code in ("EVENT_01", "EVENT_02", "EVENT_03"):
+        client.post("/api/checkin", json={"qr": code})
+    urls = ["/", "/phone", "/customer", "/owner", "/owner?store=9", "/counter", "/counter?store=1", "/ops", "/ops?tab=perf",
+            "/ops?tab=rules", "/ops?tab=stores", "/ops/print", "/install", "/verify", "/wallet", "/pay", "/receipt",
+            "/store/9", "/app/events", "/app/me", "/map"]
+    for u in urls:
+        r = client.get(u)
+        body = r.text.split("<script")[0] + "".join(x.split("</script>", 1)[-1] for x in r.text.split("<script")[1:])
+        visible = __import__("re").sub(r"<!--.*?-->|\{#.*?#\}", "", body, flags=__import__("re").S)
+        assert "시연" not in visible, (mode, u)
+
+
+def test_old_db_words_fixed():
+    from app.db import _fix_old_words
+    from app.models import Ledger
+    e = _fresh_engine()
+    with Session(e) as s:
+        s.add(Ledger(user_id=1, kind="adjust", amount=1, memo="운영 조정(시연) · x"))
+        s.commit()
+    _fix_old_words(e)
+    with Session(e) as s:
+        assert s.exec(select(Ledger)).one().memo == "운영 조정 · x"

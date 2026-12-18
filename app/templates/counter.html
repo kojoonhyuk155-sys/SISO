@@ -75,7 +75,7 @@
   <form class="card cnt-sec cnt-menu-card" method="post" action="/counter/order" id="orderForm" aria-labelledby="menu-title">
     <input type="hidden" name="store" value="{{ store.id }}">
     <input type="hidden" name="table_no" value="{{ table }}">
-    <div class="cnt-section-head"><h2 id="menu-title">{{ table }} 메뉴 추가</h2><span class="muted">시연 메뉴</span></div>
+    <div class="cnt-section-head"><h2 id="menu-title">{{ table }} 메뉴 추가</h2><span class="muted">예시 메뉴</span></div>
     <div class="cnt-menu">
       {% for m in menu %}
       <div class="cnt-item" data-price="{{ m.price }}">

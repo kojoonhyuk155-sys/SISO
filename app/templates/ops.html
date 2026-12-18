@@ -6,8 +6,8 @@
 {% if public_demo() %}
 <style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>
 <div class="own-head">
-  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">공개 시연에서는 성과·정산·규칙을 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
-  <div class="row" style="gap:8px"><a class="btn ghost small" href="/">시연 안내</a></div>
+  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">공개 체험판에서는 성과·정산·규칙을 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
+  <div class="row" style="gap:8px"><a class="btn ghost small" href="/">체험 안내</a></div>
 </div>
 {% if tab == 'perf' %}{% include "_why_siso.html" %}{% endif %}
 {% else %}
@@ -52,8 +52,8 @@
       <label for="aa">금액</label>
       <div class="chips" style="padding:0 0 6px">{% for v in (1000, 3000, 5000, 10000) %}<button type="button" class="fchip" onclick="document.getElementById('aa').value='{{ v }}'">{{ v|won }}</button>{% endfor %}</div>
       <input name="amount" id="aa" inputmode="numeric" value="3000">
-      <label for="am">메모 (장부에 '운영 조정(시연)'으로 남아요)</label>
-      <input name="memo" id="am" placeholder="예: 시연용 시작 잔액">
+      <label for="am">메모 (장부에 '운영 조정'으로 남아요)</label>
+      <input name="memo" id="am" placeholder="예: 시작 잔액">
       <div class="grid2" style="margin-top:12px">
         <button class="btn" name="sign" value="+">넣기 +</button>
         <button class="btn ghost" name="sign" value="-">빼기 −</button>
@@ -74,8 +74,8 @@
       </div>
       {% if demo_events %}
       <div style="margin-top:10px">
-        <label>팜플렛 관람 QR (가상 행사 · 시연용)</label>
-        <div class="muted" style="font-size:13px">규칙: 시연 행사는 관람 인증 때 위치·시간 검사를 생략해요(낮이든 본선장이든 인증). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
+        <label>팜플렛 관람 QR (가상 행사)</label>
+        <div class="muted" style="font-size:13px">규칙: 팜플렛 행사는 관람 인증 때 위치·시간 검사를 생략해요(낮이든 본선장이든 인증). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
         {% for e in demo_events %}
         <div class="row" style="gap:8px;margin-top:6px;align-items:center">
           <b style="min-width:84px">{{ e.code }}</b><span style="flex:1">{{ e.name }} <span class="muted">· {{ e.venue }} · {{ '애프터 진행 중' if e.after else e.end|hm ~ ' 종료' }}</span></span>
@@ -104,7 +104,7 @@
       </div>
       <input type="hidden" name="confirm" id="cf" value="">
       <div class="grid2" style="margin-top:14px">
-        <button class="btn accent-btn" name="action" value="prepare" onclick="return ask('시연 준비: 모든 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞춰요. 계정·잔액도 0이 돼요. 진행할까요?')">시연 준비 (처음 상태로)</button>
+        <button class="btn accent-btn" name="action" value="prepare" onclick="return ask('처음 상태로 준비: 모든 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞춰요. 계정·잔액도 0이 돼요. 진행할까요?')">처음 상태로 준비</button>
         <button class="btn bad" name="action" value="reset" onclick="return ask('데이터를 모두 지우고 처음부터 다시 만들어요. 진행할까요?')">데이터 초기화</button>
       </div>
     </form>

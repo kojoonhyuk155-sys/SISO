@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}시연 안내{% endblock %}
+{% block title %}체험 안내{% endblock %}
 {% block bodyclass %}demo-home{% endblock %}
 {% block wrapclass %}wide{% endblock %}
 {% block content %}
@@ -32,7 +32,7 @@
   </div>
 </section>
 
-<div class="demo-pay" style="margin-bottom:12px">{{ demo_note }} · 가게·상호·좌표는 모두 시연용 가상 값이에요.</div>
+<div class="demo-pay" style="margin-bottom:12px">{{ demo_note }} · 가게·상호·좌표는 모두 가상 값이에요.</div>
 
 <div class="dh-cards">
   <a class="dh-card" href="{{ app_href }}">
@@ -61,7 +61,7 @@
 
 <section class="card" style="margin-top:14px">
   <h2 style="margin-top:0">팜플렛 관람 QR이 없나요?</h2>
-  <p class="muted" style="margin:0">고객 앱 <b>인증</b> 탭의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 시연 행사는 위치·시간 검사를 하지 않아요.</p>
+  <p class="muted" style="margin:0">고객 앱 <b>인증</b> 탭의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 팜플렛 행사(가상)는 위치·시간 검사를 하지 않아요.</p>
   <p style="margin:8px 0 0">{% for e in demo_events %}<code>{{ e.code }}</code> {{ e.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
 </section>
 

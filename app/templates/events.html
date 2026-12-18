@@ -8,7 +8,7 @@
   <div class="row"><h2 style="margin:0">애프터 이벤트 · {{ event.name }}</h2>
     {% if progress.active %}<span class="pill ok">진행 중</span>{% elif event_ended %}<span class="pill warn">인증하면 시작</span>{% else %}<span class="pill gray">{{ event.end_at|hm }} 종료 후</span>{% endif %}</div>
   <div class="kv">
-    {% if event.demo %}<dt>행사</dt><dd>{{ event.venue }} · 행사 ID {{ event.qr_code }} <span class="tag">가상 행사 · 시연용</span></dd>{% endif %}
+    {% if event.demo %}<dt>행사</dt><dd>{{ event.venue }} · 행사 ID {{ event.qr_code }} <span class="tag">가상 행사</span></dd>{% endif %}
     <dt>조건</dt><dd>관람 QR 인증 후 {{ (pb.AFTER_WINDOW.total_seconds() // 3600)|int }}시간 · {% if after.nearest %}행사장에서 가까운 제휴점 {{ after.stores|length }}곳{% else %}행사장 {{ pb.EVENT_RADIUS_M // 1000 }}km 안 제휴점{% endif %}</dd>
     <dt>추천</dt><dd>{% for s in after.stores %}<a href="/store/{{ s.id }}">{{ s.name }}</a> <span class="muted">{{ '%.1fkm'|format(s.dist_m / 1000) if s.dist_m >= 1000 else s.dist_m ~ 'm' }}</span>{{ ' · ' if not loop.last }}{% else %}<span class="muted">가까운 제휴점이 없어요</span>{% endfor %}</dd>
     <dt>혜택</dt><dd>페이백 +{{ pb.AFTER_BP|pct }}p <span class="tag">가안</span></dd>

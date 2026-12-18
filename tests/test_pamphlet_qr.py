@@ -73,7 +73,7 @@ def test_done_screen_shows_name_id_and_demo_tag(client, code):
     _checkin(client, code)
     page = client.get("/verify").text
     done = page.split('<div id="done">', 1)[1].split("<script", 1)[0]  # 서버가 그린 완료 카드
-    assert "관람 인증 완료 ·" in done and NAMES[code] in done and f"<b>{code}</b>" in done and "가상 행사 · 시연용" in done
+    assert "관람 인증 완료 ·" in done and NAMES[code] in done and f"<b>{code}</b>" in done and "가상 행사" in done and "시연" not in done
 
 
 @pytest.mark.parametrize("code", list(NAMES))

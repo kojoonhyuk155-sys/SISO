@@ -28,7 +28,7 @@ CODE_TTL = timedelta(minutes=3)
 CARD_COMPANIES = ("신한카드", "삼성카드", "현대카드", "KB국민카드", "롯데카드", "하나카드", "우리카드", "NH농협카드", "BC카드")
 COUPON_AMOUNTS = (1000, 3000, 5000)
 WAIT_MIN_PER_TEAM = 10  # 웨이팅 예상 대기: 앞 팀 1팀당 10분(가안)
-DEMO_NOTE = "시연용 모의 결제 · 실제 돈이 나가지 않아요"
+DEMO_NOTE = "모의 결제 · 실제 돈이 나가지 않아요"
 MEMO_PAY, MEMO_COUPON, MEMO_CANCEL = "시소 페이(모의)", "쿠폰 사용(모의)", "결제 취소(모의)"
 METHOD_LABELS = {"siso_pay": "시소 페이", "coupon": "시소 쿠폰", "card": "카드(모의)", "cash": "현금"}
 

@@ -18,7 +18,7 @@
     <label for="photo">영수증 사진</label>
     <input type="file" name="photo" id="photo" accept="image/*" capture="environment">
     <p class="muted">매장명·결제일·합계가 보이도록 찍어 주세요. 사진이 없어도 데모 값으로 다음 단계로 넘어가요.</p>
-    {% if public_demo() %}<div class="alert warn" style="margin-top:8px;font-size:13px">시연에서는 사진을 읽지 않고 <b>예시 금액(40,000원)</b>을 채워요. 실서비스는 영수증 OCR 연동 예정이에요.</div>{% endif %}
+    {% if public_demo() %}<div class="alert warn" style="margin-top:8px;font-size:13px">체험판에서는 사진을 읽지 않고 <b>예시 금액(40,000원)</b>을 채워요. 실서비스는 영수증 OCR 연동 예정이에요.</div>{% endif %}
   </div>
   <label>추가 혜택 <span class="muted">(가게가 켠 항목만 더해져요)</span></label>
   <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1"><label for="r1" style="margin:0;color:inherit">예약하고 방문했어요</label></div>

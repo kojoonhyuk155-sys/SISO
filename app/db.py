@@ -20,6 +20,21 @@ def init_db(eng=None) -> None:
     eng = eng or engine
     SQLModel.metadata.create_all(eng)
     _add_missing_columns(eng)
+    _fix_old_words(eng)
+
+
+# 화면에 보이는 저장 문구에서 '시연'을 뺀다(예전 버전이 남긴 기존 행). 몇 번 실행해도 같다.
+OLD_WORDS = [("ledger", "memo", "운영 조정(시연)", "운영 조정"),
+             ("steplog", "detail", "시연 행사(위치 검사 생략)", "가상 행사(위치 검사 생략)")]
+
+
+def _fix_old_words(eng) -> None:
+    insp = inspect(eng)
+    todo = [w for w in OLD_WORDS if insp.has_table(w[0]) and w[1] in {c["name"] for c in insp.get_columns(w[0])}]
+    with eng.begin() as conn:  # 검사는 먼저 끝낸다(같은 연결을 쓰는 풀에서 검사가 갱신을 되돌리지 않게)
+        for table, col, old, new in todo:
+            conn.execute(text(f"UPDATE {table} SET {col} = REPLACE({col}, :old, :new) WHERE {col} LIKE :pat"),
+                         dict(old=old, new=new, pat=f"%{old}%"))
 
 
 def _add_missing_columns(eng) -> None:

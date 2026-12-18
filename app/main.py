@@ -369,7 +369,7 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
         return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
     if event.demo:
         # 시연용 가상 행사: 낮이든 본선장이든 인증되게 위치·시간 검사를 하지 않고 행사 좌표로 기록
-        demo, lat, lng, how = True, event.lat, event.lng, "시연 행사(위치 검사 생략)"
+        demo, lat, lng, how = True, event.lat, event.lng, "가상 행사(위치 검사 생략)"
     else:
         demo = bool(body.get("demo_location"))
         lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
@@ -377,7 +377,7 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
         if dist > event.radius_m:
             sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
             return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
-                                                         "행사장 1km 안에서 인증해 주세요(시연은 '데모 위치' 사용)."}, 400)
+                                                         "행사장 1km 안에서 인증해 주세요('데모 위치' 사용)."}, 400)
         how = "데모 위치" if demo else f"{dist:.0f}m"
     c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
     # 관람 적립: 행사당 이용자 1회(가안). 예전에 인증만 하고 적립을 못 받았으면 이번에 받는다.
@@ -500,9 +500,9 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
         paid = datetime.fromisoformat(paid_at)
         if public.on():  # 공개 시연 남용 방지(가안)
             if amt > public.MAX_AMOUNT:
-                raise sv.SisoError(f"공개 시연에서는 1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
+                raise sv.SisoError(f"공개 체험판에서는 1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
             if public.receipts_today(session, user.id, datetime.now()) >= public.MAX_RECEIPTS_PER_DAY:
-                raise sv.SisoError(f"공개 시연에서는 하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
+                raise sv.SisoError(f"공개 체험판에서는 하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
                               paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
                               crew_size=crew_size, wrote_review=wrote_review)
@@ -859,7 +859,7 @@ def require_ops(request: Request) -> None:
     공개 시연 모드에서는 누구나 읽기(GET)만 하고, 데이터를 바꾸는 요청은 모두 막는다."""
     if public.on():
         if request.method not in ("GET", "HEAD"):
-            raise HTTPException(403, "공개 시연에서는 운영 화면을 읽기만 할 수 있어요.")
+            raise HTTPException(403, "공개 체험판에서는 운영 화면을 읽기만 할 수 있어요.")
         return
     if not ops.is_local(request.client.host if request.client else None):
         raise HTTPException(403, "운영 보조 화면은 노트북에서 http://localhost:8000/ops 로만 열 수 있어요.")
@@ -1029,7 +1029,7 @@ def admin_reset():
     reset(engine)
     return _admin("데이터를 초기화했어요(점포·행사·데모 이용자 다시 생성, 잔액 0)", tab="demo")
 
-OPS_TABS = {"demo": "시연 조작", "perf": "성과·정산", "rules": "규칙·부정 방지", "stores": "점포 점수"}
+OPS_TABS = {"demo": "운영 조작", "perf": "성과·정산", "rules": "규칙·부정 방지", "stores": "점포 점수"}
 
 
 @app.get("/ops", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
@@ -1218,9 +1218,9 @@ def ops_scenario(action: str = Form(...), user_id: int = Form(0), store_id: int 
                 return _ops(err="확인 창에서 '확인'을 눌러야 초기화돼요.")
             reset(engine)
             with Session(engine) as s2:
-                ops.record(s2, "시연 준비" if action == "prepare" else "데이터 초기화",
+                ops.record(s2, "처음 상태로 준비" if action == "prepare" else "데이터 초기화",
                            "점포·행사·규칙 기본값, 행사 종료 21:00, 이용자·잔액 0")
-            return _ops(msg="시연 준비 완료: 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞췄어요. 대본 0:00부터 시작하면 돼요."
+            return _ops(msg="준비 완료: 데이터를 처음 상태로 돌리고 행사 종료를 21:00으로 맞췄어요. 대본 0:00부터 시작하면 돼요."
                         if action == "prepare" else "데이터를 초기화했어요")
     except sv.SisoError as e:
         return _ops(err=str(e))
@@ -1433,7 +1433,7 @@ def counter_direct(store: int = Form(...), amount: str = Form(...), session: Ses
     st = _store_or_404(session, store)
     amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
     if public.on() and amt > public.MAX_AMOUNT:
-        return RedirectResponse(_counter_url(st.id, "pay", err=f"공개 시연에서는 1건 {public.MAX_AMOUNT:,}원까지예요."),
+        return RedirectResponse(_counter_url(st.id, "pay", err=f"공개 체험판에서는 1건 {public.MAX_AMOUNT:,}원까지예요."),
                                 status_code=303)
     try:
         o = sp.create_direct(session, st, amt)
