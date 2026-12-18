@@ -191,4 +191,9 @@ Say ""; Say $bar Cyan; Say ""
 if (-not $ok) { exit 1 }
 
 # ---------- 6. QR 인쇄 화면 ----------
-if (-not $NoBrowser) { Start-Process "http://localhost:$HttpPort/ops/print" }
+if (-not $NoBrowser) {
+    # 12/18 v5: 앱(1.0.4)과 공유 링크는 공개 서버를 쓰므로, 운영 화면도 공개 서버를 운영자로 연다(같은 데이터).
+    # 인터넷이 안 되면 이 노트북 운영 화면(/ops/print)을 연다.
+    & (Join-Path $PSScriptRoot "open_ops_public.ps1") -Print
+    if ($LASTEXITCODE -ne 0) { Say "     공개 서버 운영 화면을 못 열어서 노트북 운영 화면을 열어요." Yellow; Start-Process "http://localhost:$HttpPort/ops/print" }
+}

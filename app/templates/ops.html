@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% block title %}SISO 운영 {{ '(보기 전용)' if public_demo() else '(노트북 전용)' }}{% endblock %}
+{% set ro = public_demo() and not ops_operator(request) %}{% set pub_op = public_demo() and ops_operator(request) %}
+{% block title %}SISO 운영 {{ '(보기 전용)' if ro else '(공개 서버 · 운영자)' if pub_op else '(노트북 전용)' }}{% endblock %}
 {% block wrapclass %}{{ 'wide' if tab == 'demo' else 'wide xwide' }}{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v={{ static_v }}">{% endblock %}
 {% block content %}
-{% if public_demo() %}
+{% if ro %}
 <style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>
 <div class="own-head">
   <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">성과·정산·규칙은 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
@@ -11,11 +12,11 @@
 {% if tab == 'perf' %}{% include "_why_siso.html" %}{% endif %}
 {% else %}
 <div class="own-head">
-  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(노트북 전용)</span></h1><span class="muted">노트북에서만 열려요 · 앱 주소 <b>{{ app_url }}</b>{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
+  {% if pub_op %}<div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(공개 서버 · 운영자)</span></h1><span class="muted">앱·공유 링크와 같은 데이터예요 · 앱 주소 <b>{{ app_url }}</b> · <a href="/ops/key/out">운영자 나가기</a>{% else %}<div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(노트북 전용)</span></h1><span class="muted">노트북에서만 열려요 · 앱 주소 <b>{{ app_url }}</b>{% endif %}{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
   <div class="row" style="gap:8px"><a class="btn ghost small" href="/ops/print" target="_blank">접속 QR 인쇄</a></div>
 </div>
 {% endif %}
-<div class="{{ 'ops-ro' if public_demo() }}">
+<div class="{{ 'ops-ro' if ro }}">
 <nav class="ops-tabs" aria-label="운영 메뉴">
   {% for k, label in tabs.items() %}<a href="/ops?tab={{ k }}"{% if k == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -36,7 +37,7 @@
   <div class="ops-qr">{{ join_qr }}</div>
   <div>
     <h2>{{ join_user.name }} 계정으로 휴대폰 붙이기</h2>
-    <p>휴대폰 카메라로 QR을 찍으면 이 기기가 <b>{{ join_user.name }}</b> 계정이 돼요(12시간 안). 휴대폰은 노트북과 같은 와이파이·핫스팟에 있어야 해요.</p>
+    <p>휴대폰 카메라로 QR을 찍으면 이 기기가 <b>{{ join_user.name }}</b> 계정이 돼요(12시간 안). {% if pub_op %}휴대폰은 인터넷만 되면 돼요.{% else %}휴대폰은 노트북과 같은 와이파이·핫스팟에 있어야 해요.{% endif %}</p>
     <code class="ops-url">{{ join_url }}</code>
   </div>
 </section>
@@ -132,12 +133,12 @@
     <div class="ops-join ops-install" style="padding:0">
       <div class="ops-qr ops-qr-big">{{ install_qr }}</div>
       <div>
-        <p><b>새 휴대폰으로 찍으면 앱을 내려받아 설치</b>할 수 있어요. 설치한 뒤 페이지의 '앱 열고 자동 설정'을 누르면 서버 주소가 저절로 들어가요.</p>
+        <p><b>새 휴대폰으로 찍으면 앱을 내려받아 설치</b>할 수 있어요. {% if pub_op %}설치하고 열면 공개 서버(이 운영 화면과 같은 데이터)에 바로 연결돼요.{% else %}앱은 열면 공개 서버로 연결돼요. 이 노트북 서버로 쓰려면 설치 페이지의 '② 노트북 서버로 연결'을 눌러요.{% endif %}</p>
         <code class="ops-url">{{ install_url }}</code>
         <p class="muted" style="margin-top:8px">
           {% for a in install_apps %}{{ a.name }} {% if a.ready %}{{ a.version }} · {{ a.size_mb }}MB{% else %}<span class="tag gray">아직 준비 안 됨</span>{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}
         </p>
-        <p class="muted">아이폰은 앱 대신 웹으로 열려요. 다른 휴대폰이 안 열리면 노트북 방화벽이 python(8000·8443)을 허용하는지 봐 주세요.</p>
+        <p class="muted">아이폰은 앱 대신 웹으로 열려요. {% if not pub_op %}다른 휴대폰이 안 열리면 노트북 방화벽이 python(8000·8443)을 허용하는지 봐 주세요.{% endif %}</p>
       </div>
     </div>
   </section>
@@ -146,7 +147,7 @@
     <div class="sec-h"><h2>앱 접속 QR</h2><a class="muted" href="/ops/print" target="_blank">인쇄 ›</a></div>
     <div class="ops-join" style="padding:0">
       <div class="ops-qr">{{ app_qr }}</div>
-      <div><p>지금 노트북 IP <b>{{ ip }}</b> 기준이에요. 와이파이를 바꾸면 이 화면을 새로고침해 다시 인쇄해 주세요.</p><code class="ops-url">{{ app_url }}</code></div>
+      <div><p>{% if pub_op %}공개 서버 주소예요. 휴대폰은 인터넷만 되면 열려요.{% else %}지금 노트북 IP <b>{{ ip }}</b> 기준이에요. 와이파이를 바꾸면 이 화면을 새로고침해 다시 인쇄해 주세요.{% endif %}</p><code class="ops-url">{{ app_url }}</code></div>
     </div>
     <h3>실행 기록</h3>
     <table class="own-tbl">

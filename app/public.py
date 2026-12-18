@@ -104,3 +104,44 @@ def restart_visitor(session: Session, user) -> int:
     session.add(user)
     session.commit()
     return n
+
+
+# ── 공개 서버 운영자 키(12/18 v5): 발표 노트북만 공개 서버 운영 화면을 조작(읽기 전용 해제) ─────────
+# 키는 저장소에 두지 않는다. Render 와 노트북 .env 에 이미 있는 비밀 값(SEOUL_API_KEY 등)에서 HMAC 으로 만든다.
+# 노트북에서는 scripts/open_ops_public.ps1 이 같은 방법으로 키를 만들어 /ops/key?k=... 로 연다.
+OPS_COOKIE = "siso_ops"
+_OPS_SALT = b"siso-ops-v1"
+
+
+def _ops_secrets() -> list[str]:
+    import hashlib
+    import hmac
+    out = []
+    explicit = os.getenv("OPS_KEY", "").strip()
+    if explicit:
+        out.append(explicit)
+    for name in ("SEOUL_API_KEY", "TMAP_APP_KEY", "SEOUL_SUBWAY_API_KEY"):
+        v = os.getenv(name, "").strip()
+        if len(v) >= 8:
+            out.append(hmac.new(v.encode(), _OPS_SALT, hashlib.sha256).hexdigest()[:24])
+    return out
+
+
+def ops_cookie_for(key: str) -> str:
+    import hashlib
+    return hashlib.sha256(("siso-ops-cookie:" + key).encode()).hexdigest()
+
+
+def ops_key_ok(key: str) -> bool:
+    import hmac
+    key = (key or "").strip()
+    return bool(key) and any(hmac.compare_digest(key, k) for k in _ops_secrets())
+
+
+def is_operator(request) -> bool:
+    """공개 서버에서 운영자 키로 들어온 브라우저인가(쿠키)."""
+    import hmac
+    if not on():
+        return False
+    c = request.cookies.get(OPS_COOKIE, "")
+    return bool(c) and any(hmac.compare_digest(c, ops_cookie_for(k)) for k in _ops_secrets())

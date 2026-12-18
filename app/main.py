@@ -159,6 +159,7 @@ def logo_role(request) -> str:
 
 
 templates.env.globals["logo_role"] = logo_role
+templates.env.globals["ops_operator"] = public.is_operator
 templates.env.globals["http_url"] = lambda request, path: _http_url(request, path)
 templates.env.globals["why_numbers"] = public.why_numbers
 
@@ -1086,6 +1087,8 @@ def require_ops(request: Request) -> None:
     """현장 와이파이의 다른 기기가 시소를 넣지 못하게 노트북(localhost)에서만 연다. PIN이 있으면 PIN도.
     공개 시연 모드에서는 누구나 읽기(GET)만 하고, 데이터를 바꾸는 요청은 모두 막는다."""
     if public.on():
+        if public.is_operator(request):  # 발표 노트북(운영자 키): 공개 서버에서도 운영 조작
+            return
         if request.method not in ("GET", "HEAD"):
             raise HTTPException(403, "운영 화면은 읽기만 할 수 있어요.")
         return
@@ -1260,19 +1263,52 @@ def admin_reset():
 OPS_TABS = {"demo": "운영 조작", "perf": "성과·정산", "rules": "규칙·부정 방지", "stores": "점포 점수"}
 
 
+def _app_url(path: str) -> str:
+    """휴대폰이 열 주소: 공개 서버면 공개 주소, 노트북이면 https://노트북IP:8443."""
+    return public.PUBLIC_URL + path if public.on() else ops.app_url(path)
+
+
+@app.get("/ops/key", include_in_schema=False)
+def ops_key(k: str = ""):
+    """공개 서버 운영자 키: 맞으면 이 브라우저에 운영자 쿠키(24시간)를 심고 운영 화면으로."""
+    if not public.on():
+        return RedirectResponse("/ops", status_code=303)
+    if not public.ops_key_ok(k):
+        return HTMLResponse("<p style='font:16px sans-serif;padding:24px'>운영자 키가 맞지 않아요. 발표 노트북에서 "
+                            "SISO_운영화면_열기.bat 으로 열어 주세요.</p>", 403)
+    r = RedirectResponse("/ops", status_code=303)
+    r.set_cookie(public.OPS_COOKIE, public.ops_cookie_for(k.strip()), max_age=24 * 3600, httponly=True, secure=True,
+                 samesite="lax")
+    return r
+
+
+@app.get("/ops/key/check", include_in_schema=False)
+def ops_key_check(k: str = ""):
+    """노트북 스크립트가 어느 키가 맞는지 미리 물어본다(쿠키는 심지 않음)."""
+    return {"ok": public.on() and public.ops_key_ok(k)}
+
+
+@app.get("/ops/key/out", include_in_schema=False)
+def ops_key_out():
+    r = RedirectResponse("/ops", status_code=303)
+    r.delete_cookie(public.OPS_COOKIE)
+    return r
+
+
 @app.get("/ops", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
 def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get_session),
              user: User = Depends(current_user)):
-    tabs = {k: v for k, v in OPS_TABS.items() if k != "demo"} if public.on() else OPS_TABS
+    operator = public.is_operator(request)
+    tabs = {k: v for k, v in OPS_TABS.items() if k != "demo"} if public.on() and not operator else OPS_TABS
     tab = tab if tab in tabs else next(iter(tabs))
-    join = request.query_params.get("join", "") if not public.on() else ""
+    join = request.query_params.get("join", "") if (not public.on() or operator) else ""
     join_user = ops.redeem_join(session, join) if join else None
-    join_url = ops.app_url(f"/join/{join}") if join_user else ""
+    join_url = _app_url(f"/join/{join}") if join_user else ""
     level, source = sv.congestion(session)
     event = sv.get_event(session)
     now = datetime.now()
-    return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=ops.app_url("/customer"),
-                  app_qr=Markup(ops.qr_svg(ops.app_url("/customer"))), join_user=join_user, join_url=join_url,
+    return render(request, "ops.html", me=user, accounts=ops.accounts(session), app_url=_app_url("/customer"),
+                  app_qr=Markup(ops.qr_svg(_app_url("/customer"))), join_user=join_user, join_url=join_url,
                   join_qr=Markup(ops.qr_svg(join_url)) if join_url else "", ip=ops.lan_ip(),
                   install_url=_install_url(request), install_qr=Markup(ops.qr_svg(_install_url(request))),
                   install_apps=inst.apps(),
@@ -1288,7 +1324,7 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
 
 @app.get("/ops/print", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
 def ops_print(request: Request):
-    url = ops.app_url("/customer")
+    url = _app_url("/customer")
     iurl = _install_url(request)
     return render(request, "ops_print.html", url=url, qr=Markup(ops.qr_svg(url)),
                   install_url=iurl, install_qr=Markup(ops.qr_svg(iurl)))
@@ -1306,7 +1342,10 @@ def _http_url(request: Request, path: str) -> str:
 
 
 def _install_url(request: Request) -> str:
-    """처음 보는 휴대폰이 인증서 경고 없이 열도록 http 주소로 만든다. 포트는 요청이 들어온 서버의 짝."""
+    """처음 보는 휴대폰이 인증서 경고 없이 열도록 http 주소로 만든다. 포트는 요청이 들어온 서버의 짝.
+    공개 서버면 공개 주소의 /install."""
+    if public.on():
+        return public.PUBLIC_URL + "/install"
     return f"http://{ops.lan_ip()}:{inst.http_port(request.url.port, request.url.scheme)}/install"
 
 
