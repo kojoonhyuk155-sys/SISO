@@ -19,7 +19,7 @@
   <h2>방문한 상점</h2>
   {% for p in act.places %}
   <a class="item me-link" href="/store/{{ p.store.id }}"><div><b>{{ p.store.name }}</b><div class="muted">{{ p.store.alley }} · {{ p.store.category }} · {{ p.last|mdhm }} · {{ p.n }}회 ({{ p.how|sort|join('·') }})</div></div><span class="me-go" aria-hidden="true">›</span></a>
-  {% else %}<div class="muted">영수증 인증이나 시소 페이로 결제한 가게가 여기 모여요. <a href="/customer#now">근처 가게 보기</a></div>{% endfor %}
+  {% else %}<div class="muted">영수증 인증이나 시소 페이로 결제한 가게가 여기 모여요. <a href="/app/map">근처 가게 보기</a></div>{% endfor %}
 </div>
 
 <div class="card list" id="spots" data-fold="5">

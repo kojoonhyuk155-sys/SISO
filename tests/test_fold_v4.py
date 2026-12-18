@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_fold_script_loaded_and_long_lists_marked(client):  # noqa: F811
     home = client.get("/customer").text
     assert "/static/fold.js" in home
-    assert 'id="sheetFold"' in home and "e.preventDefault()" in home  # 제휴점 목록: 아래쪽 접기, 끌기·누르기 겹침 막기
+    assert 'id="homeMap"' not in home  # 12/18 v8: 홈 지도는 빼고 아래 탭 '지도'로
     assert client.get("/app/events").text.count('data-fold="4"') == 2
     assert 'data-fold="8"' in client.get("/app/spots").text
     assert 'data-fold="6"' in client.get("/wallet").text

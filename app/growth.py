@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 
 from app import pay as sp
 from app import services as sv
-from app.models import HotdealVoucher, Ledger, StepLog, Store, User
+from app.models import HotdealVoucher, Ledger, MallOrder, StepLog, Store, User
 
 # ── 1·2. 시장 조사 ────────────────────────────────────────────
 # 가맹점 수는 시점이 서로 달라(2025 상반기·2026) 대략의 비중으로만 본다.
@@ -222,6 +222,73 @@ def store_hotdeals(session: Session, store: Store, now: datetime | None = None) 
                 customers=len({v.user_id for v in vs}))
 
 
+# ── 3-2. 시소몰 특가(12/18 v8): 온라인 쇼핑몰 입점 ─────────────────────
+# 캐시워크 '캐시딜'처럼, 입점한 온라인 쇼핑몰의 특가 상품을 모은 시소(1시소 = 1원)로 산다.
+# 쇼핑몰은 특가로 새 손님을 얻고, SISO는 판매가의 입점 수수료를 받는다(정산 때 뗌). 수수료율은 가정 값.
+MALL_FEE_BP = 1_000  # 입점 수수료 10%(가정: 오픈마켓 판매수수료 대략 6~15% 사이)
+MALL_ITEMS = [
+    dict(key="m-01", title="서울 로컬 원두 드립백 10개입", cat="식품", emoji="☕", seller="골목 로스터리 온라인관",
+         list_price=15_000, price=6_900, stock=30),
+    dict(key="m-02", title="광장시장 빈대떡 밀키트 2인", cat="식품", emoji="🥞", seller="서울 전통시장관",
+         list_price=14_000, price=6_500, stock=20),
+    dict(key="m-03", title="산지직송 감귤 2kg", cat="식품", emoji="🍊", seller="산지직송관",
+         list_price=16_000, price=8_900, stock=25),
+    dict(key="m-04", title="핸드크림 3종 세트", cat="생활", emoji="🧴", seller="소상공인 뷰티관",
+         list_price=18_000, price=7_900, stock=20),
+    dict(key="m-05", title="보조배터리 10,000mAh", cat="디지털", emoji="🔋", seller="디지털 특가관",
+         list_price=29_000, price=13_900, stock=10),
+    dict(key="m-06", title="서울 야경 엽서 8종", cat="굿즈", emoji="🌃", seller="서울 굿즈관",
+         list_price=8_000, price=2_900, stock=40),
+]
+MALL_CATS = ("식품", "생활", "디지털", "굿즈")
+MALL_RULE = "하루 수량 한정 · 1인 하루 1개(같은 상품) · 시소로 전액 결제 · 배송은 입점 쇼핑몰이 해요"
+
+
+def mall_item(key: str) -> dict | None:
+    return next((m for m in MALL_ITEMS if m["key"] == key), None)
+
+
+def mall_items(session: Session, user: User | None, now: datetime | None = None) -> list[dict]:
+    now = now or datetime.now()
+    start, end = _day(now)
+    today = session.exec(select(MallOrder).where(MallOrder.created_at >= start, MallOrder.created_at < end)).all()
+    out = []
+    for m in MALL_ITEMS:
+        sold = sum(1 for o in today if o.item_key == m["key"])
+        mine = next((o for o in today if o.item_key == m["key"] and user and o.user_id == user.id), None)
+        out.append(dict(m, sold=sold, left=max(0, m["stock"] - sold), mine=mine,
+                        off=round((1 - m["price"] / m["list_price"]) * 100)))
+    return out
+
+
+def buy_mall(session: Session, user: User, key: str, now: datetime | None = None) -> MallOrder:
+    now = now or datetime.now()
+    m = mall_item(key)
+    if not m:
+        raise sv.SisoError("없는 상품이에요.")
+    row = next(r for r in mall_items(session, user, now) if r["key"] == key)
+    if row["mine"]:
+        raise sv.SisoError("오늘 이 상품은 이미 샀어요. 월렛 '시소몰 주문'에서 볼 수 있어요.")
+    if row["left"] <= 0:
+        raise sv.SisoError("오늘 준비한 수량이 다 나갔어요.")
+    if sp.available(session, user) < m["price"]:
+        raise sv.SisoError(f"시소가 모자라요. {m['price']:,}시소가 필요해요.")
+    o = MallOrder(user_id=user.id, item_key=key, title=m["title"], seller=m["seller"], price=m["price"],
+                  list_price=m["list_price"], fee=m["price"] * MALL_FEE_BP // 10_000, created_at=now)
+    user.balance -= m["price"]
+    session.add_all([o, user, Ledger(user_id=user.id, kind="mall", amount=-m["price"], at=now,
+                                     memo=f"시소몰 · {m['title']}")])
+    session.commit()
+    session.refresh(o)
+    sv.log_step(session, user.id, "mall", f"{m['title']} · {m['price']}시소")
+    return o
+
+
+def mall_orders(session: Session, user_id: int) -> list[MallOrder]:
+    return list(session.exec(select(MallOrder).where(MallOrder.user_id == user_id)
+                             .order_by(MallOrder.created_at.desc())).all())
+
+
 # ── 4. 홈 배너: 서울시 협찬 행사(홍보비를 받았다고 가정) · 가게 광고 · 핫딜 ──────────
 SPONSOR_DAILY = 50_000  # 서울시 협찬 슬라이드 1칸 하루 홍보비(가정)
 STORE_AD_DAILY = 5_000  # 가게 배너 광고 하루 단가(프로 요금제는 월 7일 포함)
@@ -245,8 +312,11 @@ BANNERS = [
     dict(key="ad-deal", kind="deal", title="시소 핫딜 · 음료·사이드 900시소부터", sub="모은 시소로 오늘만",
          start=date(_Y, 1, 1), end=date(_Y + 1, 12, 31), tone="ember", href="/app/hotdeal",
          body=""),
+    dict(key="ad-mall", kind="mall", title="시소몰 특가 · 모은 시소로 온라인 쇼핑", sub="원두·밀키트·감귤 최대 64% 싸게",
+         start=date(_Y, 1, 1), end=date(_Y + 1, 12, 31), tone="navy", href="/app/mall",
+         body=""),
 ]
-BANNER_LABEL = {"seoul": "서울시 협찬", "store": "광고", "deal": "SISO 핫딜"}
+BANNER_LABEL = {"seoul": "서울시 협찬", "store": "광고", "deal": "SISO 핫딜", "mall": "시소몰 특가"}
 FESTIVAL = "2026 서울윈터페스티벌(12.11~2027.1.31) · 서울시"
 
 
@@ -302,7 +372,10 @@ def revenue(session: Session, now: datetime | None = None) -> dict:
     stores = session.exec(select(Store)).all()
     by_plan = {k: sum(1 for s in stores if (s.plan or "basic") == k) for k in PLANS}
     monthly = sum(PLANS[k]["monthly"] * n for k, n in by_plan.items())
+    mall = session.exec(select(MallOrder)).all()
     return dict(deal_siso=deal_siso, deal_count=len(session.exec(select(HotdealVoucher.id)).all()),
+                mall_count=len(mall), mall_sales=sum(o.price for o in mall), mall_fee=sum(o.fee for o in mall),
+                mall_fee_bp=MALL_FEE_BP,
                 sponsor_daily=SPONSOR_DAILY * len(sponsor), sponsor_n=len(sponsor),
                 store_ads=sum(1 for b in live if b["kind"] == "store"), store_ad_daily=STORE_AD_DAILY,
                 clicks=clicks, click_total=sum(clicks.values()), by_plan=by_plan, monthly=monthly,

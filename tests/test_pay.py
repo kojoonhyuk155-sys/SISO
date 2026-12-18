@@ -18,8 +18,7 @@ def test_rate_badges_on_screens(client):  # noqa: F811
     assert 'class="tier tier-' not in home and "상태 기준(가안)" not in home and "TIER_SHORT" not in home
     assert client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "demo_location": True}).json()["ok"]
     verified = client.get("/customer").text
-    countdown = verified.split('id="mapCountdown">', 1)[1].split("</span>", 1)[0]
-    assert "남음" in countdown and "애프터" not in countdown
+    assert 'id="countdown"' in verified
     assert "tier-after" not in verified and "애프터 포함" not in verified
     store = client.get("/store/1").text
     assert 'class="tier tier-' in store and "4만 원 쓰면 약" in store

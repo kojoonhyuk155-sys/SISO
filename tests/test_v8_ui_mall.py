@@ -1,0 +1,44 @@
+"""12/18 v8: 고객 앱 UI 피드백(모달·선·한 줄) + 시소몰 특가(온라인 쇼핑몰 입점)."""
+from sqlmodel import Session, select
+
+from app import growth as gr
+from app.models import Ledger, MallOrder
+from tests.test_flow import client  # noqa: F401
+
+
+def test_ui_feedback(client):  # noqa: F811
+    home = client.get("/").text
+    assert 'class="fg-modal"' in home and 'id="homeMap"' not in home and 'data-dist="500"' not in home
+    ev = client.get("/app/events").text
+    assert ev.count('class="ev-chips"') >= 1 and "border-left-color" not in ev
+    w = client.get("/wallet").text
+    assert 'class="tr-go"' in w and 'href="/taxi"' in w and 'href="/bike"' in w
+    css = client.get("/static/css/v8.css").text
+    assert ".event-card { border-left: 0; }" in css and "box-shadow: none" in css and ".nowrap" in css
+
+
+def test_mall_buy_and_revenue(client):  # noqa: F811
+    client.get("/")
+    client.post("/api/checkin", json={"qr": "EVENT_01"})  # 500시소
+    page = client.get("/app/mall").text
+    assert "시소몰 특가" in page and "엽서" in page
+    r = client.post("/app/mall/m-06/buy", follow_redirects=False)  # 2,900시소: 모자람
+    assert "err=" in r.headers["location"]
+    with Session(client.engine) as s:
+        from app.models import User
+        u = s.exec(select(User)).all()[-1]
+        u.balance = 10_000
+        s.add(u)
+        s.commit()
+    r = client.post("/app/mall/m-06/buy", follow_redirects=False)
+    assert "msg=" in r.headers["location"]
+    again = client.post("/app/mall/m-06/buy", follow_redirects=False)
+    assert "err=" in again.headers["location"]  # 1인 하루 1개
+    with Session(client.engine) as s:
+        o = s.exec(select(MallOrder)).one()
+        assert o.price == 2_900 and o.fee == 290
+        assert s.exec(select(Ledger).where(Ledger.kind == "mall")).one().amount == -2_900
+        rv = gr.revenue(s)
+        assert rv["mall_fee"] == 290 and rv["mall_count"] == 1
+    assert "서울 야경 엽서 8종" in client.get("/wallet").text
+    assert "시소몰 특가" in client.get("/").text

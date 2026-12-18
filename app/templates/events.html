@@ -24,13 +24,13 @@
     <div class="steps"><i class="{{ 'on' if progress.paid >= 1 }}"></i><i class="{{ 'on' if progress.paid >= 2 }}"></i></div>
     <div class="row"><b>내 진행: 2곳 중 {{ progress.paid }}곳 완료</b><span class="muted">{{ progress.left|remain }} 남음</span></div>
     {% if progress.bonus_done %}<div class="alert ok" style="margin:0">보너스 {{ pb.MULTI_STORE_BONUS|won }}시소를 받았어요.</div>{% endif %}
-    <a class="btn" href="/#now">{{ '가까운 제휴점 보기' if after.nearest else '1km 안 제휴점 보기' }}</a>
+    <a class="btn" href="/app/map">{{ '가까운 제휴점 보기' if after.nearest else '1km 안 제휴점 보기' }}</a>
   {% else %}
     <a class="btn accent-btn" href="/verify">관람 QR 인증하기</a>
   {% endif %}
 </div>
 
-<div class="card event-card stack" style="border-left-color:var(--brand)">
+<div class="card event-card stack">
   <div class="row"><h2 style="margin:0">야경명소 방문 적립</h2><span class="pill">{{ pb.SPOT_DAILY_MAX - spots_today|length if spots_today|length < pb.SPOT_DAILY_MAX else 0 }}회 남음</span></div>
   <div class="muted">서울 야경명소 51곳에서 위치와 현장 QR로 인증하면 {{ pb.SPOT_SISO|won }}시소. 하루 {{ pb.SPOT_DAILY_MAX }}곳까지. 적립 뒤 근처 한산한 골목 제휴점을 추천해요.</div>
   {% if spots_today %}<div class="muted">오늘 적립: {% for v in spots_today %}{{ v.spot_name }}{{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
@@ -44,7 +44,7 @@
     {% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
     <span class="ev-row-t"><b>{{ e.title }}</b>
     <div class="muted">{{ e.start }} ~ {{ e.end }} · {{ e.place }}</div>
-    <span class="chip">{{ e.kind }}</span>{% if e.fee %}<span class="chip">{{ e.fee[:20] }}</span>{% endif %}{% if e.start <= today %}<span class="chip" style="color:var(--ok);border-color:var(--ok)">진행 중</span>{% endif %}</span>
+    <span class="ev-chips"><span class="chip">{{ e.kind }}</span>{% if e.fee %}<span class="chip ev-fee">{{ e.fee[:20] }}</span>{% endif %}{% if e.start <= today %}<span class="chip" style="color:var(--ok);border-color:var(--ok)">진행 중</span>{% endif %}</span></span>
     <i class="ev-go" aria-hidden="true">›</i>
   </button>
   {% else %}
@@ -60,7 +60,7 @@
     {% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
     <span class="ev-row-t"><b>{{ e.title }}</b>
     <div class="muted">{{ e.start }} ~ {{ e.end }} · {{ e.place }} · DDP에서 {{ e.dist_m }}m</div>
-    <span class="chip">{{ e.kind }}</span><span class="chip">{{ e.free or '요금 정보 없음' }}</span>{% if e.ongoing %}<span class="chip" style="color:var(--ok);border-color:var(--ok)">진행 중</span>{% endif %}</span>
+    <span class="ev-chips"><span class="chip">{{ e.kind }}</span><span class="chip ev-fee">{{ e.free or '요금 정보 없음' }}</span>{% if e.ongoing %}<span class="chip" style="color:var(--ok);border-color:var(--ok)">진행 중</span>{% endif %}</span></span>
     <i class="ev-go" aria-hidden="true">›</i>
   </button>
   {% else %}

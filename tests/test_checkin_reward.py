@@ -74,7 +74,7 @@ def test_done_screen_shows_reward_balance_after_and_buttons(client):  # noqa: F8
     done = page.split('<div id="done">', 1)[1].split("<script", 1)[0]
     assert "첫 방문 +500시소 적립" in done and "지금 잔액" in done and "500시소" in done
     assert "페이백 +2%p" in done and "분 남음" in done
-    assert 'href="/customer#now"' in done and 'href="/wallet"' in done
+    assert 'href="/app/map"' in done and 'href="/wallet"' in done
     _checkin(client, "EVENT_03")
     done = client.get("/verify").text.split('<div id="done">', 1)[1].split("<script", 1)[0]
     assert "첫 방문 적립은 이미 받았어요 · 애프터 +2%p는 적용돼요" in done

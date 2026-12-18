@@ -3,7 +3,7 @@ import pytest
 
 from tests.test_flow import client  # noqa: F401  (?쎌뒪泥??ъ궗??
 
-MAP_PAGES = ["/", "/app/spots", "/store/1", "/owner?store=1"]
+MAP_PAGES = ["/app/map", "/app/spots", "/store/1", "/owner?store=1"]
 
 
 @pytest.mark.parametrize("path", MAP_PAGES)
@@ -39,9 +39,9 @@ def test_home_is_the_map(client):  # noqa: F811
     assert r.status_code == 307 and r.headers["location"] == "/app/map"  # 12/18 v7: 아래 탭 '지도'
 
     html = client.get("/").text
-    for part in ('id="homeMap"', 'class="fchip', 'data-dist="500"', 'id="sheet"', "/verify", "/app/spots", "따릉이"):
-        assert part in html, part
-    assert 'href="/app/map"' in html  # 12/18 v7: 아래 탭 '지도'(지역별 페이백)
+    assert 'id="homeMap"' not in html and "주변 페이백 지도" not in html  # 12/18 v8: 홈 수요 지도 뺌, 지도 탭으로
+    assert 'href="/app/map"' in html and "/verify" in html  # 아래 탭 '지도'(지역별 페이백)
+    assert 'id="payMap"' in client.get("/app/map").text
 
 
 def test_owner_demand_map(client):  # noqa: F811

@@ -368,7 +368,8 @@ def home(request: Request, session: Session = Depends(get_session), user: User =
                   station=dict(name=seoul.SUBWAY_STATION, lat=seoul.SUBWAY_POS[0], lng=seoul.SUBWAY_POS[1]),
                   bike_at=bike["at"], bike_src=bike["source"], sub_at=sub["at"], sub_src=sub["source"],
                   banners=gr.banners(session, now), banner_href=gr.banner_href,
-                  deals=sorted(gr.hotdeals(session, user, now), key=lambda d: (d["left"] == 0, d["siso"]))[:6])
+                  deals=sorted(gr.hotdeals(session, user, now), key=lambda d: (d["left"] == 0, d["siso"]))[:6],
+                  mall=gr.mall_items(session, user, now))
 
 
 # ── 2. 관람 QR 인증 ──────────────────────────────────────
@@ -511,6 +512,28 @@ def app_hotdeal_buy(key: str, session: Session = Depends(get_session), user: Use
     except sv.SisoError as e:
         return RedirectResponse(f"/app/hotdeal?err={quote(str(e))}", status_code=303)
     return RedirectResponse(f"/wallet/hotdeal/{v.id}?new=1", status_code=303)
+
+
+# ── 시소몰 특가(12/18 v8): 입점 온라인 쇼핑몰 특가 상품을 시소로 ─────────────
+@app.get("/app/mall", response_class=HTMLResponse)
+def app_mall(request: Request, cat: str = "", msg: str = "", err: str = "",
+             session: Session = Depends(get_session), user: User = Depends(current_user)):
+    items = gr.mall_items(session, user)
+    if cat in gr.MALL_CATS:
+        items = [m for m in items if m["cat"] == cat]
+    sv.log_step(session, user.id, "mall_view")
+    return render(request, "mall.html", user=user, items=items, cat=cat, cats=gr.MALL_CATS,
+                  avail=sp.available(session, user), rule=gr.MALL_RULE, msg=msg, err=err)
+
+
+@app.post("/app/mall/{key}/buy")
+def app_mall_buy(key: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        o = gr.buy_mall(session, user, key)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/app/mall?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/app/mall?msg={quote(f'주문 완료! {o.title} · {o.price:,}시소. 배송은 {o.seller}에서 해요.')}#{key}",
+                            status_code=303)
 
 
 def _my_voucher(session: Session, user: User, vid: int) -> HotdealVoucher:
@@ -703,7 +726,7 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
                   coupons=sp.coupons(session, user.id), avail=sp.available(session, user), held=sp.held(session, user.id),
                   store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE,
                   pay_cards=sp.cards(session, user.id), companies=sp.CARD_COMPANIES,
-                  vouchers=gr.vouchers(session, user.id, now),
+                  vouchers=gr.vouchers(session, user.id, now), mall_orders=gr.mall_orders(session, user.id),
                   hotdeal_used=-sum(l.amount for l in ledger if l.kind == "hotdeal"))
 
 

@@ -323,3 +323,17 @@ class HotdealVoucher(SQLModel, table=True):
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     expires_at: NaiveDatetime = Field(default_factory=datetime.now)
     used_at: Optional[NaiveDatetime] = None
+
+
+class MallOrder(SQLModel, table=True):
+    """시소몰 특가(12/18 v8): 입점한 온라인 쇼핑몰 특가 상품을 시소로 산 주문. SISO는 판매가의 입점 수수료를 받는다."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    item_key: str = Field(index=True)
+    title: str
+    seller: str = ""
+    price: int = 0  # 특가(원) = 낸 시소
+    list_price: int = 0  # 정가(원)
+    fee: int = 0  # SISO 입점 수수료(원)
+    status: str = "ordered"  # ordered(주문 완료·배송 준비)
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)

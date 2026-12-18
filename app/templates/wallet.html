@@ -109,6 +109,17 @@
   </details>{% endif %}
 </section>
 
+<section class="card" id="mall">
+  <div class="row"><h2 style="margin:0">시소몰 주문</h2><a class="text-link" href="/app/mall">특가 보러 가기 {{ icon("chevron", 16) }}</a></div>
+  <div class="list">
+  {% for o in mall_orders %}
+    <div class="item"><div><b>{{ o.title }}</b><div class="muted">{{ o.seller }} · {{ o.created_at|mdhm }} 주문 · 배송 준비</div></div><b class="minus">-{{ o.price|won }}</b></div>
+  {% else %}
+    <div class="empty muted">아직 주문이 없어요. 모은 시소로 입점 쇼핑몰 특가 상품을 살 수 있어요.</div>
+  {% endfor %}
+  </div>
+</section>
+
 <section class="card" id="coupons">
   <div class="row"><h2 style="margin:0">내 쿠폰</h2></div>
   <div class="muted" style="margin:4px 0 10px">가게 이름이 적힌 시소 쿠폰이에요. 가게 카운터에서 쿠폰을 열어 바코드를 보여 주거나 숫자 코드를 불러 주면, 그때 시소가 빠져요. 만들 때는 잔액에서 예약만 해 둬요.</div>
@@ -148,14 +159,18 @@
   <div class="muted" style="margin:4px 0 10px">이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
   {% if code %}<div class="alert ok tr-code">이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b></div>{% endif %}
 
+  <div class="tr-go">
+    <a class="btn" href="/taxi">🚕 택시 부르기</a>
+    {% if not drank %}<a class="btn" href="/bike">🚲 따릉이 타기</a>{% else %}<span class="btn" aria-disabled="true">🚲 오늘은 따릉이 불가</span>{% endif %}
+  </div>
+
   <a class="tr-block tx-entry" href="/taxi" style="display:block;text-decoration:none;color:inherit">
-    <div class="row"><b>🚕 SISO 제휴 택시 부르기</b></div>
+    <div class="row"><b>🚕 SISO 제휴 택시</b><span class="muted">›</span></div>
     <div class="muted" style="font-size:13px;margin-top:2px">서울 택시는 시소로 결제돼요. 경기 택시는 출발·도착이 모두 서울 안일 때만 시소를 쓸 수 있어요. 부족분은 카드로 내요.</div>
-    <span class="btn small" style="margin-top:6px">택시 부르기 ›</span>
   </a>
 
   <div class="tr-block">
-    <div class="row"><b>🚲 따릉이</b>{% if not drank %}<a class="btn small" href="/bike">따릉이 타기 ›</a>{% endif %}</div>
+    <div class="row"><b>🚲 따릉이</b></div>
     {% if not drank %}
     <div class="muted" style="margin:2px 0 6px">DDP 가까운 대여소 · {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %}</div>
     {% for b in near_bikes %}<div class="tr-row"><span>{{ b.name }} <span class="muted">{{ b.dist_m }}m</span></span><b class="{{ '' if b.bikes else 'muted' }}">{{ b.bikes }}대</b></div>{% else %}<div class="muted">대여소 정보를 불러오지 못했어요.</div>{% endfor %}

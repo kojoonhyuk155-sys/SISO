@@ -1,0 +1,49 @@
+/* 12/18 v8: 고객 앱 UI 피드백(모달 안내·선 없애기·한 줄 맞추기) + 시소몰 특가 */
+
+/* 1. 처음 안내는 모달로 */
+.fg-modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, .55); }
+.fg-modal[hidden] { display: none; }
+.fg-modal .first-guide { width: min(420px, 100%); margin: 0; background: #fff; border: 0; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
+.fg-modal .btn { width: 100%; }
+body.fg-open { overflow: hidden; }
+
+/* 2. 영수증 단계: 현재 단계 아래 밑줄 없애기 */
+.receipt-steps li[aria-current] { box-shadow: none; }
+
+/* 4. '예상'이 혼자 다음 줄로 넘어가지 않게 */
+.nowrap { white-space: nowrap; }
+.slot-hint .slot-note { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; }
+
+/* 5. 이벤트 카드 왼쪽 선 없애기 */
+.event-card { border-left: 0; }
+
+/* 6. 행사 뱃지(종류·요금·진행 중)를 한 줄에 */
+.ev-row-t > span.ev-chips:last-child, .ev-chips { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; margin-top: 4px; min-width: 0; max-width: 100%; }
+.ev-chips .chip { margin: 0; white-space: nowrap; flex: 0 0 auto; }
+.ev-chips .chip.ev-fee { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 7. 택시 부르기 · 따릉이 타기 버튼을 한 줄에 */
+.tr-go { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.tr-go .btn { width: 100%; margin: 0; white-space: nowrap; }
+.tr-go .btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+
+/* 시소몰 특가(온라인 쇼핑몰 입점) */
+.mall-hero { background: linear-gradient(135deg, #072048, #1E3A6E); color: #fff; }
+.mall-hero h1 { color: #fff; margin: 8px 0 4px; }
+.mall-hero .muted { color: rgba(255, 255, 255, .8); }
+.mall-list { display: grid; gap: 12px; }
+@media (min-width: 720px) { .mall-list { grid-template-columns: 1fr 1fr; } }
+.mall-card { display: grid; grid-template-columns: 92px 1fr; gap: 12px; margin: 0; }
+.mall-thumb { width: 92px; height: 92px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 40px; background: var(--brand-soft); }
+.mall-card h3 { margin: 0 0 2px; font-size: 16px; }
+.mall-price { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.mall-price .off { color: #E03131; font-weight: 800; }
+.mall-price b { font-size: 18px; }
+.mall-price s { color: var(--muted); font-size: 13px; }
+.mall-seller { font-size: 12px; }
+.mall-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.mall-mini { flex: 0 0 150px; display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: inherit; background: #fff; }
+.mall-mini .mall-thumb { width: 100%; height: 64px; font-size: 30px; margin-bottom: 4px; }
+.mall-mini b { font-size: 14px; }
+.mall-mini .mall-price { margin: 2px 0 0; }
+.mall-mini .mall-price b { font-size: 15px; }
