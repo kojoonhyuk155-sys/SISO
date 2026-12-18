@@ -130,3 +130,16 @@ body.fg-open { overflow: hidden; }
 @keyframes obP2 { 0% { opacity: 0; } 40% { opacity: 1; } 62% { opacity: 0; } }
 @keyframes obP3 { 0% { opacity: 0; } 62% { opacity: 1; } 96% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .ob-plank { animation: none; transform: rotate(-12deg); } .ob-weights .w { animation: none; opacity: 1; } .ob-pay .pv { animation: none; } .ob-pay .pv3 { opacity: 1; } }
+.ob-h2s { font-size: 18px !important; margin: 4px 0 8px !important; display: flex; align-items: center; gap: 8px; }
+.ob-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #07214A; color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.ob-slide .ob-seesaw { margin: 0 0 8px; max-height: 150px; }
+.ob-mini { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ob-mini li { background: #F6F7FB; border-radius: 10px; padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; }
+.ob-mini li b { font-size: 12.5px; color: #07214A; }
+.ob-mini li span { font-size: 11.5px; line-height: 1.4; color: #5B6475; }
+.ob-mini li.hot { background: #07214A; } .ob-mini li.hot b { color: #FFB347; } .ob-mini li.hot span { color: #DDE3F0; }
+.ob-siso { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #FFF4E8; border: 1px solid #FFD7AE; }
+.ob-word { display: flex; font-size: 30px; font-weight: 900; letter-spacing: -1px; color: #07214A; line-height: 1; }
+.ob-word .o { color: #F26918; }
+.ob-siso ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; color: #3B4456; }
+.ob-siso li b { display: inline-block; min-width: 30px; color: #F26918; }
