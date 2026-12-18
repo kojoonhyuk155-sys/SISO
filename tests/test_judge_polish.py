@@ -183,7 +183,7 @@ def test_onboarding_cards_match_rates(client):  # noqa: F811
     """첫 방문 소개 4장: 마일리지 소개, 기존 고정 적립과의 차이(상황별 페이백률, 실제 규칙 값), 시소 쓰는 곳, 4단계 사용법."""
     from app import payback as pb
     home = client.get("/customer").text
-    for s in ("가게 결제 마일리지", "정해진 페이백 비율만큼", "시소처럼", "붐빌 때", "한산할 때", "행사 참여",
+    for s in ("가게 결제 마일리지", "정해진 페이백 비율만큼", "시소처럼", ">시간</text>", ">참여</text>", ">수요</text>", ">페이백</text>", "ob-plank",
               "교통 지원", "온라인 입점 상품", "가게 메뉴 할인 프로모션", "4단계면",
               "건너뛰기", 'id="obTrack"', "1 / 4", "4 / 4"):
         assert s in home, s

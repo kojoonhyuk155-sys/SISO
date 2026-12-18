@@ -17,16 +17,51 @@
       <article class="ob-slide" aria-label="2 / 4">
         <p class="ob-eyebrow">이름이 시소인 이유</p>
         <h2>페이백률이 <em>시소처럼</em><br>오르내려요</h2>
-        <div class="ob-seesaw" aria-hidden="true">
-          <div class="ob-bar"><span class="lo">붐빌 때</span><span class="hi">한산할 때</span></div>
-          <div class="ob-pivot"></div>
-        </div>
-        <ul class="ob-chips">
-          <li><span>시간 · 수요: 한산한 시간 · 골목일수록</span><b>최대 +{{ p(pb.LOW_DEMAND_MAX_BP) }}%p</b></li>
-          <li class="hot"><span>행사 참여: 관람 인증 뒤 2시간</span><b>+{{ p(pb.AFTER_BP) }}%p</b></li>
-          <li><span>예약 · 4인 이상 크루 · 리뷰</span><b>각 +{{ p(pb.ACTION_BP) }}%p</b></li>
+        {% set b0 = pb.BASE_BP['indie'] %}{% set half = pb.LOW_DEMAND_MAX_BP // 2 %}
+        <svg class="ob-seesaw" viewBox="0 0 340 190" role="img" aria-label="시간·수요·참여가 왼쪽에 쌓일수록 오른쪽 페이백이 {{ p(b0) }}%에서 최대 {{ p(pb.CAP_AFTER_BP) }}%까지 올라가는 시소">
+          <defs><linearGradient id="obSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07214A"/><stop offset="1" stop-color="#25407A"/></linearGradient></defs>
+          <rect x="0" y="0" width="340" height="190" rx="16" fill="url(#obSky)"/>
+          <circle cx="150" cy="30" r="12" fill="#FFE7A8"/><circle cx="156" cy="26" r="11" fill="#14306A"/>
+          <g fill="#fff" opacity=".75"><circle cx="24" cy="18" r="1.5"/><circle cx="118" cy="14" r="1.2"/><circle cx="196" cy="26" r="1.4"/><circle cx="232" cy="12" r="1.1"/><circle cx="160" cy="40" r="1"/></g>
+          <path d="M0 160 Q85 150 170 158 T340 156 V190 H0Z" fill="#245C3F"/>
+          <g fill="#3E9A62"><path d="M20 160 l4 -9 l4 9z"/><path d="M308 158 l4 -10 l4 10z"/><path d="M262 160 l3 -7 l3 7z"/><path d="M84 158 l3 -7 l3 7z"/></g>
+          <ellipse cx="170" cy="160" rx="62" ry="5" fill="#0B2A1C" opacity=".45"/>
+          <!-- 받침: 남산타워 모양 -->
+          <path d="M160 158 L166 122 H174 L180 158 Z" fill="#F26918"/>
+          <rect x="163" y="116" width="14" height="7" rx="3" fill="#F26918"/>
+          <rect x="168.5" y="104" width="3" height="13" fill="#F26918"/>
+          <rect x="154" y="156" width="32" height="6" rx="3" fill="#B8470A"/>
+          <g class="ob-plank">
+            <rect x="20" y="98" width="300" height="10" rx="5" fill="#F26918"/>
+            <rect x="20" y="104" width="300" height="4" rx="2" fill="#C2510F"/>
+            <circle cx="170" cy="103" r="5" fill="#FFD08A" stroke="#07214A" stroke-width="2"/>
+            <rect x="26" y="90" width="40" height="8" rx="4" fill="#07214A"/>
+            <rect x="274" y="90" width="40" height="8" rx="4" fill="#07214A"/>
+            <path d="M80 98 v-14 h7 M260 98 v-14 h-7" stroke="#FFD08A" stroke-width="4" fill="none" stroke-linecap="round"/>
+            <g fill="#F26918"><circle cx="294" cy="60" r="7"/><path d="M286 89 v-12 a8 8 0 0 1 16 0 v12z"/></g>
+            <g class="ob-weights" font-size="12" font-weight="800" text-anchor="middle">
+              <g class="w w1"><rect x="20" y="66" width="62" height="22" rx="6" fill="#fff"/><text x="51" y="81" fill="#07214A">시간</text></g>
+              <g class="w w2"><rect x="24" y="43" width="54" height="22" rx="6" fill="#FFE3C2"/><text x="51" y="58" fill="#07214A">수요</text></g>
+              <g class="w w3"><rect x="28" y="20" width="46" height="22" rx="6" fill="#FFB347"/><text x="51" y="35" fill="#07214A">참여</text></g>
+            </g>
+            <g class="ob-pay" text-anchor="middle">
+              <rect x="232" y="16" width="100" height="36" rx="10" fill="#fff"/>
+              <path d="M288 52 l6 6 l6 -6z" fill="#fff"/>
+              <text x="257" y="38" font-size="11" font-weight="800" fill="#5B6475">페이백</text>
+              <text class="pv pv0" x="303" y="40" font-size="17" font-weight="900" fill="#07214A">{{ p(b0) }}%</text>
+              <text class="pv pv1" x="303" y="40" font-size="17" font-weight="900" fill="#C2510F">{{ p(b0 + half) }}%</text>
+              <text class="pv pv2" x="303" y="40" font-size="17" font-weight="900" fill="#E8590C">{{ p(b0 + pb.LOW_DEMAND_MAX_BP) }}%</text>
+              <text class="pv pv3" x="303" y="40" font-size="17" font-weight="900" fill="#F26918">{{ p(pb.CAP_AFTER_BP) }}%</text>
+            </g>
+          </g>
+          <text x="170" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#DDEFE4">왼쪽에 쌓일수록 → 오른쪽 페이백이 올라가요</text>
+        </svg>
+        <ul class="ob-chips ob-keys">
+          <li><span><b class="k">시간</b> 한산한 시간일수록</span><b>시간 · 수요 합쳐</b></li>
+          <li><span><b class="k">수요</b> 한산한 골목일수록</span><b>최대 +{{ p(pb.LOW_DEMAND_MAX_BP) }}%p</b></li>
+          <li class="hot"><span><b class="k">참여</b> 행사 관람 뒤 2시간 · 예약 · 4인 크루 · 리뷰</span><b>+{{ p(pb.AFTER_BP) }}%p · 각 +{{ p(pb.ACTION_BP) }}%p</b></li>
         </ul>
-        <p class="ob-note">붐비면 기본 비율로 내려가요. 지금 비율이 높은 가게는 지도에서 보여요(최대 {{ p(pb.CAP_AFTER_BP) }}%).</p>
+        <p class="ob-note">기본 {{ p(b0) }}%(개인 가게)에서 시작해 평소 최대 {{ p(pb.CAP_NORMAL_BP) }}%, 행사 뒤 최대 {{ p(pb.CAP_AFTER_BP) }}%. 붐비면 다시 내려가요.</p>
       </article>
 
       <article class="ob-slide" aria-label="3 / 4">

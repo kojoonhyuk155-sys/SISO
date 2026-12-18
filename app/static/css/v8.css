@@ -112,11 +112,21 @@ body.fg-open { overflow: hidden; }
 .ob-calc { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 12px 16px; border-radius: 16px; background: var(--navy, #18234A); color: #fff; font-size: 15px; font-weight: 700; }
 .ob-calc i { font-style: normal; opacity: .6; }
 .ob-calc b { font-size: 22px; color: #FFB347; }
-.ob-seesaw { position: relative; height: 70px; margin: 4px 6px 14px; }
-.ob-bar { position: absolute; left: 0; right: 0; top: 26px; height: 8px; border-radius: 99px; background: #18234A; transform-origin: 50% 50%; animation: obTilt 3.2s ease-in-out infinite; }
-.ob-bar span { position: absolute; top: -26px; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
-.ob-bar .lo { left: 0; background: #E9ECF3; color: #5B6475; }
-.ob-bar .hi { right: 0; background: #FFB347; color: #18234A; }
-.ob-pivot { position: absolute; left: 50%; top: 36px; width: 0; height: 0; margin-left: -14px; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 26px solid #E8590C; }
-@keyframes obTilt { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
-@media (prefers-reduced-motion: reduce) { .ob-bar { animation: none; transform: rotate(-9deg); } }
+.ob-seesaw { display: block; width: 100%; height: auto; margin: 2px 0 14px; border-radius: 16px; }
+.ob-plank { transform-box: view-box; transform-origin: 170px 103px; animation: obTilt 7s ease-in-out infinite; }
+.ob-weights .w { animation: 7s ease-in-out infinite; opacity: 0; }
+.ob-weights .w1 { animation-name: obW1; } .ob-weights .w2 { animation-name: obW2; } .ob-weights .w3 { animation-name: obW3; }
+.ob-pay .pv { opacity: 0; animation: 7s steps(1, end) infinite; }
+.ob-pay .pv0 { animation-name: obP0; } .ob-pay .pv1 { animation-name: obP1; } .ob-pay .pv2 { animation-name: obP2; } .ob-pay .pv3 { animation-name: obP3; }
+.ob-keys li { padding: 9px 12px; font-size: 13px; }
+.ob-keys li b:last-child { font-size: 13px; text-align: right; }
+.ob-chips .k { color: inherit; font-size: 14px; margin-right: 4px; }
+@keyframes obTilt { 0%, 12% { transform: rotate(0deg); } 20%, 34% { transform: rotate(-4deg); } 42%, 56% { transform: rotate(-8deg); } 64%, 88% { transform: rotate(-12deg); } 100% { transform: rotate(0deg); } }
+@keyframes obW1 { 0%, 12% { opacity: 0; transform: translateY(-14px); } 18%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes obW2 { 0%, 34% { opacity: 0; transform: translateY(-14px); } 40%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes obW3 { 0%, 56% { opacity: 0; transform: translateY(-14px); } 62%, 88% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+@keyframes obP0 { 0% { opacity: 1; } 18% { opacity: 0; } 96% { opacity: 1; } }
+@keyframes obP1 { 0% { opacity: 0; } 18% { opacity: 1; } 40% { opacity: 0; } }
+@keyframes obP2 { 0% { opacity: 0; } 40% { opacity: 1; } 62% { opacity: 0; } }
+@keyframes obP3 { 0% { opacity: 0; } 62% { opacity: 1; } 96% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ob-plank { animation: none; transform: rotate(-12deg); } .ob-weights .w { animation: none; opacity: 1; } .ob-pay .pv { animation: none; } .ob-pay .pv3 { opacity: 1; } }
