@@ -31,6 +31,12 @@
     .side.pub { width: 300px; }
     .side.pub a.kit-side { margin-top: 10px; background: #FFA733; color: #18234A; }
     .side.pub a.home-back { font-size: 16px; min-height: 46px; padding: 0 18px; }
+    .mob-hint { margin-top: 28px; }
+    .mob-hint h2 { font-size: 22px; line-height: 1.4; margin: 0 0 8px; color: #fff; }
+    .mob-hint p { font-size: 14px; color: #C9D1E8; margin: 0 0 14px; }
+    .mob-qr { width: 160px; height: 160px; padding: 10px; background: #fff; border-radius: 14px; }
+    .mob-qr svg { width: 100%; height: 100%; display: block; }
+    .side.pub a.mob-apk { margin-top: 12px; min-height: 0; padding: 0; background: none; color: #FFC77A; font-size: 13px; font-weight: 600; text-decoration: underline; }
     @media (max-width: 899px) { .side { display: none; } }
   </style>
 </head>
@@ -39,6 +45,12 @@
   <div class="side pub">
     <a class="home-back" href="/" target="_top">← 처음으로</a>
     <a class="home-back kit-side" href="/kit" target="_blank" rel="noopener">QR·영수증 찍어 보기 ↗</a>
+    <div class="mob-hint">
+      <h2>휴대폰으로 열면<br>실제 앱처럼 체험할 수 있어요</h2>
+      <p>QR을 찍으면 이 화면이 휴대폰에서 바로 열려요.</p>
+      {% if phone_qr %}<div class="mob-qr" aria-label="휴대폰으로 고객 앱 열기 QR">{{ phone_qr }}</div>{% endif %}
+      <a class="mob-apk" href="/install" target="_blank" rel="noopener">안드로이드 앱 받기 ↗</a>
+    </div>
     <a href="#" id="reload" style="display:none"></a><a href="#" id="wide" style="display:none"></a>
   </div>
   {% else %}

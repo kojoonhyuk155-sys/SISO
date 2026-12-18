@@ -194,3 +194,15 @@ def test_onboarding_cards_match_rates(client):  # noqa: F811
         assert s in home, s
     for bad in ("가안", "모의", "체험판", "시연"):
         assert bad not in home.split('id="firstGuide"')[1].split("</script>")[0], bad
+
+def test_public_phone_frame_mobile_hint(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main, public
+    monkeypatch.setattr(public, "on", lambda: True)
+    monkeypatch.setitem(main.templates.env.globals, "public_demo", lambda: True)
+    h = TestClient(main.app).get("/phone?u=/customer").text
+    assert "휴대폰으로 열면" in h and "실제 앱처럼 체험할 수 있어요" in h
+    assert 'class="mob-qr"' in h and "<svg" in h and 'href="/install"' in h
+    monkeypatch.setattr(public, "on", lambda: False)
+    monkeypatch.setitem(main.templates.env.globals, "public_demo", lambda: False)
+    assert 'class="mob-qr"' not in TestClient(main.app).get("/phone?u=/customer").text

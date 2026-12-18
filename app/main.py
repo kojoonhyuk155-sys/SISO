@@ -460,7 +460,11 @@ def phone_view(request: Request, u: str = "/"):
     """노트북에서 고객용 앱을 휴대폰 크기 화면으로 보여 준다(앱 화면은 iframe 안에서 휴대폰 너비로 그려짐)."""
     if not u.startswith("/") or u.startswith("//") or u.startswith("/phone"):
         u = "/"
-    return templates.TemplateResponse(request, "phone.html", {"u": u})
+    ctx = {"u": u}
+    if public.on():  # 공개 모드 PC 왼쪽: 휴대폰으로 같은 화면 열기 QR(공개 주소)
+        ctx["phone_url"] = public.PUBLIC_URL + "/customer"
+        ctx["phone_qr"] = Markup(ops.qr_svg(ctx["phone_url"]))
+    return templates.TemplateResponse(request, "phone.html", ctx)
 
 
 @app.get("/map")
