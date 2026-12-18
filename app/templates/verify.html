@@ -86,6 +86,14 @@ $('geo').onclick = () => {
     { enableHighAccuracy: true, timeout: 8000 });
 };
 $('demoGeo').onclick = () => { demoLoc = true; pos = null; refresh(); };
+// 시연 안내의 '샘플 행사로 인증해 보기'(/verify?code=EVENT_01): 행사 ID를 채우고 바로 인증
+{
+  const pre = new URLSearchParams(location.search).get('code');
+  if (pre && isDemo(pre) && !document.querySelector('#done .checkin-done')) {
+    $('qrText').value = pre.trim().toUpperCase(); qr = $('qrText').value; refresh();
+    setTimeout(() => $('submit').click(), 300);
+  }
+}
 $('submit').onclick = async () => {
   $('submit').disabled = true;
   const res = await fetch('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' },

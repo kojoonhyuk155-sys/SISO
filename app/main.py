@@ -33,6 +33,7 @@ from app import transit as tr
 from app import sample
 from app import pay as sp
 from app import install as inst
+from app import public
 from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
@@ -126,6 +127,7 @@ def sample_count(request: Request) -> int:
 
 
 templates.env.globals["sample_count"] = sample_count
+templates.env.globals["public_demo"] = public.on
 
 
 # ── 휴대폰 홈 화면에 앱처럼 추가(PWA) ─────────────────────────
@@ -238,8 +240,53 @@ def home_guide(session: Session, user: User) -> dict:
                 bikes=[] if drank else seoul.nearest_bikes(lat, lng, 3), bike_at=bike["at"], bike_src=bike["source"],
                 trains=seoul.next_trains(1), sub_at=sub["at"], sub_src=sub["source"], station=seoul.SUBWAY_STATION)
 
-# ── 1. 홈 = 페이백률 지도 (한 화면) ───────────────────────
+@app.get("/healthz", include_in_schema=False)
+def healthz(session: Session = Depends(get_session)):
+    session.execute(text("SELECT 1"))
+    return {"ok": True}
+
+
+# ── 공개 시연 안내(PUBLIC_DEMO=1일 때 첫 화면) ─────────────────
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def root(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    if not public.on():
+        return home(request, session, user)
+    if request.query_params.get("src") == "home":  # 홈 화면에 추가한 앱으로 열면 바로 고객 앱
+        return RedirectResponse("/customer", status_code=303)
+    mobile = public.is_mobile(request.headers.get("user-agent", ""))
+    return render(request, "demo_home.html", mobile=mobile, user=user, sample=public.SAMPLE_CODE,
+                  demo_events=[dict(code=e.qr_code, name=e.name) for e in sv.demo_events(session)],
+                  demo_note=sp.DEMO_NOTE, try_store=session.get(Store, public.TRY_STORE_ID), visit=pb.VISIT_SISO)
+
+
+@app.post("/demo/restart")
+def demo_restart(session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """내 체험 처음부터: 이 방문자(쿠키)의 기록만 지운다."""
+    public.restart_visitor(session, user)
+    return RedirectResponse("/customer?restarted=1", status_code=303)
+
+
+@app.post("/demo/counter-try")
+def demo_counter_try(code: str = Form(...), amount: str = Form(str(public.TRY_AMOUNT)),
+                     session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """혼자서 결제 끝까지: 시연 가게 카운터에 금액을 직접 입력한 주문을 만들고, 내 시소 페이 코드를 채워 연다."""
+    code = "".join(ch for ch in code if ch.isdigit())
+    pc = session.exec(select(sp.PayCode).where(sp.PayCode.code == code, sp.PayCode.user_id == user.id)).first()
+    if not pc:
+        raise HTTPException(404, "내 결제 코드가 아니에요.")
+    amt = int("".join(ch for ch in amount if ch.isdigit()) or 0) or public.TRY_AMOUNT
+    amt = min(amt, public.MAX_AMOUNT)
+    if not sp.default_card(session, user.id) and sp.available(session, user) > 0:
+        amt = min(amt, sp.available(session, user))  # 카드(모의)가 없으면 가진 시소 안에서 결제해 보게
+    st = _store_or_404(session, public.TRY_STORE_ID)
+    try:
+        o = sp.create_direct(session, st, amt)
+    except sv.SisoError as e:
+        return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
+    return RedirectResponse(f"/counter?store={st.id}&tab=pay&order={o.id}&code={code}", status_code=303)
+
+
+# ── 1. 홈 = 페이백률 지도 (한 화면) ───────────────────────
 @app.get("/customer", response_class=HTMLResponse)
 def home(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
     now = datetime.now()
@@ -443,6 +490,11 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
     try:
         amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
         paid = datetime.fromisoformat(paid_at)
+        if public.on():  # 공개 시연 남용 방지(가안)
+            if amt > public.MAX_AMOUNT:
+                raise sv.SisoError(f"공개 시연에서는 1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
+            if public.receipts_today(session, user.id, datetime.now()) >= public.MAX_RECEIPTS_PER_DAY:
+                raise sv.SisoError(f"공개 시연에서는 하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
                               paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
                               crew_size=crew_size, wrote_review=wrote_review)
@@ -795,7 +847,12 @@ def owner_store(store_id: int, vacancy: str = Form(...), reservations: str = For
 
 # ── 9. 시연 운영 보조(/ops): 노트북에서만 ────────────────────
 def require_ops(request: Request) -> None:
-    """현장 와이파이의 다른 기기가 시소를 넣지 못하게 노트북(localhost)에서만 연다. PIN이 있으면 PIN도."""
+    """현장 와이파이의 다른 기기가 시소를 넣지 못하게 노트북(localhost)에서만 연다. PIN이 있으면 PIN도.
+    공개 시연 모드에서는 누구나 읽기(GET)만 하고, 데이터를 바꾸는 요청은 모두 막는다."""
+    if public.on():
+        if request.method not in ("GET", "HEAD"):
+            raise HTTPException(403, "공개 시연에서는 운영 화면을 읽기만 할 수 있어요.")
+        return
     if not ops.is_local(request.client.host if request.client else None):
         raise HTTPException(403, "운영 보조 화면은 노트북에서 http://localhost:8000/ops 로만 열 수 있어요.")
     require_staff(request)
@@ -809,6 +866,8 @@ def _ops(msg: str = "", err: str = "", **extra) -> RedirectResponse:
 # ── 9. 예전 운영 대시보드(/admin): 노트북이면 운영 보조, 그 밖은 사장님 화면으로 ─────────
 @app.get("/admin", dependencies=[Depends(require_staff)])
 def admin(request: Request):
+    if public.on():
+        return RedirectResponse("/ops?tab=perf", status_code=307)
     if not ops.is_local(request.client.host if request.client else None):
         return RedirectResponse("/owner", status_code=307)
     keep = {k: v for k, v in request.query_params.items() if k in ("msg", "rule_err")}
@@ -968,8 +1027,9 @@ OPS_TABS = {"demo": "시연 조작", "perf": "성과·정산", "rules": "규칙�
 @app.get("/ops", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
 def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get_session),
              user: User = Depends(current_user)):
-    tab = tab if tab in OPS_TABS else "demo"
-    join = request.query_params.get("join", "")
+    tabs = {k: v for k, v in OPS_TABS.items() if k != "demo"} if public.on() else OPS_TABS
+    tab = tab if tab in tabs else next(iter(tabs))
+    join = request.query_params.get("join", "") if not public.on() else ""
     join_user = ops.redeem_join(session, join) if join else None
     join_url = ops.app_url(f"/join/{join}") if join_user else ""
     level, source = sv.congestion(session)
@@ -987,7 +1047,7 @@ def ops_page(request: Request, tab: str = "demo", session: Session = Depends(get
                                     after=sv.in_post_event_window(e, now)) for e in sv.demo_events(session)],
                   pending=len(session.exec(select(Receipt.id).where(Receipt.status == "pending")).all()),
                   msg=request.query_params.get("msg", ""), err=request.query_params.get("err", ""),
-                  tab=tab, tabs=OPS_TABS, **(_ops_data(request, session) if tab != "demo" else {}))
+                  tab=tab, tabs=tabs, **(_ops_data(request, session) if tab != "demo" else {}))
 
 
 @app.get("/ops/print", response_class=HTMLResponse, dependencies=[Depends(require_ops)])
@@ -1363,8 +1423,12 @@ def counter_order_status(order_id: int, status: str, session: Session = Depends(
 @app.post("/counter/direct", dependencies=[Depends(require_staff)])
 def counter_direct(store: int = Form(...), amount: str = Form(...), session: Session = Depends(get_session)):
     st = _store_or_404(session, store)
+    amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
+    if public.on() and amt > public.MAX_AMOUNT:
+        return RedirectResponse(_counter_url(st.id, "pay", err=f"공개 시연에서는 1건 {public.MAX_AMOUNT:,}원까지예요."),
+                                status_code=303)
     try:
-        o = sp.create_direct(session, st, int("".join(ch for ch in amount if ch.isdigit()) or 0))
+        o = sp.create_direct(session, st, amt)
     except sv.SisoError as e:
         return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
     return RedirectResponse(_counter_url(st.id, "pay", order=o.id), status_code=303)

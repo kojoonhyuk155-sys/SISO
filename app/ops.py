@@ -16,6 +16,9 @@ JOIN_TTL = timedelta(hours=12)
 
 
 def is_local(host: str | None) -> bool:
+    from app import public
+    if public.on():  # 인터넷 공개 시연: 프록시 뒤라 접속 주소를 믿지 않는다
+        return False
     return (host or "") in LOCAL_HOSTS
 
 

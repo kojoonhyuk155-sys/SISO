@@ -3,6 +3,15 @@
 2026 서울 야간경제 활성화 해커톤 본선 시연용 웹앱이다. 행사 관람 인증부터 저수요 골목 선택, 영수증 인증, 시소 적립·사용까지 한 동선으로 보여 준다.
 FastAPI, Jinja2, 순수 JS, SQLite로 만들었다. 페이백률은 모두 기획안 가안이다.
 
+## 공개 시연 URL(Render)
+
+- `render.yaml`(Blueprint)로 무료 웹 서비스 하나를 만든다. 브랜치 `feature/public-demo`, 환경변수 `PUBLIC_DEMO=1`.
+- 키(`TMAP_APP_KEY`, `SEOUL_API_KEY`, `SEOUL_SUBWAY_API_KEY`)는 Render 화면에서만 넣는다. 없어도 모의 값으로 돌아간다.
+- 공개 모드: 첫 화면은 시연 안내(3분 체험), 로그인 없음, 운영 화면은 읽기 전용, 결제는 모두 모의, 방문자별 '내 체험 처음부터'.
+- 무료 플랜은 15분 쓰지 않으면 잠들고(첫 접속 약 1분), 다시 시작하면 DB가 시드 상태로 새로 만들어진다.
+- 상태 확인: `/healthz`
+- 데이터 출처: 서울 열린데이터광장 상권분석서비스(OA-15572·15577·15560)·야경명소(OA-22579)·문화행사(OA-15486) 파생 자료만 저장소에 있다(`data/raw/SOURCES.md`). 생활인구 원자료는 올리지 않는다.
+
 ## PyCharm에서 실행
 
 1. PyCharm에서 **File → Open**으로 `C:\Users\kojoo\Desktop\SISO_MVP` 폴더를 연다.

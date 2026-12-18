@@ -3,10 +3,19 @@
 {% block wrapclass %}{{ 'wide' if tab == 'demo' else 'wide xwide' }}{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2">{% endblock %}
 {% block content %}
+{% if public_demo() %}
+<style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>
+<div class="own-head">
+  <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">공개 시연에서는 성과·정산·규칙을 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
+  <div class="row" style="gap:8px"><a class="btn ghost small" href="/">시연 안내</a></div>
+</div>
+{% else %}
 <div class="own-head">
   <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(노트북 전용)</span></h1><span class="muted">노트북에서만 열려요 · 앱 주소 <b>{{ app_url }}</b>{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
   <div class="row" style="gap:8px"><a class="btn ghost small" href="/ops/print" target="_blank">접속 QR 인쇄</a></div>
 </div>
+{% endif %}
+<div class="{{ 'ops-ro' if public_demo() }}">
 <nav class="ops-tabs" aria-label="운영 메뉴">
   {% for k, label in tabs.items() %}<a href="/ops?tab={{ k }}"{% if k == tab %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
 </nav>
@@ -149,6 +158,7 @@
 {% else %}
 {% include "_ops_tabs.html" %}
 {% endif %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script>

@@ -1,0 +1,26 @@
+# Render Blueprint: 공개 시연 URL(무료 플랜). 키 값은 여기 넣지 않고 Render 화면에서 입력한다.
+# 무료 플랜은 디스크가 남지 않아 다시 시작할 때마다 DB가 시드(체험 데이터·팜플렛 행사 3개)로 새로 만들어진다.
+services:
+  - type: web
+    name: siso-demo
+    runtime: python
+    plan: free
+    region: singapore
+    branch: feature/public-demo
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: PUBLIC_DEMO
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: TZ
+        value: Asia/Seoul
+      - key: TMAP_APP_KEY
+        sync: false
+      - key: SEOUL_API_KEY
+        sync: false
+      - key: SEOUL_SUBWAY_API_KEY
+        sync: false

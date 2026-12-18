@@ -8,6 +8,20 @@
 {% block content %}
 {% import "_event_sheet.html" as evs with context %}
 {% from "components/_icons.html" import icon %}
+{% if public_demo() %}
+<section class="card demo-strip" style="border-left:4px solid #F59F00;margin-bottom:12px">
+  <div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+    <b>3분 체험</b><span class="muted" style="font-size:13px">샘플 행사 인증 → 적립 확인 → 근처 가게 → 시소 페이 결제</span>
+  </div>
+  {% if request.query_params.get('restarted') %}<div class="alert ok" style="margin:8px 0 0">내 체험 기록을 지웠어요. 처음부터 해 보세요.</div>{% endif %}
+  <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">
+    <a class="btn accent-btn" href="/verify?code=EVENT_01">샘플 행사로 인증해 보기</a>
+    <a class="btn secondary" href="/pay">시소 페이</a>
+    <form method="post" action="/demo/restart" style="margin:0"><button class="btn ghost">내 체험 처음부터</button></form>
+  </div>
+  <div class="muted" style="font-size:12px;margin-top:8px">팜플렛 행사 ID <b>EVENT_01~03</b>은 인증 탭에서 직접 입력할 수 있어요. 시연용 모의 결제 · 실제 돈이 나가지 않아요.</div>
+</section>
+{% endif %}
 <div class="page-heading">
   <h1>시소 홈</h1>
   <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }}</span>

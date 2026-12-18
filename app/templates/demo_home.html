@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}시연 안내{% endblock %}
+{% block bodyclass %}demo-home{% endblock %}
+{% block wrapclass %}wide{% endblock %}
+{% block content %}
+{% set app_href = '/customer' %}{# PC는 base.html이 휴대폰 틀(/phone)로 감싼다 #}
+<style>
+.demo-home .dh-hero{background:linear-gradient(135deg,#1E2A4A,#33427a);color:#fff;border-radius:18px;padding:22px 20px;margin-bottom:14px}
+.demo-home .dh-hero h1{margin:0 0 6px;font-size:26px}
+.demo-home .dh-hero p{margin:0;opacity:.9;line-height:1.5}
+.demo-home .dh-steps{display:grid;gap:8px;margin:14px 0 0;padding:0;list-style:none;counter-reset:s}
+.demo-home .dh-steps li{counter-increment:s;background:rgba(255,255,255,.12);border-radius:12px;padding:10px 12px}
+.demo-home .dh-steps li::before{content:counter(s);display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#F59F00;color:#1E2A4A;font-weight:800;margin-right:8px}
+.demo-home .dh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.demo-home .dh-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;border:1px solid var(--line,#e3e7ef);border-radius:16px;padding:16px;background:var(--card,#fff)}
+.demo-home .dh-card:hover{border-color:#F59F00}
+.demo-home .dh-card b{font-size:18px}
+.demo-home .dh-card .go{margin-top:auto;font-weight:700;color:#C77700}
+.demo-home code{background:#fff3d6;padding:1px 6px;border-radius:6px;font-weight:700}
+</style>
+
+<section class="dh-hero">
+  <h1>SISO 시소 · 3분 체험</h1>
+  <p>행사가 끝난 뒤 한산한 골목 가게로 발길을 잇고, 받은 페이백(시소)으로 서울 교통까지. 로그인 없이 바로 써 보세요.</p>
+  <ol class="dh-steps">
+    <li><b>샘플 행사로 관람 인증</b> → 행사당 1회 +{{ visit|won }}시소 적립</li>
+    <li><b>근처 가게</b>에서 지금 페이백률이 높은 골목 가게 보기</li>
+    <li><b>시소 페이</b>로 결제 → '카운터에서 결제해 보기'로 혼자서 끝까지</li>
+  </ol>
+  <div style="margin-top:14px">
+    <a class="btn accent-btn" href="/verify?code={{ sample }}" style="display:inline-block">샘플 행사로 인증해 보기</a>
+  </div>
+</section>
+
+<div class="demo-pay" style="margin-bottom:12px">{{ demo_note }} · 가게·상호·좌표는 모두 시연용 가상 값이에요.</div>
+
+<div class="dh-cards">
+  <a class="dh-card" href="{{ app_href }}">
+    <span class="tag">시민·관광객</span><b>고객 앱</b>
+    <span class="muted">관람 인증, 페이백률 지도, 시소 페이, 월렛·교통</span>
+    <span class="go">고객 앱 열기 →</span>
+  </a>
+  <a class="dh-card" target="_top" href="/owner?store={{ try_store.id if try_store else 1 }}">
+    <span class="tag">상인</span><b>사장님 화면</b>
+    <span class="muted">시간대별 페이백률, 영수증 승인, 성과·정산</span>
+    <span class="go">사장님 화면 열기 →</span>
+  </a>
+  <a class="dh-card" target="_top" href="/counter?store={{ try_store.id if try_store else 1 }}">
+    <span class="tag">상인</span><b>카운터</b>
+    <span class="muted">테이블 주문, 시소 페이 바코드 결제(모의), 예약·웨이팅</span>
+    <span class="go">카운터 열기 →</span>
+  </a>
+  <a class="dh-card" target="_top" href="/ops?tab=perf">
+    <span class="tag">운영(읽기 전용)</span><b>운영 보조</b>
+    <span class="muted">재원별 지급, 점포 정산, 규칙(가안)과 부정 방지</span>
+    <span class="go">운영 화면 보기 →</span>
+  </a>
+</div>
+
+<section class="card" style="margin-top:14px">
+  <h2 style="margin-top:0">팜플렛 관람 QR이 없나요?</h2>
+  <p class="muted" style="margin:0">고객 앱 <b>인증</b> 탭의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 시연 행사는 위치·시간 검사를 하지 않아요.</p>
+  <p style="margin:8px 0 0">{% for e in demo_events %}<code>{{ e.code }}</code> {{ e.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+</section>
+
+<section class="card" style="margin-top:12px">
+  <form method="post" action="/demo/restart" class="row" style="gap:10px;align-items:center">
+    <span class="muted" style="flex:1">지금 보는 기기는 <b>{{ user.name }}</b>(으)로 체험 중이에요. 처음부터 다시 하려면 내 기록만 지울 수 있어요. 다른 사람 데이터는 그대로예요.</span>
+    <button class="btn secondary">내 체험 처음부터</button>
+  </form>
+</section>
+{% endblock %}
