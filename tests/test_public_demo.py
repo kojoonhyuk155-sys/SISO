@@ -39,7 +39,7 @@ def test_root_is_start_buttons(client, pub):  # noqa: F811
         page = client.get("/", headers=headers).text
         for s in ('href="/customer"', "고객 앱으로 들어가기", 'href="/owner?store=1"', "사장님으로 들어가기",
                   'href="/counter?store=1"', "카운터로 들어가기", 'href="/ops?tab=perf"', "운영 화면 보기",
-                  "결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요"):
+                  "결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요", "처음이라면 여기부터"):
             assert s in page, s
         for s in ("3분 체험", "샘플 인증", "왜 SISO인가", "내 체험 처음부터", "로그인 없이", "넓은 화면으로 보기"):
             assert s not in page, s

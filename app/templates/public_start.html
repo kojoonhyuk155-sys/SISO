@@ -20,6 +20,8 @@
                    background: rgba(255,255,255,.1); color: #fff; text-decoration: none; font-size: 18px; font-weight: 700; box-sizing: border-box; }
     .start nav a:hover, .start nav a:focus-visible { background: rgba(255,255,255,.18); }
     .start nav a.main { background: #FFA733; color: #11182B; }
+    .start nav a.main { position: relative; box-shadow: 0 0 0 3px rgba(255,167,51,.35); }
+    .start nav a .first { position: absolute; top: -11px; right: 12px; padding: 3px 10px; border-radius: 999px; background: #fff; color: #11182B; font-size: 12px; font-weight: 800; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
     .start nav small { font-size: 13px; font-weight: 500; opacity: .75; margin-top: 2px; }
     .start .apk { margin-top: 18px; color: #FFC266; font-size: 15px; font-weight: 700; text-decoration: none; }
     .start .note { margin: 22px 0 0; color: #9AA6C6; font-size: 12px; text-align: center; }
@@ -30,7 +32,7 @@
     <img class="logo" src="/static/icons/icon-192.png?v={{ static_v }}" alt="">
     <h1>SISO 시소</h1>
     <nav aria-label="들어가기">
-      <a class="main" href="/customer" id="goCustomer">고객 앱으로 들어가기<small>휴대폰 화면</small></a>
+      <a class="main" href="/customer" id="goCustomer"><span class="first">처음이라면 여기부터 ✓</span>고객 앱으로 들어가기<small>휴대폰 화면</small></a>
       <a href="/owner?store=1">사장님으로 들어가기<small>영수증 승인 · 예약 · 가게 설정</small></a>
       <a href="/counter?store=1">카운터로 들어가기<small>시소 페이 결제 코드 받기</small></a>
       <a href="/ops?tab=perf">운영 화면 보기<small>성과 · 정산 (보기만)</small></a>
