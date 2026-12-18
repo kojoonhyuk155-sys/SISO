@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Siso" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#18234A</item>
+        <item name="android:colorPrimaryDark">#18234A</item>
+        <item name="android:colorAccent">#E8590C</item>
+        <item name="android:statusBarColor">#18234A</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
