@@ -10,6 +10,7 @@
     <h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2>
     <div class="balance-amount">{{ avail|won }} <span>시소</span></div>
     <div class="muted">{% if held %}쿠폰에 예약 {{ held|won }} · {% endif %}누적 적립 {{ earned|won }} · 사용 {{ used|won }}{% if hotdeal_used %} · 핫딜 {{ hotdeal_used|won }}{% endif %} · 환불로 회수 {{ clawed|won }}</div>
+    {% if month_cap %}<div class="muted month-cap" style="font-size:13px;margin-top:4px">이번 달 결제 적립 {{ month_cap.earned|won }} / {{ month_cap.cap|won }}시소 · 공공 지원 {{ month_cap.public|won }} / {{ month_cap.public_cap|won }}원</div>{% endif %}
   </div>
   <div class="wallet-actions">
     <a class="btn accent-btn" href="/pay">{{ icon("scan", 17) }} 시소 페이</a>

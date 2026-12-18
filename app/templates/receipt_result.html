@@ -40,13 +40,14 @@
   <table>
     <tr><td>결제</td><td class="num">{{ store.name }} · {{ r.paid_at|hm }}</td></tr>
     <tr><td>승인번호</td><td class="num">{{ r.approval_no }}</td></tr>
-    <tr><td>기본</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
-    <tr><td>저수요 가산 3%p × {{ '%.2f'|format(rate.s) }}</td><td class="num">{{ rate.low_demand_bp|pct }}</td></tr>
-    <tr><td>행동 가산 {% for a in rate.actions %}{{ ACTION_LABELS[a] }}{{ ', ' if not loop.last }}{% endfor %}</td><td class="num">{{ rate.action_bp|pct }}</td></tr>
-    <tr><td>애프터 이벤트</td><td class="num">{{ rate.after_bp|pct }}</td></tr>
+    <tr><td>기본 (가게 {{ pb.STORE_BASE_BP|pct }} + 공공 {{ pb.PUBLIC_BASE_BP|pct }})</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
+    <tr><td>한산 가산 {{ pb.LOW_DEMAND_MAX_BP|pct }}p × {{ '%.2f'|format(rate.s) }}</td><td class="num">{{ rate.low_demand_bp|pct }}</td></tr>
+    <tr><td>가게 선택 가산</td><td class="num">{{ rate.promo_bp|pct }}</td></tr>
+    <tr><td>크루 가산</td><td class="num">{{ rate.action_bp|pct }}</td></tr>
+    <tr><td>관람 후 가산{{ ' (행사 연계)' if rate.linked }}</td><td class="num">{{ rate.after_bp|pct }}</td></tr>
     <tr class="total"><td>합계{% if rate.capped %} (상한 {{ rate.cap_bp|pct }} 적용){% endif %}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
   </table>
-  <div class="muted" style="font-size:13px;margin-top:6px">저수요 점수: 매출 여유 A {{ '%.2f'|format(scores.a) }} · 혼잡도 B {{ '%.2f'|format(scores.b) }} · 빈자리 C {{ '%.2f'|format(scores.c) }} (결제 시각 기준으로 고정)</div>
+  <div class="muted" style="font-size:13px;margin-top:6px">한산 점수: 매출 여유 A {{ '%.2f'|format(scores.a) }} · 혼잡도 B {{ '%.2f'|format(scores.b) }} · 빈자리 C {{ '%.2f'|format(scores.c) }} (결제 시각 기준으로 고정)</div>
   </details>
 </div>
 {% if r.status == 'approved' %}{% include "_home_guide.html" %}{% endif %}

@@ -12,7 +12,7 @@
   <div id="payMap"></div>
   <div class="mapx-top">
     <span class="mapx-title heading-meta">{{ icon("map", 16) }} 지금 페이백률</span>
-    {% if after_left %}<span class="pill ok">애프터 +2%p · {{ after_left|remain }} 남음</span>{% else %}<a class="pill gray" href="/verify">관람 인증하면 +2%p</a>{% endif %}
+    {% if after_left %}<span class="pill ok">관람 후 +{{ pb.MAIN_AFTER_BP|pct }}p · {{ after_left|remain }} 남음</span>{% else %}<a class="pill gray" href="/verify">관람 인증하면 +{{ pb.MAIN_AFTER_BP|pct }}p</a>{% endif %}
   </div>
   <div class="mapx-layers" role="group" aria-label="지도에 보일 것">
     <button type="button" class="layer-tog on" id="togPay" aria-pressed="true"><i class="sw pay"></i>지역별 페이백 <b>ON</b></button>
@@ -39,7 +39,7 @@
             <span><b>{{ g.name }}</b> <span class="muted">{{ g.n }}곳 · {{ g.cats|join('·') }}</span></span>
             <span class="rate">{{ g.avg_bp|pct }}</span>
             <span class="rbar"><i style="width:{{ (g.avg_bp / top_bp * 100)|round|int }}%;background:{{ rcolor(g.avg_bp) }}"></i></span>
-            <span class="muted" style="grid-column:1/-1;font-size:12px">가게 중 최고 {{ g.max_bp|pct }} · 예약·크루·리뷰까지 최대 {{ g.best_bp|pct }}</span>
+            <span class="muted" style="grid-column:1/-1;font-size:12px">가게 중 최고 {{ g.max_bp|pct }} · 가게 선택·크루까지 최대 {{ g.best_bp|pct }}</span>
           </button>
           {% endfor %}
         </div>
@@ -59,7 +59,7 @@
       </div>
       <details class="rate-why" style="margin-top:10px">
         <summary>지금 페이백률은 이렇게 정해져요</summary>
-        <div class="rate-why-f"><b>지금 페이백률</b> = 기본(개인 2% · 프랜차이즈 1.5%) + <b>한산 가산 3%p × S</b> (+ 관람 인증 뒤 2시간 애프터 +2%p) · 상한 6.5%(애프터 8.5%)</div>
+        <div class="rate-why-f"><b>지금 페이백률</b> = 기본 {{ pb.BASE_BP['indie']|pct }}(가게 {{ pb.STORE_BASE_BP|pct }} + 공공 {{ pb.PUBLIC_BASE_BP|pct }}) + <b>한산 가산 {{ pb.LOW_DEMAND_MAX_BP|pct }}p × S</b> + 가게 선택 0~{{ pb.PROMO_MAX_BP|pct }}p + 크루 {{ pb.ACTION_BP|pct }}p (+ 관람 인증 뒤 2시간 +{{ pb.AFTER_BP|pct }}p, 행사 연계 +{{ pb.AFTER_LINKED_BP|pct }}p) · 상한 평소 {{ pb.CAP_NORMAL_BP|pct }}, 관람 후 {{ pb.CAP_AFTER_BP|pct }}, 행사 연계 {{ pb.CAP_LINKED_BP|pct }}</div>
         <div class="rate-why-f"><b>S(한산 점수, 0~1)</b> = 0.5×A + 0.3×B + 0.2×C</div>
         <ul>
           <li><b>A 야간 매출</b>: 분기 야간 매출이 낮을수록 1에 가까워요 · 서울시 상권분석서비스 추정매출</li>
@@ -158,7 +158,7 @@
       document.getElementById('regBasis').innerHTML = `
         <div class="rb-sum">기본 ${pct(g.base_bp)} + 한산 가산 ${pct(g.low_bp)}p${g.after_bp ? ' + 애프터 ' + pct(g.after_bp) + 'p' : ''}${g.promo_bp ? ' + 가게 가산 ' + pct(g.promo_bp) + 'p' : ''}</div>
         <div class="rb-grid"><span><i>A 야간 매출</i><b>${g.a.toFixed(2)}</b><small>상권분석서비스</small></span><span><i>B 혼잡도</i><b>${g.b.toFixed(2)}</b><small>실시간 도시데이터</small></span><span><i>C 빈자리</i><b>${g.c.toFixed(2)}</b><small>예약÷좌석</small></span><span><i>S 한산 점수</i><b>${g.s.toFixed(2)}</b><small>0.5A+0.3B+0.2C</small></span></div>
-        <div class="muted" style="font-size:12px">한산 가산 = 3%p × S · 가게별 값은 아래 목록과 가게 상세에서 볼 수 있어요</div>`;
+        <div class="muted" style="font-size:12px">한산 가산 = {{ pb.LOW_DEMAND_MAX_BP|pct }}p × S · 가게별 값은 아래 목록과 가게 상세에서 볼 수 있어요</div>`;
       document.getElementById('rTitle').textContent = g.name + ' 가게';
     } else document.getElementById('rTitle').textContent = '지역별 페이백';
     if (api) {

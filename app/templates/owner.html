@@ -85,15 +85,15 @@
   <!-- 2. 페이백률 구성 -->
   <section class="card own-sec">
     <div class="sec-h"><h2>페이백률 구성</h2><span class="muted">지금 {{ now_rate.total_bp|pct }} · 상한 {{ now_rate.cap_bp|pct }}</span></div>
-    {% set parts = [('기본', now_rate.base_bp, '#1E2A4A'), ('저수요', now_rate.low_demand_bp, '#3D5AD6'), ('직접', now_rate.promo_bp, '#98A2B3'), ('행동', best.action_bp, '#C9D2F2'), ('애프터', best.after_bp, '#E8590C')] %}
+    {% set parts = [('기본', now_rate.base_bp, '#1E2A4A'), ('한산', now_rate.low_demand_bp, '#3D5AD6'), ('가게 선택', now_rate.promo_bp, '#98A2B3'), ('크루', best.action_bp, '#C9D2F2'), ('관람 후', best.after_bp, '#E8590C')] %}
     {% set tot = [best.total_bp, 1]|max %}
     <div class="stack-bar" role="img" aria-label="페이백률 구성">{% for n, v, c in parts if v > 0 %}<i style="width:{{ (v / tot * 100)|round(1) }}%;background:{{ c }}" title="{{ n }} {{ v|pct }}"></i>{% endfor %}</div>
     <table class="own-tbl">
-      <tr><td><i class="sw" style="background:#1E2A4A"></i>기본 <span class="muted">{{ '프랜차이즈' if current.is_franchise else '개인' }} · 점포 부담</span></td><td class="num">{{ now_rate.base_bp|pct }}</td></tr>
-      <tr><td><i class="sw" style="background:#3D5AD6"></i>저수요 3%p × S {{ '%.2f'|format(sc.s) }} <span class="muted">공공·스폰서</span></td><td class="num">{{ now_rate.low_demand_bp|pct }}</td></tr>
-      <tr><td><i class="sw" style="background:#98A2B3"></i>직접 가산 <span class="muted">{{ current.promo_from }}~{{ current.promo_to }}시{{ ' · 지금 적용' if now_rate.promo_bp else ' · 지금 아님' }}</span></td><td class="num">{{ now_rate.promo_bp|pct }}</td></tr>
-      <tr class="opt"><td><i class="sw" style="background:#C9D2F2"></i>행동 가산 <span class="muted">{% if enabled %}{% for a in enabled|sort %}{{ ACTION_LABELS[a] }}{{ ', ' if not loop.last }}{% endfor %} 충족 시{% else %}켠 항목 없음{% endif %}</span></td><td class="num">+{{ best.action_bp|pct }}</td></tr>
-      <tr class="opt"><td><i class="sw" style="background:#E8590C"></i>애프터 <span class="muted">{{ '관람 인증 손님 · 행사 주최·자치구' if sc.in_venue else '행사장 1km 밖이라 해당 없음' }}</span></td><td class="num">+{{ best.after_bp|pct }}</td></tr>
+      <tr><td><i class="sw" style="background:#1E2A4A"></i>기본 <span class="muted">가게 {{ pb.STORE_BASE_BP|pct }} + 공공 {{ pb.PUBLIC_BASE_BP|pct }}</span></td><td class="num">{{ now_rate.base_bp|pct }}</td></tr>
+      <tr><td><i class="sw" style="background:#3D5AD6"></i>한산 가산 {{ pb.LOW_DEMAND_MAX_BP|pct }}p × S {{ '%.2f'|format(sc.s) }} <span class="muted">공공</span></td><td class="num">{{ now_rate.low_demand_bp|pct }}</td></tr>
+      <tr><td><i class="sw" style="background:#98A2B3"></i>가게 선택 가산 <span class="muted">가게 부담</span></td><td class="num">{{ now_rate.promo_bp|pct }}</td></tr>
+      <tr class="opt"><td><i class="sw" style="background:#C9D2F2"></i>크루 가산 <span class="muted">{{ '4인 이상 방문 시' if 'crew' in enabled else '꺼 둠' }}</span></td><td class="num">+{{ best.action_bp|pct }}</td></tr>
+      <tr class="opt"><td><i class="sw" style="background:#E8590C"></i>관람 후 가산 <span class="muted">{{ ('관람 인증 손님 · ' ~ ('행사 연계 행사 예산' if best.linked else '공공')) if sc.in_venue else '행사장 1km 밖이라 해당 없음' }}</span></td><td class="num">+{{ best.after_bp|pct }}</td></tr>
       <tr class="total"><td>지금 합계 <span class="muted">조건 없이 결제 시</span></td><td class="num">{{ now_rate.total_bp|pct }}</td></tr>
     </table>
     {% if chart %}
@@ -179,19 +179,16 @@
           <input name="reservations" id="res" inputmode="numeric" placeholder="비우면 빈자리 값" value="{{ current.reservations if current.reservations is not none else '' }}"></div>
       </div>
       <div class="muted" style="margin-top:4px">빈자리 '없음'이거나 예약이 좌석 이상이면 만석으로 보고 저수요 가산이 멈춰요.</div>
-      <label>행동 가산 켜기 <span class="muted">각 +{{ pb.ACTION_BP|pct }}p · 점포 부담</span></label>
+      <label>크루 가산 <span class="muted">{{ pb.CREW_MIN }}인 이상 방문 +{{ pb.ACTION_BP|pct }}p · 가게 부담</span></label>
       <div class="opt-row">
-        <label class="optc"><input type="checkbox" name="opt_reservation" value="true" {{ 'checked' if current.opt_reservation }}>예약</label>
-        <label class="optc"><input type="checkbox" name="opt_crew" value="true" {{ 'checked' if current.opt_crew }}>4인 이상 크루</label>
-        <label class="optc"><input type="checkbox" name="opt_review" value="true" {{ 'checked' if current.opt_review }}>리뷰</label>
+        <input type="hidden" name="opt_reservation" value="{{ 'true' if current.opt_reservation else '' }}">
+        <input type="hidden" name="opt_review" value="{{ 'true' if current.opt_review else '' }}">
+        <label class="optc"><input type="checkbox" name="opt_crew" value="true" {{ 'checked' if current.opt_crew }}>4인 이상 크루 켜기</label>
       </div>
-      <label for="pr">한산 시간대 직접 가산 <span class="muted">최대 {{ pb.PROMO_MAX_BP|pct }}p</span></label>
-      <div class="grid2" style="grid-template-columns:2fr 1fr 1fr">
-        <select name="promo_bp" id="pr">{% for v in (0, 50, 100, 150) %}<option value="{{ v }}" {{ 'selected' if current.promo_bp == v }}>{{ '끔' if not v else '+' ~ (v|pct) ~ 'p' }}{{ ' (상한 초과)' if v > promo_max }}</option>{% endfor %}</select>
-        <select name="promo_from" aria-label="시작 시">{% for h in range(12, 24) %}<option value="{{ h }}" {{ 'selected' if current.promo_from == h }}>{{ h }}시</option>{% endfor %}</select>
-        <select name="promo_to" aria-label="끝 시">{% for h in range(13, 25) %}<option value="{{ h }}" {{ 'selected' if current.promo_to == h }}>{{ h }}시</option>{% endfor %}</select>
-      </div>
-      <div class="muted" style="margin-top:6px">점포 부담 {{ (burden_base + pb.ACTION_BP * enabled|length + current.promo_bp)|pct }} = 기본 {{ burden_base|pct }} + 행동 {{ (pb.ACTION_BP * enabled|length)|pct }} + 직접 {{ current.promo_bp|pct }} (상한 {{ pb.STORE_BURDEN_MAX_BP|pct }})</div>
+      <label for="pr">가게 선택 가산 <span class="muted">0~{{ pb.PROMO_MAX_BP|pct }}p · 켜 두면 야간 결제 내내 · 가게 부담</span></label>
+      <select name="promo_bp" id="pr">{% for v in pb.PROMO_STEPS %}<option value="{{ v }}" {{ 'selected' if current.promo_bp == v }}>{{ '끔' if not v else '+' ~ (v|pct) ~ 'p' }}</option>{% endfor %}</select>
+      {% set crew_bp = pb.ACTION_BP if 'crew' in enabled else 0 %}
+      <div class="muted" style="margin-top:6px">가게 부담 최대 {{ (burden_base + crew_bp + current.promo_bp + pb.FEE_BP)|pct }} = 기본 {{ burden_base|pct }} + 선택 {{ current.promo_bp|pct }} + 크루 {{ crew_bp|pct }} + 수수료 {{ pb.FEE_BP|pct }}(시범 기간 면제)</div>
       <button class="btn" style="margin-top:12px">저장</button>
     </form>
   </section>

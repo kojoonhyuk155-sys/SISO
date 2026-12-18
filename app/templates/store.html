@@ -27,11 +27,11 @@
 <section class="card rate-basis" id="basis" aria-labelledby="basisT">
   <div class="row"><h2 id="basisT" style="margin:0">페이백률 근거</h2><span class="muted" style="font-size:12px">{{ now_hm }} 기준</span></div>
   <table class="basis-t">
-    <tr><td>기본</td><td class="muted">{{ '프랜차이즈 1.5%' if store.is_franchise else '개인 점포 2%' }}</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
-    <tr><td>한산 가산</td><td class="muted">3%p × S {{ '%.2f'|format(rate.s) }}{% if scores.full %} · 좌석이 다 차서 멈춤{% endif %}</td><td class="num">+{{ rate.low_demand_bp|pct }}p</td></tr>
-    {% if rate.after_bp %}<tr><td>애프터</td><td class="muted">관람 인증 뒤 2시간 · 행사장 1km 안</td><td class="num">+{{ rate.after_bp|pct }}p</td></tr>{% endif %}
-    {% if rate.promo_bp %}<tr><td>가게 직접 가산</td><td class="muted">한산 시간대에 사장님이 건 가산</td><td class="num">+{{ rate.promo_bp|pct }}p</td></tr>{% endif %}
-    {% if rate.action_bp %}<tr><td>예약·크루·리뷰</td><td class="muted">조건을 채우면 각 +0.5%p</td><td class="num">+{{ rate.action_bp|pct }}p</td></tr>{% endif %}
+    <tr><td>기본</td><td class="muted">가게 {{ pb.STORE_BASE_BP|pct }} + 공공 {{ pb.PUBLIC_BASE_BP|pct }}</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
+    <tr><td>한산 가산</td><td class="muted">{{ pb.LOW_DEMAND_MAX_BP|pct }}p × S {{ '%.2f'|format(rate.s) }}{% if scores.full %} · 좌석이 다 차서 멈춤{% endif %}</td><td class="num">+{{ rate.low_demand_bp|pct }}p</td></tr>
+    {% if rate.after_bp %}<tr><td>관람 후</td><td class="muted">관람 인증 뒤 2시간 · 행사장 1km 안{{ ' · 행사 연계' if rate.linked }}</td><td class="num">+{{ rate.after_bp|pct }}p</td></tr>{% endif %}
+    {% if rate.promo_bp %}<tr><td>가게 선택 가산</td><td class="muted">사장님이 켠 가산(0~{{ pb.PROMO_MAX_BP|pct }}p)</td><td class="num">+{{ rate.promo_bp|pct }}p</td></tr>{% endif %}
+    {% if rate.action_bp %}<tr><td>크루</td><td class="muted">{{ pb.CREW_MIN }}인 이상 방문</td><td class="num">+{{ rate.action_bp|pct }}p</td></tr>{% endif %}
     <tr class="sum"><td>합계</td><td class="muted">상한 {{ rate.cap_bp|pct }}{{ ' (상한 적용)' if rate.capped }}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
   </table>
   <div class="basis-s"><b>S(한산 점수) = 0.5×A + 0.3×B + 0.2×C = {{ '%.2f'|format(rate.s) }}</b></div>
@@ -44,7 +44,7 @@
 
 <form class="card" action="/store/{{ store.id }}/reserve" method="post" id="reserve">
   <div class="row"><h2 style="margin:0">예약</h2><button type="button" class="info-btn" aria-expanded="false" aria-controls="resvInfo">ⓘ 혜택 정보</button></div>
-  <div class="info-pop" id="resvInfo" hidden>{% if 'reservation' in enabled %}예약 시 +{{ pb.ACTION_BP|pct }}p{% else %}이 점포는 예약 가산이 없어요{% endif %} · {{ pb.CREW_MIN }}인 이상 크루 {% if 'crew' in enabled %}+{{ pb.ACTION_BP|pct }}p{% else %}가산 없음{% endif %}<br><span style="font-size:12px">예약은 사장님 화면에 바로 보이고, 영수증 인증 때 '예약 방문'이 자동으로 체크돼요.</span></div>
+  <div class="info-pop" id="resvInfo" hidden>{{ pb.CREW_MIN }}인 이상 크루 {% if 'crew' in enabled %}+{{ pb.ACTION_BP|pct }}p{% else %}가산 없음{% endif %}<br><span style="font-size:12px">예약은 사장님 화면에 바로 보여요.</span></div>
   {% if my_resv %}<div class="alert ok" style="margin:10px 0 0">오늘 {{ my_resv.visit_at|hm }} {{ my_resv.party_size }}명 예약돼 있어요. 영수증 인증 때 '예약 방문'이 자동으로 체크돼요.</div>{% endif %}
   <div class="resv-fields">
     <div><label for="ps">인원</label>
@@ -61,7 +61,7 @@
 
 <div class="card" id="reviews" style="margin-top:14px">
   <div class="row"><h2 style="margin:0">리뷰</h2><button type="button" class="info-btn" aria-expanded="false" aria-controls="reviewInfo">ⓘ 혜택 정보</button></div>
-  <div class="info-pop" id="reviewInfo" hidden>{% if 'review' in enabled %}영수증 인증 때 '리뷰 작성'을 체크하면 +{{ pb.ACTION_BP|pct }}p{% else %}이 점포는 리뷰 가산이 없어요{% endif %}<br><span style="font-size:12px">가산을 받은 리뷰에는 '대가 표시'가 붙어요.</span></div>
+  <div class="info-pop" id="reviewInfo" hidden>영수증을 인증한 손님만 리뷰를 남길 수 있어요.</div>
   {% for rv in reviews %}
   <div style="padding:10px 0;border-bottom:1px solid var(--line)">
     <div class="row"><b>{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</b><span class="muted">{{ names.get(rv.user_id, '') }} · {{ rv.created_at|hm }}</span></div>
@@ -74,7 +74,7 @@
     <select name="rating" id="rt">{% for n in range(5, 0, -1) %}<option value="{{ n }}">{{ '★' * n }}</option>{% endfor %}</select>
     <label for="tx">리뷰</label>
     <textarea name="text" id="tx" maxlength="300" placeholder="영수증을 인증한 점포에만 남길 수 있어요."></textarea>
-    <div class="muted" style="margin:6px 0 10px">{% if 'review' in enabled %}영수증 인증 때 '리뷰 작성'을 체크하면 가산이 붙고, 리뷰에 '대가 표시'가 붙어요.{% else %}이 점포는 리뷰 가산을 켜지 않았어요.{% endif %}</div>
+    <div class="muted" style="margin:6px 0 10px">영수증을 인증한 손님만 남길 수 있어요.</div>
     <button class="btn ghost">리뷰 남기기</button>
   </form>
 </div>

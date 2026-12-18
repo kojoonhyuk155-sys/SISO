@@ -14,7 +14,7 @@
     <thead><tr><th></th><th>고정 할인<br><small>(야간 상품권·지역화폐 등)</small></th><th>SISO</th></tr></thead>
     <tbody>
       <tr><th>혜택</th><td>정해진 곳에서 같은 할인율</td><td><b>한산한 골목·시간대일수록 높게</b>, 15분마다 다시 계산</td></tr>
-      <tr><th>행사 뒤</th><td>—</td><td><b>관람 인증 후 2시간 근처 골목 +2%p</b>로 인파를 나눠요</td></tr>
+      <tr><th>행사 뒤</th><td>—</td><td><b>관람 인증 후 2시간 근처 골목 +{{ pb.AFTER_BP|pct }}p(행사 연계 +{{ pb.AFTER_LINKED_BP|pct }}p)</b>로 인파를 나눠요</td></tr>
       <tr><th>쓰는 곳</th><td>가맹점 결제</td><td>제휴 가게 + <b>따릉이·지하철·버스 등 귀가 교통</b></td></tr>
     </tbody>
   </table>

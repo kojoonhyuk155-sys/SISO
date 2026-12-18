@@ -112,6 +112,11 @@
       <input id="r_{{ k }}" name="{{ k }}" value="{{ rules_vals[k] }}" inputmode="decimal"></div>
     {% endfor %}
   </div>
+  <input type="hidden" name="linked_set" value="1">
+  <h3 style="margin:14px 0 4px">행사 연계 <span class="muted" style="font-weight:400">켜면 관람 후 가산 +{{ rules_vals.after_linked_bp|pct }}p · 상한 {{ rules_vals.cap_linked_bp|pct }} (행사 예산)</span></h3>
+  <div class="opt-row" style="flex-wrap:wrap">
+    {% for ev in rule_events %}<label class="optc"><input type="checkbox" name="linked" value="{{ ev.qr_code }}" {{ 'checked' if ev.qr_code in linked_codes }}>{{ ev.name }}</label>{% endfor %}
+  </div>
   <div class="row" style="margin-top:12px;justify-content:flex-start;gap:8px">
     <button class="btn small">저장하고 반영</button>
     <button class="btn ghost small" name="action" value="reset" onclick="return confirm('기획안 기본값으로 되돌릴까요?')">기획안 값으로 되돌리기</button>

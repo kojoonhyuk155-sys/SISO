@@ -36,7 +36,7 @@ def test_two_devices_do_not_mix(client):  # noqa: F811
         assert all(l.user_id == a.id for l in s.exec(select(Ledger)).all())
 
     # B 기기는 체크인이 없어 애프터가 붙지 않고, A의 내역이 보이지 않는다
-    assert "관람 인증하면 +2%p" in phone_b.get("/map").text
+    assert "관람 인증하면 +5%p" in phone_b.get("/map").text
     assert "아직 내역이 없어요" in phone_b.get("/wallet").text
     rid_b = _submit(phone_b, 4, "20000002")
     with Session(client.engine) as s:

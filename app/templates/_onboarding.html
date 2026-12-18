@@ -19,7 +19,7 @@
         <p class="ob-eyebrow">이름이 SISO인 이유</p>
         <h2 class="ob-h2s"><span class="ob-n">1</span>페이백률이 <em>시소처럼</em> 오르내려요</h2>
         {% set b0 = pb.BASE_BP['indie'] %}{% set half = pb.LOW_DEMAND_MAX_BP // 2 %}
-        <svg class="ob-seesaw" viewBox="0 0 340 190" role="img" aria-label="시간·수요·참여가 왼쪽에 쌓일수록 오른쪽 페이백이 {{ p(b0) }}%에서 최대 {{ p(pb.CAP_AFTER_BP) }}%까지 올라가는 시소">
+        <svg class="ob-seesaw" viewBox="0 0 340 190" role="img" aria-label="시간·수요·참여가 왼쪽에 쌓일수록 오른쪽 페이백이 {{ p(b0) }}%에서 최대 {{ p(pb.CAP_LINKED_BP) }}%까지 올라가는 시소">
           <defs><linearGradient id="obSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07214A"/><stop offset="1" stop-color="#25407A"/></linearGradient></defs>
           <rect x="0" y="0" width="340" height="190" rx="16" fill="url(#obSky)"/>
           <circle cx="150" cy="30" r="12" fill="#FFE7A8"/><circle cx="156" cy="26" r="11" fill="#14306A"/>
@@ -52,15 +52,15 @@
               <text class="pv pv0" x="303" y="40" font-size="17" font-weight="900" fill="#07214A">{{ p(b0) }}%</text>
               <text class="pv pv1" x="303" y="40" font-size="17" font-weight="900" fill="#C2510F">{{ p(b0 + half) }}%</text>
               <text class="pv pv2" x="303" y="40" font-size="17" font-weight="900" fill="#E8590C">{{ p(b0 + pb.LOW_DEMAND_MAX_BP) }}%</text>
-              <text class="pv pv3" x="303" y="40" font-size="17" font-weight="900" fill="#F26918">{{ p(pb.CAP_AFTER_BP) }}%</text>
+              <text class="pv pv3" x="303" y="40" font-size="17" font-weight="900" fill="#F26918">{{ p(pb.CAP_LINKED_BP) }}%</text>
             </g>
           </g>
           <text x="170" y="182" text-anchor="middle" font-size="11" font-weight="700" fill="#DDEFE4">왼쪽에 쌓일수록 → 오른쪽 페이백이 올라가요</text>
         </svg>
         <ul class="ob-mini">
           <li><b>시간 · 수요</b><span>한산할수록<br>최대 +{{ p(pb.LOW_DEMAND_MAX_BP) }}%p</span></li>
-          <li class="hot"><b>참여</b><span>행사 뒤 +{{ p(pb.AFTER_BP) }}%p<br>예약·크루·리뷰 각 +{{ p(pb.ACTION_BP) }}%p</span></li>
-          <li><b>붐비면</b><span>기본 {{ p(b0) }}%로<br>다시 내려가요</span></li>
+          <li class="hot"><b>참여</b><span>관람 후 +{{ p(pb.AFTER_BP) }}%p<br>행사 연계 +{{ p(pb.AFTER_LINKED_BP) }}%p<br>4인 크루 +{{ p(pb.ACTION_BP) }}%p</span></li>
+          <li><b>가게 선택</b><span>0~{{ p(pb.PROMO_MAX_BP) }}%p<br>붐비면 기본 {{ p(b0) }}%</span></li>
         </ul>
         <h2 class="ob-h2s"><span class="ob-n">2</span>Seoul In, Seoul Out</h2>
         <div class="ob-siso">
