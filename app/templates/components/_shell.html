@@ -2,11 +2,11 @@
 {% macro nav_link(href, label, glyph, active=false) %}
 <a href="{{ href }}"{% if active %} class="on" aria-current="page"{% endif %}>{{ icon(glyph) }}<span>{{ label }}</span></a>
 {% endmacro %}
-{% macro shell(path, staff_page) %}
+{% macro shell(path, staff_page, logo="customer") %}
 <header class="site-header">
   <div class="site-header-inner">
     {% set landing = "/counter" if path.startswith("/counter") or path.startswith("/owner/counter") else "/owner" if path.startswith("/owner") else "/ops" if path.startswith("/ops") else "/customer" %}
-    <a class="logo" href="{{ landing }}" aria-label="SISO 홈"><span class="logo-mark">{{ mark() }}</span><span>SISO</span></a>
+    <a class="logo" href="{{ landing }}" aria-label="SISO 홈"><span class="logo-mark logo-{{ logo }}"><img src="/static/icons/mark-{{ logo }}.png?v={{ static_v }}" alt="" width="34" height="34"></span><span>SISO</span></a>
   </div>
 </header>
 {% if not staff_page %}

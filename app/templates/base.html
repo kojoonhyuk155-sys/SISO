@@ -23,8 +23,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="SISO">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
-  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  {% set logo = logo_role(request) %}
+  {% if logo == 'customer' %}<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v={{ static_v }}">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png?v={{ static_v }}">{% else %}<link rel="icon" type="image/png" sizes="192x192" href="/static/icons/app-{{ logo }}.png?v={{ static_v }}">
+  <link rel="apple-touch-icon" href="/static/icons/app-{{ logo }}.png?v={{ static_v }}">{% endif %}
   <link rel="preload" href="/static/fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
   <link rel="stylesheet" href="/static/css/v52.css?v={{ static_v }}">
@@ -35,7 +37,7 @@
 {% set path = request.url.path %}
 {% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') or path.startswith('/counter') %}
 <body class="{{ 'staff-page' if staff_page else 'user-page' }} {% block bodyclass %}{% endblock %}">
-{{ shell(path, staff_page) }}
+{{ shell(path, staff_page, logo_role(request)) }}
 {% if staff_page and public_demo() and 'SISOApp/' not in request.headers.get('user-agent', '') %}<a class="pub-back" href="/">← 처음으로</a>{% endif %}
 {% set upd = app_update(request) %}{% if upd %}<div class="app-upd" role="status" id="appUpd" data-v="{{ upd.latest }}">새 앱 {{ upd.latest }}이 있어요 <span class="muted">(이 앱 {{ upd.have }})</span> · <a href="{{ http_url(request, '/install') }}" target="_blank" rel="noopener">받기</a> <button type="button" class="app-upd-x" aria-label="닫기">✕</button></div>
 <script>(() => { const b = document.getElementById('appUpd'); if (!b) return; const k = 'siso_upd_' + b.dataset.v;
@@ -47,7 +49,7 @@
 </main>
 {% if not staff_page %}
 <div class="a2hs" id="a2hs" hidden>
-  <img src="/static/icons/icon-192.png" alt="" width="40" height="40">
+  <img src="/static/icons/icon-192.png?v={{ static_v }}" alt="" width="40" height="40">
   <div class="a2hs-txt">
     <b>홈 화면에 추가하면 앱처럼 열려요</b>
     <span class="a2hs-how" data-os="android">Chrome 메뉴(⋮) → <b>홈 화면에 추가</b></span>

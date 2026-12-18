@@ -191,3 +191,8 @@ input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--nav
 .amt-chips input:disabled + span { opacity: .4; cursor: not-allowed; }
 .amt-chips input:focus-visible + span { outline: 2px solid var(--siso); outline-offset: 2px; }
 .amt-chips > input[name=custom] { width: 120px; min-height: 44px; padding: 0 12px; }
+
+/* 12/18 v3: 머리 로고 = 앱 아이콘(고객 흰색·사장님 주황·카운터 남색) */
+.logo-mark { background: none; overflow: hidden; border-radius: 9px; }
+.logo-mark img { display: block; width: 34px; height: 34px; }
+.logo-mark.logo-customer { box-shadow: 0 0 0 1px #dde2e9; }

@@ -143,6 +143,22 @@ templates.env.globals["public_demo"] = public.on
 templates.env.globals["screen_version"] = appver.SCREEN
 templates.env.globals["static_v"] = appver.STATIC_V
 templates.env.globals["app_update"] = appver.app_update
+
+
+def logo_role(request) -> str:
+    """머리 로고·파비콘 색: 앱 안이면 그 앱(고객·사장님·카운터), 웹이면 화면 주소로 고른다(새 로고 아이콘과 같은 색)."""
+    got = appver.app_in(request.headers.get("user-agent", ""))
+    if got:
+        return got[1]
+    path = request.url.path
+    if path.startswith(("/counter", "/owner/counter")):
+        return "counter"
+    if path.startswith(("/owner", "/admin")):
+        return "owner"
+    return "customer"
+
+
+templates.env.globals["logo_role"] = logo_role
 templates.env.globals["http_url"] = lambda request, path: _http_url(request, path)
 templates.env.globals["why_numbers"] = public.why_numbers
 

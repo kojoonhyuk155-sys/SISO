@@ -29,9 +29,10 @@
   ol { margin: 8px 0 0; padding-left: 22px; } li { margin: 4px 0; }
   .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
   .mock { font-size: 13px; font-weight: 700; color: #8a4b08; background: #fff3dc; border-radius: 10px; padding: 8px 10px; margin-top: 14px; }
+  .app-ic { width: 40px; height: 40px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); flex: none; }
 </style></head>
 <body><main>
-  <div class="brand"><img src="/static/icons/icon-192.png" alt=""><b>SISO</b></div>
+  <div class="brand"><img src="/static/icons/icon-192.png?v={{ static_v }}" alt=""><b>SISO</b></div>
 
   {% if ios %}
   <h1>아이폰은 웹으로 써요</h1>
@@ -45,7 +46,7 @@
 
   {% for a in apps %}
   <section class="card{% if a.key == 'customer' %} main{% endif %}">
-    <h2>{{ a.name }}{% if a.key == 'customer' %} <span class="pill">대부분은 이것만 설치하면 돼요</span>{% endif %}</h2>
+    <h2><img class="app-ic" src="/static/icons/app-{{ a.key }}.png?v={{ static_v }}" alt="" width="40" height="40">{{ a.name }}{% if a.key == 'customer' %} <span class="pill">대부분은 이것만 설치하면 돼요</span>{% endif %}</h2>
     <p class="meta">{{ a.desc }}{% if a.ready %} · {% if a.version %}<b>최신 버전 {{ a.version }}</b> · {% endif %}{{ a.size_mb }}MB{% endif %}</p>
     {% if mine and mine[1] == a.key and a.version %}<p class="note">{% if mine[0] == a.version %}이 기기는 최신 버전이에요.{% else %}이 기기는 {{ mine[0] }}이에요. 내려받아 덮어 설치해 주세요.{% endif %}</p>{% endif %}
     {% if a.ready %}
