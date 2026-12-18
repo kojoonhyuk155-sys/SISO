@@ -104,6 +104,7 @@
     {% endfor %}
     <div class="muted" id="empty" style="display:none;padding:12px 0">조건에 맞는 제휴점이 없어요.</div>
   </div>
+  <button type="button" class="fold-btn" id="sheetFold" hidden>목록 접기 ↑</button>
   <div class="muted" style="margin-top:8px;font-size:12px">사람이 덜 몰리는 골목일수록 높아요 · 조건(예약·크루·리뷰) 제외 · 핀을 누르면 점포·따릉이·열차 정보 · 따릉이 {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %} · 지하철 {{ sub_src }}{% if sub_at %} {{ sub_at|hm }}{% endif %}</div>
 </section>
 </div>
@@ -184,7 +185,8 @@ function setSheet(up) {
   sheet.classList.toggle('up', up);
   document.body.classList.toggle('sheet-up', up);
   sbtn.setAttribute('aria-expanded', up);
-  document.getElementById('sheetTxt').textContent = up ? '목록 접기 ↓' : '';
+  document.getElementById('sheetTxt').textContent = up ? '목록 접기 ↑' : '';
+  document.getElementById('sheetFold').hidden = !up;
   if (!up) applyFilter();
 }
 document.getElementById('mapCategory').addEventListener('change', (event) => {
@@ -211,11 +213,15 @@ sbtn.addEventListener('click', () => {
     (up ? sheet : document.getElementById('now')).scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 });
+document.getElementById('sheetFold').addEventListener('click', () => sbtn.click());
 let y0 = null;
 sbtn.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
 sbtn.addEventListener('touchend', (e) => {
   if (y0 === null) return; const dy = e.changedTouches[0].clientY - y0; y0 = null;
-  if ((dy < -30 && !sheet.classList.contains('up')) || (dy > 30 && sheet.classList.contains('up'))) sbtn.click();
+  if ((dy < -30 && !sheet.classList.contains('up')) || (dy > 30 && sheet.classList.contains('up'))) {
+    e.preventDefault(); // 끌어서 바꿨으면 뒤따르는 누르기(click)로 다시 바뀌지 않게
+    sbtn.click();
+  }
 });
 
 SisoMap.create('homeMap', { center: [ev.lat, ev.lng], zoom: 14 }).then((m) => {

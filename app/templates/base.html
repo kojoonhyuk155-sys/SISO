@@ -10,6 +10,8 @@
   (function () {
     try {
       var p = location.pathname, q = location.search;
+      // 노트북 휴대폰 틀(/phone) 안이면 스크롤 막대를 숨기는 표시(화면 폭 390을 다 쓰게)
+      if (window.top !== window && window.parent.location.pathname === '/phone') document.documentElement.classList.add('in-phone-frame');
       if (/[?&]web=1/.test(q)) sessionStorage.setItem('siso_web', '1');
       if (window.top !== window || /^\/(owner|admin|ops|phone|counter)/.test(p)) return;
       if (sessionStorage.getItem('siso_web') === '1' || !window.matchMedia('(min-width: 900px)').matches) return;
@@ -82,6 +84,7 @@
 </script>
 {% endif %}
 {% block scripts %}{% endblock %}
+<script src="/static/fold.js?v={{ static_v }}"></script>
 <script src="/static/hints.js?v={{ static_v }}"></script>
 </body>
 </html>

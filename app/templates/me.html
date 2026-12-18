@@ -15,21 +15,21 @@
   <a href="#myreviews"><span>내 리뷰</span><b>{{ act.reviews|length }}</b></a>
 </nav>
 
-<div class="card list" id="places">
+<div class="card list" id="places" data-fold="5">
   <h2>방문한 상점</h2>
   {% for p in act.places %}
   <a class="item me-link" href="/store/{{ p.store.id }}"><div><b>{{ p.store.name }}</b><div class="muted">{{ p.store.alley }} · {{ p.store.category }} · {{ p.last|mdhm }} · {{ p.n }}회 ({{ p.how|sort|join('·') }})</div></div><span class="me-go" aria-hidden="true">›</span></a>
   {% else %}<div class="muted">영수증 인증이나 시소 페이로 결제한 가게가 여기 모여요. <a href="/customer#now">근처 가게 보기</a></div>{% endfor %}
 </div>
 
-<div class="card list" id="spots">
+<div class="card list" id="spots" data-fold="5">
   <h2>방문한 명소</h2>
   {% for sp in act.spots %}
   <a class="item me-link" href="/app/spots/{{ sp.spot_id }}"><div><b>{{ sp.name }}</b><div class="muted">{{ sp.last|mdhm }}{% if sp.n > 1 %} · {{ sp.n }}번{% endif %} · +{{ sp.siso|won }}시소</div></div><span class="me-go" aria-hidden="true">›</span></a>
   {% else %}<div class="muted">명소 방문 적립 내역이 없어요. <a href="/app/spots">명소 보기</a></div>{% endfor %}
 </div>
 
-<div class="card list" id="receipts">
+<div class="card list" id="receipts" data-fold="5">
   <h2>내 영수증</h2>
   {% for r in act.my_receipts[:20] %}
   {% set st = act.stores.get(r.store_id) %}
@@ -38,7 +38,7 @@
   {% else %}<div class="muted">아직 올린 영수증이 없어요. <a href="/receipt">영수증 인증</a></div>{% endfor %}
 </div>
 
-<div class="card list" id="myreviews">
+<div class="card list" id="myreviews" data-fold="5">
   <h2>내 리뷰</h2>
   {% for rv in act.reviews %}
   {% set st = act.stores.get(rv.store_id) %}
@@ -63,7 +63,7 @@
   {% for a, n in act.alleys %}<span class="chip" style="font-size:14px;color:var(--ink)">{{ a }} · {{ n }}회</span>{% else %}<div class="muted">아직 없어요.</div>{% endfor %}
 </div>
 
-<div class="card list">
+<div class="card list" data-fold="5">
   <h2>예약</h2>
   {% for r in act.reservations %}
   <div class="item"><div><a href="/store/{{ r.store_id }}"><b>{{ act.stores[r.store_id].name }}</b></a><div class="muted">{{ r.visit_at|mdhm }} · {{ r.party_size }}명</div></div>
@@ -71,9 +71,9 @@
   {% else %}<div class="muted">예약 내역이 없어요.</div>{% endfor %}
 </div>
 
-<div class="card list">
+<div class="card list" data-fold="5" data-fold-items=".item">
   <h2>관람 인증 <span class="muted" style="font-size:14px;font-weight:600">{{ act.checkins|length }}회</span></h2>
-  {% for c in act.checkins[:10] %}
+  {% for c in act.checkins %}
   <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '행사장 위치' if c.demo_location else '위치 확인' }}</span></div>
   {% else %}<div class="muted">아직 없어요.</div>{% endfor %}
 </div>

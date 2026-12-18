@@ -14,8 +14,10 @@
     .side .row { display: flex; flex-wrap: wrap; gap: 8px; }
     .side a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; background: rgba(255,255,255,.1); color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
     .side a.main { background: #FFA733; color: #11182B; }
-    .phone { --h: min(844px, calc(100vh - 48px)); height: var(--h); width: calc(var(--h) * 390 / 844); border-radius: 44px; padding: 12px; background: #05070D; box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 0 2px #2A3147; flex: none; }
-    .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 34px; background: #F5F7FB; display: block; }
+    /* 휴대폰 화면은 늘 390×844(실제 휴대폰 폭). 창이 낮으면 폭을 줄이지 않고 휴대폰 전체를 같은 비율로 줄인다(12/18 v4) */
+    .phone-fit { flex: none; width: 414px; height: 868px; }
+    .phone { width: 390px; height: 844px; box-sizing: content-box; border-radius: 44px; padding: 12px; background: #05070D; box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 0 2px #2A3147; transform-origin: 0 0; }
+    .phone iframe { width: 390px; height: 844px; border: 0; border-radius: 34px; background: #F5F7FB; display: block; }
     .side.pub { max-width: 440px; max-height: calc(100vh - 48px); overflow: auto; }
     .side.pub h1 { font-size: 30px; }
     .side.pub .lead { font-size: 15px; color: #E3E8F6; }
@@ -47,9 +49,18 @@
     </div>
   </div>
   {% endif %}
-  <div class="phone"><iframe id="app" src="{{ u }}" title="SISO 고객용 앱" allow="camera; geolocation; clipboard-write"></iframe></div>
+  <div class="phone-fit" id="phoneFit"><div class="phone" id="phone"><iframe id="app" src="{{ u }}" title="SISO 고객용 앱" allow="camera; geolocation; clipboard-write"></iframe></div></div>
   <script>
     var f = document.getElementById('app');
+    (function () {  // 창 높이에 맞춰 휴대폰 전체를 줄이기(화면 폭 390은 그대로)
+      var fit = document.getElementById('phoneFit'), ph = document.getElementById('phone');
+      function size() {
+        var k = Math.min(1, (window.innerHeight - 32) / 868, (window.innerWidth - 32) / 414);
+        ph.style.transform = k < 1 ? 'scale(' + k + ')' : '';
+        fit.style.width = (414 * k) + 'px'; fit.style.height = (868 * k) + 'px';
+      }
+      size(); window.addEventListener('resize', size);
+    })();
     document.getElementById('reload').onclick = function (e) { e.preventDefault(); f.src = '/customer'; };
     document.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); f.src = a.getAttribute('data-go'); }; });
     document.getElementById('wide').onclick = function (e) {

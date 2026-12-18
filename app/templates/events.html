@@ -31,9 +31,9 @@
   <a class="btn secondary" href="/app/spots">명소 지도 보기</a>
 </div>
 
-<div class="card">
+<div class="card" data-fold="4" data-fold-items=".ev-row">
   <div class="row"><h2>DDP 문화행사</h2><span class="muted">누르면 포스터·공지</span></div>
-  {% for e in ddp[:8] %}
+  {% for e in ddp %}
   <button type="button" class="ev-row ev-open" {{ evs.ev_attr(e) }}>
     {% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
     <span class="ev-row-t"><b>{{ e.title }}</b>
@@ -47,7 +47,7 @@
   <div class="muted" style="font-size:12px;margin-top:6px">{{ ev_src }}{% if ev_at %} · {{ ev_at|mdhm }} 갱신{% endif %}</div>
 </div>
 
-<div class="card">
+<div class="card" data-fold="4" data-fold-items=".ev-row">
   <div class="row"><h2>DDP 주변 1.5km 문화행사</h2><span class="muted">진행·예정</span></div>
   {% for e in near %}
   <button type="button" class="ev-row ev-open" {{ evs.ev_attr(e) }}>

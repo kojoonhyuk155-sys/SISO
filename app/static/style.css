@@ -357,3 +357,13 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 .done-pop-btns .btn { width: 100%; }
 /* 어두운 카드(홈 행사 카드 등) 안에서도 밝은 상자 위 진한 글씨 */
 main .hint-pop.muted:not([hidden]), main .hint-pop:not([hidden]) { color: #475467; font-size: 14px; }
+
+/* 12/18 v4: 긴 목록 접기 */
+.fold-hide { display: none !important; }
+.fold-btn { display: block; width: 100%; min-height: 44px; margin: 8px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #F4F6FA; color: var(--ink); font-weight: 700; font-size: 14px; cursor: pointer; }
+.fold-btn:active { background: #E9EDF4; }
+.fold-btn[hidden] { display: none; }
+
+/* 12/18 v4: 노트북 휴대폰 틀(/phone) 안에서는 스크롤 막대 숨김 → 390px 폭을 다 씀(휴대폰은 막대가 화면을 안 차지함) */
+html.in-phone-frame { scrollbar-width: none; }
+html.in-phone-frame::-webkit-scrollbar { display: none; }

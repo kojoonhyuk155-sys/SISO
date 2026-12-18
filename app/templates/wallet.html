@@ -176,7 +176,7 @@
 
 {% include "_home_guide.html" %}
 
-<div class="card list">
+<div class="card list" data-fold="6">
   <h2>내역</h2>
   {% for l in ledger %}
   <div class="item"><div><div>{{ l.memo }}</div><div class="muted">{{ l.at|mdhm }}</div></div><b class="{{ 'plus' if l.amount > 0 else 'minus' }}">{{ '+' if l.amount > 0 }}{{ l.amount|won }}</b></div>
