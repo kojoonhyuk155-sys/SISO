@@ -1,0 +1,88 @@
+{# 고객 앱 첫 방문 소개(넘기는 카드 4장). 이 기기·이 계정에서 처음이면 뜨고, 닫으면 다시 안 뜬다.
+   숫자는 payback.py 값 그대로(운영 규칙을 바꾸면 같이 바뀜). #}
+{% macro p(bp) %}{{ '%g' % (bp / 100) }}{% endmacro %}
+<div class="fg-modal" data-ob id="firstGuide" hidden data-user="{{ user.id }}">
+  <section class="ob-card" role="dialog" aria-modal="true" aria-labelledby="obT1" aria-roledescription="소개">
+    <button type="button" class="ob-skip" id="fgClose">건너뛰기</button>
+    <div class="ob-track" id="obTrack">
+      <article class="ob-slide ob-hero" aria-label="1 / 4">
+        <img class="ob-logo" src="/static/icons/app-customer.png?v={{ static_v }}" alt="" width="96" height="96">
+        <p class="ob-eyebrow">서울 밤 마일리지</p>
+        <h2 id="obT1">쓴 만큼,<br>골목이 <em>돌려줘요</em></h2>
+        <p class="ob-lead">SISO는 서울 골목 가게에서 쓴 돈의 일부를 <b>시소</b>로 돌려주는 마일리지예요. 1시소 = 1원.</p>
+        <div class="ob-big"><span>최대</span><b>{{ p(pb.CAP_AFTER_BP) }}%</b><span>페이백</span></div>
+      </article>
+
+      <article class="ob-slide" aria-label="2 / 4">
+        <p class="ob-eyebrow">무엇이 다른가요</p>
+        <h2>상황마다 페이백률이 <em>달라져요</em></h2>
+        <div class="ob-vs">
+          <div class="ob-old"><b>일반 카드 포인트 · 고정 할인</b><span>어디서나, 언제나 같은 비율</span></div>
+          <div class="ob-new"><b>SISO</b><span>한산한 골목·시간일수록, 행사 뒤일수록 더 많이</span></div>
+        </div>
+        <ul class="ob-chips">
+          <li><span>개인 가게 기본</span><b>{{ p(pb.BASE_BP['indie']) }}%</b></li>
+          <li><span>한산한 골목·시간</span><b>최대 +{{ p(pb.LOW_DEMAND_MAX_BP) }}%p</b></li>
+          <li class="hot"><span>행사 관람 뒤 2시간</span><b>+{{ p(pb.AFTER_BP) }}%p</b></li>
+          <li><span>예약 · 4인 이상 크루 · 리뷰</span><b>각 +{{ p(pb.ACTION_BP) }}%p</b></li>
+        </ul>
+        <p class="ob-note">평소 최대 {{ p(pb.CAP_NORMAL_BP) }}%, 행사 뒤 최대 {{ p(pb.CAP_AFTER_BP) }}%. 지도에서 지금 높은 가게가 보여요.</p>
+      </article>
+
+      <article class="ob-slide" aria-label="3 / 4">
+        <p class="ob-eyebrow">모은 시소는</p>
+        <h2>가게부터 <em>귀가</em>까지</h2>
+        <ul class="ob-uses">
+          <li><b>가게 결제</b><span>시소 페이 코드로 바로</span></li>
+          <li><b>할인 상품</b><span>핫딜 · 시소몰</span></li>
+          <li><b>예약</b><span>숙박까지</span></li>
+          <li><b>이동</b><span>택시 · 따릉이 · 지하철 · 버스</span></li>
+        </ul>
+        <p class="ob-note">시소는 적립일부터 1년 동안 쓸 수 있어요.</p>
+      </article>
+
+      <article class="ob-slide" aria-label="4 / 4">
+        <p class="ob-eyebrow">이렇게 써요</p>
+        <h2>4단계면 <em>끝</em></h2>
+        <ol class="ob-steps">
+          <li><b>관람 QR 인증</b><span>행사장 포스터 QR(또는 행사 코드). 첫 인증 +{{ pb.VISIT_SISO|won }}시소</span></li>
+          <li><b>가게 고르기</b><span>지도에서 페이백률 높은 골목 가게</span></li>
+          <li><b>결제 · 영수증</b><span>시소 페이로 결제하거나 영수증을 올려요</span></li>
+          <li><b>시소 쓰기</b><span>월렛에서 가게 · 상품 · 예약 · 이동</span></li>
+        </ol>
+      </article>
+    </div>
+    <div class="ob-foot">
+      <div class="ob-dots" id="obDots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+      <button type="button" class="btn accent-btn" id="fgOk">다음</button>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  // 처음 들어온 사람(이 기기의 이 계정)에게 한 번 보여 주고, 닫으면 다시 안 띄운다.
+  // 새 계정(새 방문자·처음부터 다시)이면 다시 뜨고, '사용법'(?guide=1)으로 언제든 다시 볼 수 있다.
+  var g = document.getElementById('firstGuide'), track = document.getElementById('obTrack');
+  var dots = document.querySelectorAll('#obDots i'), ok = document.getElementById('fgOk');
+  var key = 'siso_guide_' + g.dataset.user, n = dots.length;
+  function idx() { return Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); }
+  function paint() { var i = idx(); dots.forEach(function (d, k) { d.classList.toggle('on', k === i); }); ok.textContent = i >= n - 1 ? '시작하기' : '다음'; }
+  function go(i) { track.scrollTo({ left: i * track.clientWidth, behavior: 'smooth' }); }
+  function open() { g.hidden = false; document.body.classList.add('fg-open'); track.scrollLeft = 0; paint(); var a = document.getElementById('a2hs'); if (a) a.hidden = true; }
+  function close() { g.hidden = true; document.body.classList.remove('fg-open'); try { localStorage.setItem(key, 'closed'); } catch (e) { /* 무시 */ } }
+  track.addEventListener('scroll', function () { window.requestAnimationFrame(paint); });
+  ok.addEventListener('click', function () { var i = idx(); if (i >= n - 1) close(); else go(i + 1); });
+  document.getElementById('fgClose').addEventListener('click', close);
+  document.addEventListener('keydown', function (e) {
+    if (g.hidden) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowRight') go(Math.min(n - 1, idx() + 1));
+    if (e.key === 'ArrowLeft') go(Math.max(0, idx() - 1));
+  });
+  var opener = document.getElementById('fgOpen');
+  if (opener) opener.addEventListener('click', function (e) { e.preventDefault(); open(); });
+  var force = /[?&]guide=1/.test(location.search), seen = false;
+  try { seen = localStorage.getItem(key) === 'closed'; } catch (e) { seen = true; }
+  if (force || !seen) open();
+})();
+</script>

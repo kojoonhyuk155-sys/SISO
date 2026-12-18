@@ -9,32 +9,9 @@
 {% from "components/_icons.html" import icon %}
 <div class="page-heading">
   <h1>Home</h1>
-  <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }}</span>
+  <span class="heading-meta">{{ icon("pin", 17) }} {{ event.venue }} <a class="fg-open-link" href="/customer?guide=1" id="fgOpen">사용법</a></span>
 </div>
-<div class="fg-modal" id="firstGuide" hidden>
-  <section class="card first-guide" role="dialog" aria-modal="true" aria-labelledby="fgTitle">
-    <div class="row"><h2 id="fgTitle" style="margin:0">처음이면 이렇게 써요</h2><button type="button" class="a2hs-x" id="fgClose" aria-label="안내 닫기">✕</button></div>
-    <ol class="first-steps">
-      <li><b>관람 QR 인증</b><span>행사장 포스터 QR을 찍으면 끝난 뒤 2시간 페이백 +2%p</span></li>
-      <li><b>골목 가게에서 결제</b><span>지도에서 페이백률이 높은 한산한 가게를 골라요</span></li>
-      <li><b>영수증 인증</b><span>사장님이 확인하면 바로 시소가 쌓여요</span></li>
-      <li><b>시소 쓰기</b><span>가게 결제 · 할인 상품 · 예약 · 이동, 4갈래로 1시소 = 1원</span></li>
-    </ol>
-    <button type="button" class="btn" id="fgOk" style="margin-top:14px">시작하기</button>
-  </section>
-</div>
-<script>
-(function () {
-  var g = document.getElementById('firstGuide');
-  try { if (localStorage.getItem('siso_guide') === 'closed') return; } catch (e) { return; }
-  g.hidden = false; document.body.classList.add('fg-open');
-  function close() { g.hidden = true; document.body.classList.remove('fg-open'); try { localStorage.setItem('siso_guide', 'closed'); } catch (e) { /* 무시 */ } }
-  document.getElementById('fgClose').addEventListener('click', close);
-  document.getElementById('fgOk').addEventListener('click', close);
-  g.addEventListener('click', function (e) { if (e.target === g) close(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !g.hidden) close(); });
-})();
-</script>
+{% include "_onboarding.html" %}
 <div class="home-overview">
   <div class="home-banners" id="homeBanners" aria-roledescription="carousel" aria-label="오늘의 행사 · 서울시 행사 · 추천">
   <div class="banner-track" id="bannerTrack" tabindex="0">

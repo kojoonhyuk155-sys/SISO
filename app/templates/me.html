@@ -2,7 +2,7 @@
 {% block title %}내 활동{% endblock %}
 {% block content %}
 {% from "components/_icons.html" import icon %}
-<div class="page-heading"><h1>내 활동</h1><span class="heading-meta">{{ icon("user", 18) }} {{ user.name }}</span></div>
+<div class="page-heading"><h1>내 활동</h1><span class="heading-meta">{{ icon("user", 18) }} {{ user.name }} <a class="fg-open-link" href="/customer?guide=1">사용법 다시 보기</a></span></div>
 <div class="card balance-card">
   <div><h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2><div class="balance-amount">{{ user.balance|won }} <span>시소</span></div></div>
   <a class="btn secondary" href="/wallet">월렛 보기 {{ icon("chevron", 17) }}</a>

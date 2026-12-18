@@ -129,6 +129,7 @@ def tmap_attr() -> Markup:
 
 templates.env.globals["tmap_attr"] = tmap_attr
 templates.env.globals["rate_tier"] = pb.rate_tier
+templates.env.globals["pb"] = pb  # 12/19 첫 방문 소개 카드의 페이백 숫자(규칙과 같게)
 templates.env.globals["td"] = timedelta  # 12/18 v9: 숙박 날짜 계산
 
 

@@ -168,3 +168,27 @@ def test_edit_list_1217(client):  # noqa: F811
     for u in ("/customer", "/store/9", "/wallet", "/owner?store=9", "/counter?store=9", "/ops", "/"):
         assert "가안" not in client.get(u).text, u
     assert "SISOApp" in client.get("/customer").text  # 앱 안에서는 홈 화면 추가 안내를 건너뜀
+
+
+def test_first_guide_per_visitor_and_reopen(client):  # noqa: F811
+    """사용법 안내: 이 기기·이 계정에서 처음이면 뜨고(키에 계정 번호), '사용법'·'사용법 다시 보기'(?guide=1)로 다시 연다."""
+    home = client.get("/customer").text
+    assert 'id="firstGuide" hidden data-user="' in home and "'siso_guide_' + g.dataset.user" in home
+    assert 'href="/customer?guide=1" id="fgOpen"' in home and "guide=1" in home
+    assert 'href="/customer?guide=1">사용법 다시 보기' in client.get("/app/me").text
+    assert "fg-open')) box.hidden = false" in home  # 홈 화면 추가 안내가 사용법 위에 겹치지 않게
+
+
+def test_onboarding_cards_match_rates(client):  # noqa: F811
+    """첫 방문 소개 4장: 마일리지 소개, 기존 고정 적립과의 차이(상황별 페이백률, 실제 규칙 값), 시소 쓰는 곳, 4단계 사용법."""
+    from app import payback as pb
+    home = client.get("/customer").text
+    for s in ("서울 밤 마일리지", "상황마다 페이백률이", "일반 카드 포인트 · 고정 할인", "가게부터", "4단계면",
+              "건너뛰기", 'id="obTrack"', "1 / 4", "4 / 4"):
+        assert s in home, s
+    g = lambda bp: "%g" % (bp / 100)
+    for s in (f"{g(pb.BASE_BP['indie'])}%", f"최대 +{g(pb.LOW_DEMAND_MAX_BP)}%p", f"+{g(pb.AFTER_BP)}%p",
+              f"각 +{g(pb.ACTION_BP)}%p", f"{g(pb.CAP_AFTER_BP)}%"):
+        assert s in home, s
+    for bad in ("가안", "모의", "체험판", "시연"):
+        assert bad not in home.split('id="firstGuide"')[1].split("</script>")[0], bad

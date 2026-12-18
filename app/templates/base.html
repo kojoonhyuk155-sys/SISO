@@ -85,7 +85,7 @@
   go.addEventListener('click', function () { if (deferred) { deferred.prompt(); deferred = null; } close(); });
   function close() { box.hidden = true; try { localStorage.setItem('siso_a2hs', 'closed'); } catch (e) { /* 무시 */ } }
   document.getElementById('a2hsX').addEventListener('click', close);
-  setTimeout(function () { box.hidden = false; }, 1200);
+  setTimeout(function () { if (!document.body.classList.contains('fg-open')) box.hidden = false; }, 1200);  // 사용법 안내가 떠 있으면 겹치지 않게
 })();
 </script>
 {% endif %}
