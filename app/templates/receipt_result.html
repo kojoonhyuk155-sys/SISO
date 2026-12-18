@@ -8,6 +8,7 @@
 {{ receipt_steps(4 if r.status == 'approved' else 3 if r.status == 'pending' else 2) }}
 <div class="card stack receipt-result">
   {% if r.status == 'pending' %}
+    <span id="ownerBridge" data-store="{{ store.id }}" hidden></span>
     <span class="pill warn" style="align-self:center">점주 승인 대기</span>
     <div class="status-big">{{ store.name }}에서 확인 중이에요</div>
     <div class="muted">사장님이 확인하면 바로 적립되고, 이 화면도 자동으로 바뀌어요. 따로 받으러 갈 곳은 없어요.</div>

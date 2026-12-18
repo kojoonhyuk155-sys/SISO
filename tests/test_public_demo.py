@@ -203,3 +203,13 @@ def test_app_and_web_share_data_on_public_server(client, pub):  # noqa: F811
     assert client.get(f"/api/pay/code/{code}", headers=APP).json()["state"] == "paid"
     # 앱 안 사장님·카운터 화면에는 '← 처음으로'가 없다
     assert 'class="pub-back"' not in client.get("/owner?store=1", headers={"user-agent": APP["user-agent"].replace("customer", "owner")}).text
+
+
+def test_pc_phone_frame_bridges(client, pub):  # noqa: F811
+    """PC 휴대폰 틀 왼쪽(앱 밖)에만 '카운터에서 결제 받기'·'사장님 화면에서 승인하기' 안내가 있고, 앱 화면에는 없다."""
+    page = client.get("/phone?u=/customer").text
+    for s in ('id="bridgePay"', 'action="/demo/counter-try"', 'id="bridgeOwner"', "사장님 화면에서 승인하기"):
+        assert s in page, s
+    code = client.post("/pay/code", follow_redirects=False).headers["location"].rsplit("/", 1)[1]
+    show = client.get(f"/pay/show/{code}").text
+    assert f'data-code="{code}"' in show and "/demo/counter-try" not in show
