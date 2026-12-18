@@ -1269,12 +1269,13 @@ def install_page(request: Request):
     host = (request.url.hostname or "").lower()
     if host != "localhost" and not inst.valid_server(f"{host}:1"):
         host = ops.lan_ip()
-    server = inst.valid_server(f"{host}:{inst.https_port(request.url.port, request.url.scheme)}") or ""
+    # 앱 1.0.4부터 기본 서버는 공개 서버. 공개 주소에서는 자동 설정이 필요 없고, 노트북 주소에서는 '노트북 서버로 연결'로 남긴다
+    server = "" if public.on() else (inst.valid_server(f"{host}:{inst.https_port(request.url.port, request.url.scheme)}") or "")
     apps = inst.apps()
     for a in apps:
         a["link"] = inst.deep_link(a["key"], server)
         a["apk"] = _http_url(request, f"/install/{a['key']}.apk")
-    return render(request, "install.html", apps=apps, server=server,
+    return render(request, "install.html", apps=apps, server=server, public_server=public.PUBLIC_URL,
                   ios=inst.is_ios(request.headers.get("user-agent", "")),
                   mine=appver.app_in(request.headers.get("user-agent", "")))
 

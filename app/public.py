@@ -18,6 +18,7 @@ MAX_AMOUNT = 300_000         # 결제·영수증 1건 최대 금액(원, 가안)
 MAX_RECEIPTS_PER_DAY = 10    # 방문자 1명이 하루에 올릴 수 있는 영수증(가안)
 MAX_COUNTER_TRIES_PER_DAY = 20  # '카운터에서 결제해 보기'로 만드는 결제 건(가안)
 SAMPLE_CODE = "EVENT_01"
+PUBLIC_URL = "https://siso-demo.onrender.com"  # 앱 1.0.4의 기본 서버(SISO_Android Server.PUBLIC_BASE와 같게)
 TRY_STORE_ID = 1             # 혼자 결제 체험에 쓰는 시연 가게
 TRY_AMOUNT = 32_000
 

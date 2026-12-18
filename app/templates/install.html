@@ -40,7 +40,7 @@
   <p class="note">열린 화면에서 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.</p>
   {% else %}
   <h1>SISO 앱 설치</h1>
-  <p class="muted">안드로이드 휴대폰용이에요. 아래에서 앱을 내려받아 설치해 주세요. 화면과 기능은 서버에서 바로 바뀌고, 앱 버전이 올라갔을 때만 다시 받으면 돼요(덮어 설치하면 서버 주소는 그대로예요).</p>
+  <p class="muted">안드로이드 휴대폰용이에요. 아래에서 앱을 내려받아 설치해 주세요. 설치하면 공개 서버({{ public_server|replace('https://','') }})에 바로 연결돼서, 웹 공개 링크와 같은 데이터를 써요. 앱 버전이 올라갔을 때만 다시 받아 덮어 설치하면 돼요.</p>
   {% if mine %}<p class="note">지금 쓰는 앱: 버전 {{ mine[0] }}</p>{% endif %}
 
   {% for a in apps %}
@@ -51,10 +51,10 @@
     {% if a.ready %}
     <div class="btns">
       <a class="btn{% if a.key == 'customer' %} primary{% endif %}" href="{{ a.apk }}" download>① 내려받기</a>
-      {% if server %}<a class="btn" href="{{ a.link }}">② 앱 열고 자동 설정</a>{% else %}<span class="btn off">② 앱 열고 자동 설정</span>{% endif %}
+      {% if server %}<a class="btn" href="{{ a.link }}">② 노트북 서버로 연결</a>{% else %}<a class="btn" href="{{ a.apk }}" download>{{ a.version or '최신' }} 버전</a>{% endif %}
     </div>
     {% else %}
-    <div class="btns"><span class="btn off">아직 준비 안 됨</span><span class="btn off">앱 열고 자동 설정</span></div>
+    <div class="btns"><span class="btn off">아직 준비 안 됨</span><span class="btn off">-</span></div>
     {% endif %}
   </section>
   {% endfor %}
@@ -65,9 +65,9 @@
       <li><b>내려받기</b>를 눌러요. 크롬이 '유해한 파일일 수도 있음'이라고 하면 <b>무시하고 다운로드</b>를 누르고, 다 받으면 파일을 열어요.</li>
       <li>'이 출처의 앱 설치 허용'을 묻으면 <b>허용</b>을 켜고 돌아와요.</li>
       <li>Play 프로텍트 경고가 나오면 <b>세부정보 → 그래도 설치</b>를 눌러요.</li>
-      <li>설치가 끝나면 이 페이지로 돌아와 <b>앱 열고 자동 설정</b>을 누르고, 노트북 인증서 확인 창에서 <b>믿기</b>를 눌러요.</li>
+      <li>설치가 끝나면 앱을 열어요. <b>공개 서버</b>에 바로 연결돼요(처음엔 30초~1분 걸릴 수 있어요).</li>
     </ol>
-    {% if server %}<p class="note">자동으로 넣을 서버 주소: <b>{{ server }}</b> (https)</p>{% endif %}
+    {% if server %}<p class="note">노트북 서버({{ server }})로 쓰려면 설치 뒤 <b>② 노트북 서버로 연결</b>을 누르고, 인증서 확인 창에서 <b>믿기</b>를 눌러요. 이때는 공개 링크와 데이터가 따로예요.</p>{% endif %}
   </section>
 
   <p class="note" style="text-align:center"><a href="/customer">앱 없이 웹으로 열기</a></p>

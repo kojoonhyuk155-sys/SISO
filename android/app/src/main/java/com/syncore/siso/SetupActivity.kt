@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -48,8 +49,8 @@ class SetupActivity : Activity() {
             textSize = 24f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.parseColor("#18234A"))
         })
         col.addView(TextView(this).apply {
-            text = "SISO 서버를 켠 노트북의 주소를 넣어 주세요. 노트북 PowerShell에서 서버를 켠 뒤 나오는 IP와 포트예요.\n" +
-                "예: 10.237.59.21:8443  (https가 기본이에요)"
+            text = "기본은 공개 서버예요. 웹 공개 링크와 같은 데이터를 써요.\n" +
+                "노트북 서버를 쓰려면 노트북 IP와 포트를 넣어 주세요. 예: 10.237.59.21:8443"
             textSize = 15f; setTextColor(Color.parseColor("#505B6E")); setPadding(0, px(10), 0, px(14))
         })
         input = EditText(this).apply {
@@ -58,9 +59,14 @@ class SetupActivity : Activity() {
             isSingleLine = true
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             imeOptions = EditorInfo.IME_ACTION_GO
-            setText(Server.base(this@SetupActivity)?.removePrefix("https://") ?: "")
+            setText(Server.base(this@SetupActivity).removePrefix("https://"))
             setOnEditorActionListener { _, id, _ -> if (id == EditorInfo.IME_ACTION_GO) { test(saveAfter = true); true } else false }
         }
+        col.addView(Button(this).apply {
+            text = "공개 서버로 연결 (기본)"; setTextColor(Color.parseColor("#18234A")); setBackgroundColor(Color.parseColor("#FFA733"))
+            setOnClickListener { input.setText(Server.PUBLIC_BASE.removePrefix("https://")); test(saveAfter = true) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, px(56)).apply { bottomMargin = px(14) })
+        col.addView(TextView(this).apply { text = "노트북 서버 주소"; textSize = 14f; setTextColor(Color.parseColor("#505B6E")) })
         col.addView(input)
         note = TextView(this).apply {
             textSize = 13f; setTextColor(Color.parseColor("#8A4B08")); setPadding(0, px(6), 0, 0)
@@ -81,7 +87,7 @@ class SetupActivity : Activity() {
         col.addView(status)
         col.addView(TextView(this).apply {
             textSize = 13f; setTextColor(Color.parseColor("#505B6E")); setPadding(0, px(22), 0, 0)
-            text = "연결이 안 되면\n· 휴대폰과 노트북이 같은 와이파이(핫스팟)에 있는지\n· 노트북에서 서버(8000·8443)가 켜져 있는지\n" +
+            text = "공개 서버가 잠들어 있으면 처음 연결에 30초~1분 걸려요.\n\n노트북 서버가 연결이 안 되면\n· 휴대폰과 노트북이 같은 와이파이(핫스팟)에 있는지\n· 노트북에서 서버(8000·8443)가 켜져 있는지\n" +
                 "· 노트북 방화벽(McAfee 등)이 python 또는 8000·8443 포트를 허용하는지\n확인해 주세요.\n\n" +
                 Server.versionLabel()
         })
@@ -113,7 +119,7 @@ class SetupActivity : Activity() {
             val result: Result<Int> = runCatching {
                 val conn = URL("$base/").openConnection() as HttpURLConnection
                 conn.connectTimeout = 5000; conn.readTimeout = 8000; conn.instanceFollowRedirects = false
-                if (conn is HttpsURLConnection) {
+                if (conn is HttpsURLConnection && Server.isLanHost(Uri.parse(base).host)) {
                     val pinnedFp = Server.pinned(this, hp)
                     val tm = object : X509TrustManager {
                         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) =
@@ -144,7 +150,7 @@ class SetupActivity : Activity() {
                     return@post
                 }
                 if (err != null) {
-                    setStatus("노트북 서버에 연결할 수 없어요.\n$base\n(${err.javaClass.simpleName}: ${err.message ?: ""})", false)
+                    setStatus("서버에 연결할 수 없어요.\n$base\n(${err.javaClass.simpleName}: ${err.message ?: ""})", false)
                     return@post
                 }
                 val code = result.getOrNull() ?: 0

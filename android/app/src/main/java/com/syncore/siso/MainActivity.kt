@@ -91,8 +91,6 @@ class MainActivity : Activity() {
         val linked = deepLinkServer(intent)
         if (linked != null) {
             applyDeepLink(linked)
-        } else if (Server.base(this) == null) {
-            startActivity(Intent(this, SetupActivity::class.java))
         } else if (savedInstanceState != null) {
             web.restoreState(savedInstanceState)
         } else loadStart()
@@ -116,7 +114,7 @@ class MainActivity : Activity() {
     /** 주소만 저장한다. 인증서는 미리 믿지 않고, 첫 화면을 열 때 지문 확인 창에서 사용자가 고른다. */
     private fun applyDeepLink(base: String) {
         val current = Server.base(this)
-        if (current == null || current == base) {
+        if (current == base) {
             Server.saveBase(this, base)
             loadStart()
             return
@@ -135,7 +133,7 @@ class MainActivity : Activity() {
         super.onResume()
         if (BuildConfig.KIOSK) hideSystemBars()
         // 설정 화면에서 주소를 저장하지 않고 돌아왔는데 아무것도 안 열려 있으면 다시 설정으로
-        if (!askingSwitch && Server.base(this) != null && web.url == null && errorView.visibility != View.VISIBLE) loadStart()
+        if (!askingSwitch && web.url == null && errorView.visibility != View.VISIBLE) loadStart()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -189,7 +187,7 @@ class MainActivity : Activity() {
             setPadding(px(28), px(28), px(28), px(28))
             visibility = View.GONE
             addView(TextView(context).apply {
-                text = "노트북 서버에 연결할 수 없어요"
+                text = "서버에 연결할 수 없어요"
                 textSize = 22f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.parseColor("#18234A"))
                 gravity = Gravity.CENTER
             })
@@ -210,7 +208,10 @@ class MainActivity : Activity() {
     }
 
     private fun showError(detail: String) {
-        errorText.text = "지금 주소: ${Server.base(this) ?: "(없음)"}\n$detail\n\n" +
+        val b = Server.base(this)
+        errorText.text = "지금 주소: $b\n$detail\n\n" + if (Server.isPublic(b))
+            "· 인터넷(와이파이·LTE)에 연결돼 있나요?\n· 공개 서버가 잠들어 있었다면 30초~1분 뒤 '다시 시도'를 눌러 주세요."
+        else
             "· 휴대폰과 노트북이 같은 와이파이(핫스팟)에 있나요?\n· 노트북에서 서버가 켜져 있나요?\n" +
             "· 노트북 방화벽(McAfee 등)이 8000·8443 포트를 막고 있지 않나요?"
         errorView.visibility = View.VISIBLE
@@ -222,7 +223,7 @@ class MainActivity : Activity() {
         val sm = getSystemService(ShortcutManager::class.java) ?: return
         val s = ShortcutInfo.Builder(this, "server")
             .setShortLabel("서버 주소 설정")
-            .setLongLabel("노트북 서버 주소 설정")
+            .setLongLabel("서버 주소 설정(공개·노트북)")
             .setIcon(Icon.createWithResource(this, R.drawable.ic_shortcut_settings))
             .setIntent(Intent(Intent.ACTION_VIEW).setClass(this, SetupActivity::class.java))
             .build()
@@ -254,7 +255,7 @@ class MainActivity : Activity() {
     }
 
     private fun loadStart() {
-        val base = Server.base(this) ?: return openSetup()
+        val base = Server.base(this)
         triedFallback = false
         errorView.visibility = View.GONE
         web.loadUrl(base + BuildConfig.START_PATH)

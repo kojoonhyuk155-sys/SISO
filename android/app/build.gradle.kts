@@ -25,7 +25,7 @@ android {
             dimension = "role"
             applicationIdSuffix = ".customer"
             resValue("string", "app_name", "SISO")
-            resValue("color", "icon_bg", "#18234A")
+            resValue("color", "icon_bg", "#FFFFFF")
             buildConfigField("String", "ROLE", "\"customer\"")
             manifestPlaceholders["scheme"] = "siso-customer"
             buildConfigField("String", "START_PATH", "\"/customer\"")
@@ -37,7 +37,7 @@ android {
             dimension = "role"
             applicationIdSuffix = ".owner"
             resValue("string", "app_name", "SISO 사장님")
-            resValue("color", "icon_bg", "#805006")
+            resValue("color", "icon_bg", "#F26918")
             buildConfigField("String", "ROLE", "\"owner\"")
             manifestPlaceholders["scheme"] = "siso-owner"
             buildConfigField("String", "START_PATH", "\"/owner\"")
@@ -49,7 +49,7 @@ android {
             dimension = "role"
             applicationIdSuffix = ".counter"
             resValue("string", "app_name", "SISO 카운터")
-            resValue("color", "icon_bg", "#FFAD38")
+            resValue("color", "icon_bg", "#072048")
             buildConfigField("String", "ROLE", "\"counter\"")
             manifestPlaceholders["scheme"] = "siso-counter"
             buildConfigField("String", "START_PATH", "\"/counter\"")

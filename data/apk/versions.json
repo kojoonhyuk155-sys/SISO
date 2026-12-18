@@ -1,0 +1,17 @@
+{
+  "customer": {
+    "version": "1.0.4",
+    "size": 2489597,
+    "sha256": "e22572aeee25700e394fecf7e6e02c299b3b033c507ee46637c0a38187bbcae6"
+  },
+  "owner": {
+    "version": "1.0.4",
+    "size": 2543174,
+    "sha256": "e5c6c93c598cb3d7d99f7cd1d0b96453f46cc3f27a0769945d21878a193a8f98"
+  },
+  "counter": {
+    "version": "1.0.4",
+    "size": 2543386,
+    "sha256": "89d79255ac7f07b516434e2bc79c5e88e888ed9db40b5fef51506ed82f721218"
+  }
+}

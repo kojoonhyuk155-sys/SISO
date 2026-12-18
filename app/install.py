@@ -1,6 +1,6 @@
 """휴대폰에 안드로이드 앱(APK)을 내려받게 하는 설치 페이지(/install) 도우미.
 
-APK는 git에 올리지 않고 data/apk/ 에 둔다(scripts/copy_apks.py 로 SISO_Android\\apk 에서 복사).
+APK는 data/apk/ 에 둔다(scripts/copy_apks.py 로 SISO_Android\\apk 에서 복사). 공개 서버(Render)도 받게 git에 함께 올린다.
 앱에 서버 주소를 고정하지 않고, 설치 뒤 '앱 열고 자동 설정' 딥링크(siso-<역할>://setup?server=호스트:포트)로 넘긴다.
 """
 from __future__ import annotations

@@ -22,17 +22,35 @@ object Server {
     /** 앱 메뉴·주소 화면에 보이는 버전 표시. 예: "앱 버전 1.0.2 (고객)" */
     fun versionLabel(): String {
         val role = when (BuildConfig.ROLE) { "customer" -> "고객"; "owner" -> "사장님"; "counter" -> "카운터"; else -> BuildConfig.ROLE }
-        return "앱 버전  ()"
+        return "앱 버전 ${BuildConfig.VERSION_NAME} ($role)"
     }
 
     private const val PREFS = "siso_server"
     private const val KEY_BASE = "base_url"
+    private const val KEY_MOVED = "moved_public_104"
 
-    fun base(ctx: Context): String? =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_BASE, null)
+    /** 기본 서버: 공개 시연 서버(진짜 인증서). 웹 공개 링크와 같은 데이터를 쓴다. */
+    const val PUBLIC_BASE = "https://siso-demo.onrender.com"
+
+    /** 저장된 주소. 1.0.4부터 기본은 공개 서버이고, 예전 앱에서 넘어오면 한 번 공개 서버로 옮긴다(메뉴에서 노트북으로 바꿀 수 있음). */
+    fun base(ctx: Context): String {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!p.getBoolean(KEY_MOVED, false)) {
+            p.edit().putString(KEY_BASE, PUBLIC_BASE).putBoolean(KEY_MOVED, true).apply()
+        }
+        return p.getString(KEY_BASE, null) ?: PUBLIC_BASE
+    }
 
     fun saveBase(ctx: Context, base: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BASE, base).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BASE, base).putBoolean(KEY_MOVED, true).apply()
+    }
+
+    fun isPublic(base: String?) = base != null && base.trimEnd('/').equals(PUBLIC_BASE, true)
+
+    /** 노트북(같은 와이파이) 주소인가: IPv4 또는 localhost. 이런 주소만 자체 서명 인증서 지문(TOFU)으로 믿는다. */
+    fun isLanHost(host: String?): Boolean {
+        val h = host?.lowercase()?.trim('[', ']') ?: return false
+        return h == "localhost" || IPV4.matches(h)
     }
 
     /** "10.237.59.21:8443" → "https://10.237.59.21:8443". http:// 를 직접 쓰면 그대로 둔다. 잘못되면 null. */
@@ -44,8 +62,12 @@ object Server {
         val scheme = uri.scheme?.lowercase() ?: return null
         val host = uri.host ?: return null
         if (host.isBlank() || host.contains(' ')) return null
-        val port = if (uri.port > 0) uri.port else if (scheme == "https") 8443 else 8000
         val h = if (host.contains(':')) "[$host]" else host
+        if (!isLanHost(host)) {  // 공개 서버 같은 인터넷 주소: 기본 포트(443·80)면 포트를 붙이지 않는다
+            val def = if (scheme == "https") 443 else 80
+            return if (uri.port > 0 && uri.port != def) "$scheme://${h.lowercase()}:${uri.port}" else "$scheme://${h.lowercase()}"
+        }
+        val port = if (uri.port > 0) uri.port else if (scheme == "https") 8443 else 8000
         return "$scheme://$h:$port"
     }
 

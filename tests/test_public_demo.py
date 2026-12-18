@@ -162,3 +162,44 @@ def test_no_raw_data_needed():
     from app import seed as sd
     src = Path(sd.__file__).read_text(encoding="utf-8")
     assert "data/raw" not in src and "\"raw\"" not in src
+
+
+APP = {"user-agent": "Mozilla/5.0 (Linux; Android 14; wv) Mobile SISOApp/1.0.4 (customer)"}
+
+
+def test_public_install_serves_apks_without_laptop_link(client, pub):  # noqa: F811
+    """공개 주소에서도 앱 1.0.4를 받는다. 앱 기본 서버가 공개 서버라 노트북 자동 설정 링크는 없다."""
+    from app import install as inst
+    page = client.get("/install", headers=MOBILE).text
+    assert "siso-customer://setup" not in page and "노트북 서버로 연결" not in page
+    assert "siso-demo.onrender.com" in page and 'href="/install/customer.apk"' in page
+    if inst.apk_path("customer"):  # 저장소에 넣은 APK가 있으면 실제로 내려받힌다
+        r = client.get("/install/customer.apk")
+        assert r.status_code == 200 and r.headers["content-type"] == "application/vnd.android.package-archive"
+    assert 'href="/install"' in client.get("/").text  # 시작 화면의 '안드로이드 앱 받기'
+
+
+def test_laptop_install_keeps_optional_laptop_link(client, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    page = client.get("/install", headers=MOBILE).text
+    assert "노트북 서버로 연결" in page and "공개 서버" in page
+
+
+def test_app_and_web_share_data_on_public_server(client, pub):  # noqa: F811
+    """앱(UA SISOApp)과 웹 공개 링크가 같은 서버·같은 데이터: 앱 고객의 결제 코드를 웹 카운터가 결제하면 앱에 결제 완료."""
+    client.get("/customer", headers=APP)
+    assert client.post("/api/checkin", json={"qr": "EVENT_01"}, headers=APP).json()["reward"] == 500
+    code = client.post("/pay/code", headers=APP, follow_redirects=False).headers["location"].rsplit("/", 1)[1]
+    app_cookies = dict(client.cookies)
+    client.cookies.clear()  # 다른 기기(웹 브라우저)의 카운터
+    page = client.get("/counter?store=1").text
+    assert 'class="pub-back"' in page
+    r = client.post("/counter/direct", data={"store": 1, "amount": "500"}, follow_redirects=False)
+    order = int(r.headers["location"].split("order=")[1].split("&")[0])
+    assert client.post("/counter/api/approve", data={"store": 1, "order": order, "code": code}).json()["ok"]
+    client.cookies.clear()
+    for k, v in app_cookies.items():
+        client.cookies.set(k, v)
+    assert client.get(f"/api/pay/code/{code}", headers=APP).json()["state"] == "paid"
+    # 앱 안 사장님·카운터 화면에는 '← 처음으로'가 없다
+    assert 'class="pub-back"' not in client.get("/owner?store=1", headers={"user-agent": APP["user-agent"].replace("customer", "owner")}).text
