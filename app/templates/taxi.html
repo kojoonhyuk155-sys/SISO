@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}SISO 제휴 택시{% endblock %}
+{% block head %}{% include "_map_head.html" %}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/wallet#transit">{{ icon("back", 17) }} 월렛</a>
+<div class="row"><h1 style="margin:0">SISO 제휴 택시 부르기</h1><span class="tag">가안</span></div>
+<div class="demo-pay">{{ note }}</div>
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+
+<form method="post" action="/taxi/call" id="taxiForm">
+  <input type="hidden" name="store_id" value="{{ store_id or '' }}">
+  <input type="hidden" name="here_lat" id="hereLat"><input type="hidden" name="here_lng" id="hereLng">
+
+  <section class="card">
+    <h2 style="margin:0 0 6px">1. 출발지</h2>
+    <div class="tx-opts">
+      <label class="tx-opt"><input type="radio" name="origin" value="here" data-lat="" data-lng=""> <span>📍 현재 위치</span> <span class="muted tx-here-msg">위치 권한이 필요해요</span></label>
+      {% for o in origins %}
+      <label class="tx-opt"><input type="radio" name="origin" value="{{ o.key }}" data-lat="{{ o.lat }}" data-lng="{{ o.lng }}" data-name="{{ o.name }}" {{ 'checked' if o.key == origin.key }}> <span>{{ o.name }}</span></label>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px">2. 도착지</h2>
+    <input id="destSearch" type="search" placeholder="도착지 검색 (예: 강남, 판교)" autocomplete="off" style="width:100%;margin-bottom:6px">
+    <div class="tx-opts" id="destList">
+      {% for d in dests %}
+      <label class="tx-opt" data-name="{{ d.name }}"><input type="radio" name="dest" value="{{ d.key }}" data-lat="{{ d.lat }}" data-lng="{{ d.lng }}" data-name="{{ d.name }}" {{ 'checked' if loop.first }}>
+        <span>{{ d.name }}</span> <span class="tag {{ '' if d.seoul else 'tx-out' }}">{{ '서울 안' if d.seoul else '서울 밖' }}</span></label>
+      {% endfor %}
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:4px">추천 목록에서 골라요. 서울 안·밖을 섞어 두어 시소 사용 규칙을 바로 확인할 수 있어요.</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px">3. 택시 종류 (사업구역)</h2>
+    <div class="grid2">
+      {% for r in regions %}<label class="tx-opt tx-region"><input type="radio" name="region" value="{{ r }}" {{ 'checked' if loop.first }}> <b>{{ r }} 택시</b></label>{% endfor %}
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">서울 택시는 어디로 가든 시소를 쓸 수 있어요. 경기 택시는 출발지·도착지가 모두 서울 안일 때만 시소를 쓸 수 있어요. 나머지는 등록한 카드(모의)로 결제해요.</div>
+  </section>
+
+  <section class="card" id="quoteCard">
+    <div id="taxiMap" class="tx-map"></div>
+    <div class="tx-quote">
+      <div class="tr-row"><span>예상 거리</span><b id="qDist">-</b></div>
+      <div class="tr-row"><span>예상 시간</span><b id="qMin">-</b></div>
+      <div class="tr-row"><span>예상 요금</span><b id="qFare">-</b></div>
+      <div id="qRule" class="alert" style="margin:8px 0 0">-</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">요금 가안: 서울 중형택시 기준 기본 4,800원(1.6km), 이후 131m당 100원, 심야 22~04시 20% · 23~02시 40% 할증. 도로 거리는 직선거리×1.3으로 어림했어요. 서울 밖 구간의 실제 요금은 미터기 기준이에요.</div>
+      <div class="muted" style="font-size:12px">쓸 수 있는 시소 {{ avail|won }} · 부족분은 {% if card %}{{ card.company }} ****{{ card.last4 }}(모의){% else %}<a href="/pay">시소 페이에서 카드 등록</a>{% endif %}</div>
+    </div>
+    <button class="btn" style="width:100%;margin-top:10px">택시 호출하기 (모의)</button>
+  </section>
+</form>
+
+{% if rides %}
+<section class="card">
+  <h2 style="margin:0 0 6px">최근 호출</h2>
+  {% for r in rides %}<a class="tr-row" href="/taxi/ride/{{ r.id }}"><span>{{ r.o_name }} → {{ r.d_name }} <span class="muted">{{ r.region }} 택시</span></span><b>{{ labels[r.status] }}</b></a>{% endfor %}
+</section>
+{% endif %}
+
+<style>
+  .tx-opts { display: flex; flex-direction: column; gap: 4px; }
+  .tx-opt input { width: auto; flex: none; margin: 0; }
+  .tx-opt > span:not(.tag):not(.tx-here-msg) { flex: 1; text-align: left; }
+  .tx-opt { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line, #e4e7ec); border-radius: 10px; cursor: pointer; }
+  .tx-opt:has(input:checked) { border-color: var(--primary, #3D5AD6); background: rgba(61, 90, 214, .06); }
+  .tx-opt .tag { margin-left: auto; }
+  .tx-out { background: #FDECEC; color: #B42318; }
+  .tx-region { justify-content: center; }
+  .tx-map { height: 190px; border-radius: 12px; overflow: hidden; margin-bottom: 8px; background: #f2f4f7; }
+  .tx-here-msg { font-size: 12px; margin-left: auto; }
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const SEOUL = {{ seoul_poly|tojson }};
+  const form = document.getElementById('taxiForm');
+  const $ = (id) => document.getElementById(id);
+  const val = (name) => form.querySelector(`input[name="${name}"]:checked`);
+  let map = null, layer = null, seq = 0;
+  const pt = (el) => el && el.dataset.lat ? [parseFloat(el.dataset.lat), parseFloat(el.dataset.lng)] : null;
+
+  SisoMap.create('taxiMap', { center: [37.5665, 126.978], zoom: 11 }).then((m) => {
+    map = m;
+    m.line(SEOUL.concat([SEOUL[0]]), { stroke: '#1E2A4A', weight: 1.2, opacity: 0.5, dash: true });
+    update();
+  });
+
+  async function update() {
+    const o = pt(val('origin')), d = pt(val('dest')), r = val('region');
+    if (!o || !d || !r) return;
+    if (map) {
+      if (layer) layer.show(false);
+      layer = map.group(true);
+      map.pin(o, '#0F766E', 'venue', '', layer);
+      map.pin(d, '#3D5AD6', 'store', '', layer);
+      map.line([o, d], { stroke: '#3D5AD6', weight: 3 }, layer);
+      map.fit([o, d], 30);
+    }
+    const q = new URLSearchParams({ o_lat: o[0], o_lng: o[1], d_lat: d[0], d_lng: d[1], region: r.value });
+    const my = ++seq;
+    const res = await fetch('/taxi/quote?' + q);
+    if (!res.ok || my !== seq) return;
+    const j = await res.json();
+    if (my !== seq) return;  // 늦게 온 예전 응답은 버린다
+    $('qDist').textContent = `약 ${(j.road_m / 1000).toFixed(1)}km`;
+    $('qMin').textContent = `약 ${j.minutes}분`;
+    $('qFare').textContent = `${j.total.toLocaleString('ko-KR')}원` + (j.surcharge ? ` (심야 ${Math.round(j.surcharge * 100)}% 포함)` : '');
+    const rule = $('qRule');
+    rule.className = 'alert ' + (j.siso_ok ? 'ok' : 'bad');
+    rule.innerHTML = `<b>${j.siso_ok ? '시소 사용 가능' : '시소 사용 불가'}</b> · ${j.reason}<br><span style="font-size:12px">출발지 ${j.o_in ? '서울 안' : '서울 밖'} · 도착지 ${j.d_in ? '서울 안' : '서울 밖'}</span>`;
+  }
+
+  form.addEventListener('change', (e) => {
+    if (e.target.name === 'origin' && e.target.value === 'here') locate(e.target);
+    else update();
+  });
+  $('destSearch').addEventListener('input', (e) => {
+    const k = e.target.value.trim();
+    document.querySelectorAll('#destList .tx-opt').forEach((l) => { l.style.display = !k || l.dataset.name.includes(k) ? '' : 'none'; });
+  });
+
+  function locate(radio) {
+    const msg = radio.closest('label').querySelector('.tx-here-msg');
+    const fallback = () => {
+      msg.textContent = '위치를 못 받아 행사장에서 출발해요';
+      const ev = form.querySelector('input[name="origin"][value="event"]') || form.querySelectorAll('input[name="origin"]')[1];
+      if (ev) ev.checked = true;
+      update();
+    };
+    if (!navigator.geolocation) return fallback();
+    msg.textContent = '위치 찾는 중…';
+    navigator.geolocation.getCurrentPosition((p) => {
+      radio.dataset.lat = p.coords.latitude; radio.dataset.lng = p.coords.longitude;
+      $('hereLat').value = p.coords.latitude; $('hereLng').value = p.coords.longitude;
+      msg.textContent = '현재 위치를 받았어요';
+      update();
+    }, fallback, { timeout: 6000, maximumAge: 60000 });
+  }
+  update();
+})();
+</script>
+{% endblock %}

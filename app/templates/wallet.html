@@ -69,6 +69,12 @@
   <div class="muted" style="margin:4px 0 10px">지금은 모의 결제예요. 실제 교통 결제는 시범 운영 뒤 카드사 캐시백 방식으로 붙여요(기획안). 이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
   {% if code %}<div class="alert ok tr-code">모의 이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
 
+  <a class="tr-block tx-entry" href="/taxi" style="display:block;text-decoration:none;color:inherit">
+    <div class="row"><b>🚕 SISO 제휴 택시 부르기</b><span class="tag">모의 호출</span></div>
+    <div class="muted" style="font-size:13px;margin-top:2px">서울 택시는 시소로 결제돼요. 경기 택시는 출발·도착이 모두 서울 안일 때만 시소를 쓸 수 있어요. 부족분은 카드(모의).</div>
+    <span class="btn small" style="margin-top:6px">택시 부르기 ›</span>
+  </a>
+
   <div class="tr-block">
     <div class="row"><b>🚲 따릉이</b><a class="btn ghost small" href="{{ bike_site }}" target="_blank" rel="noopener">따릉이 앱 열기 ↗</a></div>
     {% if not drank %}
@@ -115,7 +121,7 @@
   <div class="tr-block">
     <b>시소 쓰는 곳</b>
     <div class="chips" style="flex-wrap:wrap;padding:6px 0 0">
-      <span class="chip">가게 쿠폰 · 시소 페이</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip" style="opacity:.6">제휴 택시 · 준비 중</span>
+      <span class="chip">가게 쿠폰 · 시소 페이</span><span class="chip">지하철 서울 구간</span><span class="chip">서울 시내버스</span><span class="chip">따릉이 일일권(시소로 직접)</span><span class="chip">기후동행카드 단기권(지하철·버스)</span><span class="chip" style="opacity:.6">한강버스 · 준비 중</span><span class="chip">SISO 제휴 택시(서울 택시 · 서울 안 운행)</span>
     </div>
     <div class="muted" style="font-size:12px;margin-top:4px">1시소 = 1원 · 현금 환급 불가</div>
   </div>

@@ -173,6 +173,10 @@
       engine: 'leaflet', raw: map,
       view(c, z) { map.setView(c, z); },
       fit(pts, pad) { map.fitBounds(L.latLngBounds(pts), { padding: [pad || 24, pad || 24] }); },
+      line(pts, s, g) {
+        s = s || {};
+        return place(item(L.polyline(pts, { color: s.stroke || '#3D5AD6', weight: s.weight ?? 3, opacity: s.opacity ?? 0.85, dashArray: s.dash ? '8 8' : null, interactive: false })), g);
+      },
       circle(c, s, g) {
         s = s || {};
         return place(item(L.circle(c, {
@@ -338,6 +342,10 @@
         const lat = pts.map((p) => p[0]), lng = pts.map((p) => p[1]);
         map.fitBounds(new T.LatLngBounds(LL([Math.min(...lat), Math.min(...lng)]), LL([Math.max(...lat), Math.max(...lng)])), pad || 24);
         redrawAreas();
+      },
+      line(pts, s, g) {
+        s = s || {};
+        return place(item(new T.Polyline({ path: pts.map(LL), strokeColor: s.stroke || '#3D5AD6', strokeWeight: s.weight ?? 3, strokeOpacity: s.opacity ?? 0.85, strokeStyle: s.dash ? 'dash' : 'solid' }), pts[0]), g);
       },
       circle(c, s, g) {
         s = s || {};
@@ -527,6 +535,10 @@
       fit(pts, pad) {
         const lat = pts.map((p) => p[0]), lng = pts.map((p) => p[1]);
         map.fitBounds(new T.LatLngBounds(LL([Math.min(...lat), Math.min(...lng)]), LL([Math.max(...lat), Math.max(...lng)])), pad || 24);
+      },
+      line(pts, s, g) {
+        s = s || {};
+        return place(item(new T.Polyline({ path: pts.map(LL), strokeColor: s.stroke || '#3D5AD6', strokeWeight: s.weight ?? 3, strokeOpacity: s.opacity ?? 0.85, strokeStyle: s.dash ? 'dash' : 'solid' }), pts[0]), g);
       },
       circle(c, s, g) {
         s = s || {};

@@ -71,7 +71,8 @@
       <tr><td>영수증 제출 / 대기 / 승인</td><td class="num">{{ totals.submitted }} / {{ totals.pending }} / {{ totals.approved }}</td></tr>
       <tr><td>승인 결제액</td><td class="num">{{ totals.amount|won }}원</td></tr>
       <tr><td>시소 지급(적립·보너스·명소)</td><td class="num">{{ totals.issued|won }}</td></tr>
-      <tr><td>시소 사용(쿠폰·시소 페이)</td><td class="num">{{ totals.used|won }}</td></tr>
+      <tr><td>시소 사용(쿠폰·시소 페이·교통)</td><td class="num">{{ totals.used|won }}</td></tr>
+      <tr><td>&nbsp;└ 교통 중 제휴 택시 (모의 {{ taxi_total.n }}건)</td><td class="num">{{ taxi_total.siso|won }}<span class="muted"> · 카드 {{ taxi_total.card|won }}원</span></td></tr>
       <tr><td>환불 회수</td><td class="num">{{ totals.clawed|won }}</td></tr>
     </table>
   </div>

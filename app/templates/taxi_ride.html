@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}택시 {{ labels[ride.status] }}{% endblock %}
+{% block head %}{% include "_map_head.html" %}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/taxi">{{ icon("back", 17) }} 택시 부르기</a>
+<div class="row"><h1 style="margin:0">{{ labels[ride.status] }}</h1><span class="tag">가안</span></div>
+<div class="demo-pay">{{ note }}</div>
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+
+{% if ride.status != 'cancelled' %}
+<ol class="tx-steps">
+  {% for s in steps %}<li class="{{ 'done' if steps.index(s) < steps.index(ride.status) else ('now' if s == ride.status else '') }}">{{ {'assigned': '배차', 'arriving': '도착 예정', 'onboard': '운행', 'arrived': '하차', 'paid': '결제'}[s] }}</li>{% endfor %}
+</ol>
+{% endif %}
+
+<section class="card">
+  <div class="tx-car">
+    <div class="tx-car-ico">🚕</div>
+    <div>
+      <b>{{ ride.plate }}</b> <span class="tag {{ '' if ride.region == '서울' else 'tx-out' }}">사업구역 {{ ride.region }}</span><br>
+      <span class="muted">{{ ride.company }} · {{ ride.driver }}</span>
+    </div>
+  </div>
+  <div class="tr-row" style="margin-top:8px"><span>{{ ride.o_name }} → {{ ride.d_name }}</span><b>약 {{ '%.1f'|format(ride.road_m / 1000) }}km · {{ ride.minutes }}분</b></div>
+  {% if ride.status == 'assigned' %}<div class="alert ok tx-live">가상 기사님을 찾았어요. 잠시 뒤 도착 예정 시간을 알려 드려요…</div>
+  {% elif ride.status == 'arriving' %}<div class="alert ok">약 {{ ride.eta_min }}분 뒤 {{ ride.o_name }}에 도착해요. 차량 번호를 확인하고 타 주세요.</div>
+  {% elif ride.status == 'onboard' %}<div class="alert ok tx-live">{{ ride.d_name }}(으)로 가는 중이에요…</div>
+  {% endif %}
+  <div id="rideMap" class="tx-map" style="margin-top:8px"></div>
+</section>
+
+<section class="card">
+  <div class="tr-row"><span>시소 사용</span><b class="{{ 'ok-text' if ride.siso_ok else 'bad-text' }}">{{ '가능' if ride.siso_ok else '불가' }}</b></div>
+  <div class="muted" style="font-size:13px">{{ ride.reason }}<br>출발지 {{ '서울 안' if ride.o_in else '서울 밖' }} · 도착지 {{ '서울 안' if ride.d_in else '서울 밖' }}</div>
+</section>
+
+{% if ride.status in ('assigned', 'arriving') %}
+<form method="post" action="/taxi/ride/{{ ride.id }}/step" class="grid2">
+  {% if ride.status == 'arriving' %}<button class="btn" name="to" value="onboard">탑승했어요</button>{% else %}<button class="btn" name="to" value="arriving">도착 예정 보기</button>{% endif %}
+  <button class="btn ghost" name="to" value="cancelled">호출 취소</button>
+</form>
+{% elif ride.status == 'onboard' %}
+<form method="post" action="/taxi/ride/{{ ride.id }}/step"><button class="btn" style="width:100%" name="to" value="arrived">도착 · 하차하기</button></form>
+{% elif ride.status == 'arrived' %}
+<section class="card">
+  <h2 style="margin:0 0 6px">결제</h2>
+  <div class="demo-pay">{{ demo_note }}</div>
+  <div class="tr-row"><span>요금 (가안)</span><b>{{ ride.fare|won }}원</b></div>
+  <div class="tr-row"><span>시소로</span><b>{{ split.siso|won }}시소</b></div>
+  <div class="tr-row"><span>카드(모의)로</span><b>{{ split.card|won }}원{% if split.card and split.card_label %} <span class="muted">{{ split.card_label }}</span>{% endif %}</b></div>
+  {% if not ride.siso_ok %}<div class="muted" style="font-size:12px">이 호출은 시소를 쓸 수 없어 전액 카드(모의)로 결제해요.</div>
+  {% elif split.card %}<div class="muted" style="font-size:12px">시소를 먼저 쓰고 부족한 금액은 기본 카드(모의)로 결제해요.</div>{% endif %}
+  <div class="muted" style="font-size:12px">택시 결제에는 페이백이 쌓이지 않아요(교통 사용처). 실제 요금은 미터기 기준이에요.</div>
+  {% if split.card and not split.has_card %}
+  <div class="alert bad" style="margin-top:8px">남은 금액을 낼 카드(모의)가 없어요. 카드사와 끝 4자리만 넣어 등록하면 바로 결제할 수 있어요.</div>
+  <form method="post" action="/taxi/ride/{{ ride.id }}/card" class="tx-card">
+    <select name="company" aria-label="카드사">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</select>
+    <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="off" aria-label="카드 끝 4자리">
+    <button class="btn small">등록(모의)</button>
+  </form>
+  <div class="muted" style="font-size:12px">카드 번호 전체·유효기간·CVC·비밀번호는 받지 않아요.</div>
+  {% else %}
+  <form method="post" action="/taxi/ride/{{ ride.id }}/pay"><button class="btn" style="width:100%;margin-top:8px">{{ ride.fare|won }}원 결제하기 (모의)</button></form>
+  {% endif %}
+</section>
+{% elif ride.status == 'paid' %}
+<section class="card tx-receipt">
+  <h2 style="margin:0 0 6px">영수증 (모의)</h2>
+  <div class="tr-row"><span>운행</span><b>{{ ride.o_name }} → {{ ride.d_name }}</b></div>
+  <div class="tr-row"><span>차량</span><b>{{ ride.plate }} · {{ ride.region }}</b></div>
+  <div class="tr-row"><span>요금</span><b>{{ ride.fare|won }}원</b></div>
+  <div class="tr-row"><span>시소 차감</span><b>{{ ride.siso_used|won }}시소</b></div>
+  <div class="tr-row"><span>카드(모의)</span><b>{{ ride.card_used|won }}원{% if ride.card_label %} <span class="muted">{{ ride.card_label }}</span>{% endif %}</b></div>
+  <div class="tr-row"><span>결제 시각</span><b>{{ ride.paid_at|hm }}</b></div>
+  <div class="muted" style="font-size:12px">시소로 낸 금액은 월렛 거래 내역에 '택시'로 남아요. {{ note }}</div>
+  <a class="btn secondary" href="/wallet#transit" style="width:100%;margin-top:8px">월렛으로</a>
+</section>
+{% else %}
+<div class="alert">호출을 취소했어요. <a href="/taxi">다시 부르기 ›</a></div>
+{% endif %}
+
+<style>
+  .tx-steps { display: flex; gap: 4px; list-style: none; padding: 0; margin: 8px 0; }
+  .tx-steps li { flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 8px; background: #f2f4f7; color: #667085; }
+  .tx-steps li.done { background: #E8F5EC; color: #2F7A45; }
+  .tx-steps li.now { background: #3D5AD6; color: #fff; font-weight: 700; }
+  .tx-car { display: flex; gap: 10px; align-items: center; }
+  .tx-car-ico { font-size: 30px; }
+  .tx-out { background: #FDECEC; color: #B42318; }
+  .tx-map { height: 170px; border-radius: 12px; overflow: hidden; background: #f2f4f7; }
+  .tx-card { display: flex; gap: 6px; margin-top: 8px; }
+  .tx-card select { flex: 1; } .tx-card input { width: 90px; }
+  .ok-text { color: #2F7A45; } .bad-text { color: #B42318; }
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const o = [{{ ride.o_lat }}, {{ ride.o_lng }}], d = [{{ ride.d_lat }}, {{ ride.d_lng }}];
+  SisoMap.create('rideMap', { center: o, zoom: 12 }).then((m) => {
+    m.pin(o, '#0F766E', 'venue', '');
+    m.pin(d, '#3D5AD6', 'store', '');
+    m.line([o, d], { stroke: '#3D5AD6', weight: 3 });
+    m.fit([o, d], 26);
+  });
+  // 짧은 자동 진행: 배차 → 도착 예정, 운행 → 하차
+  const auto = {{ {'assigned': 'arriving', 'onboard': 'arrived'}.get(ride.status, '')|tojson }};
+  if (auto) {
+    setTimeout(() => {
+      const f = new FormData(); f.append('to', auto);
+      fetch('/taxi/ride/{{ ride.id }}/step', { method: 'POST', body: f }).then(() => location.reload());
+    }, auto === 'arriving' ? 2500 : 3500);
+  }
+})();
+</script>
+{% endblock %}

@@ -67,6 +67,7 @@
 </form>
 
 <a class="btn" href="/receipt?store={{ store.id }}">이 점포 영수증 인증하기</a>
+<a class="btn secondary" href="/taxi?store={{ store.id }}&amp;from=store:{{ store.id }}" style="margin-top:8px">🚕 여기서 택시 부르기</a>
 
 <div class="card" id="reviews" style="margin-top:14px">
   <div class="row"><h2 style="margin:0">리뷰</h2>{% if 'review' in enabled %}<span class="tag">리뷰 가산 +{{ pb.ACTION_BP|pct }}p</span>{% endif %}</div>

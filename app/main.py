@@ -12,7 +12,7 @@ from typing import Optional
 from urllib.parse import quote
 
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -29,6 +29,7 @@ from app import rules
 from app import services as sv
 from app import userapp as ua
 from app import ops
+from app import taxi
 from app import transit as tr
 from app import sample
 from app import pay as sp
@@ -38,7 +39,7 @@ from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
-from app.models import Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, User
+from app.models import Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide, User
 from app.providers import seoul
 from app.providers.ocr import get_ocr
 from app.seed import default_event_end, reset, seed
@@ -601,6 +602,100 @@ def wallet_transit_pay(item: str = Form(...), session: Session = Depends(get_ses
     return RedirectResponse(f"/wallet?msg={quote(done)}&code={code}#transit", status_code=303)
 
 
+# ── SISO 제휴 택시 호출(모의) ─────────────────────────────
+def _taxi_origin(session: Session, user: User, key: str, lat: float | None, lng: float | None, store_id: int | None):
+    store = session.get(Store, store_id) if store_id else None
+    last = session.exec(select(Checkin).where(Checkin.user_id == user.id).order_by(Checkin.at.desc())).first()
+    event = sv.event_of(session, last) if last else sv.get_event(session)
+    opts = taxi.origins(session, user, event, store)
+    if key == "here" and lat is not None and lng is not None:
+        return dict(key="here", name="현재 위치", lat=lat, lng=lng), opts
+    for o in opts:
+        if o["key"] == key:
+            return o, opts
+    return opts[0], opts
+
+
+@app.get("/taxi", response_class=HTMLResponse)
+def taxi_page(request: Request, frm: str = Query("", alias="from"), store: int | None = None, err: str = "",
+              session: Session = Depends(get_session), user: User = Depends(current_user)):
+    origin, opts = _taxi_origin(session, user, frm, None, None, store)
+    rides = session.exec(select(TaxiRide).where(TaxiRide.user_id == user.id).order_by(TaxiRide.id.desc())).all()[:3]
+    return render(request, "taxi.html", user=user, origin=origin, origins=opts, dests=taxi.dests(), regions=taxi.REGIONS,
+                  store_id=store, err=err, rides=rides, note=taxi.MOCK_NOTE, labels=taxi.STEP_LABELS,
+                  avail=sp.available(session, user), card=sp.default_card(session, user.id), seoul_poly=taxi.SEOUL)
+
+
+@app.get("/taxi/quote")
+def taxi_quote(o_lat: float, o_lng: float, d_lat: float, d_lng: float, region: str = "서울"):
+    try:
+        return taxi.quote((o_lat, o_lng), (d_lat, d_lng), region)
+    except sv.SisoError as e:
+        return JSONResponse({"ok": False, "message": str(e)}, 400)
+
+
+@app.post("/taxi/call")
+def taxi_call(origin: str = Form(...), dest: str = Form(...), region: str = Form("서울"), store_id: str = Form(""),
+              here_lat: str = Form(""), here_lng: str = Form(""),
+              session: Session = Depends(get_session), user: User = Depends(current_user)):
+    sid = int(store_id) if store_id.isdigit() else None
+    try:
+        hl, hg = (float(here_lat), float(here_lng)) if origin == "here" and here_lat and here_lng else (None, None)
+    except ValueError:
+        hl = hg = None
+    o, _ = _taxi_origin(session, user, origin, hl, hg, sid)
+    d = next((x for x in taxi.dests() if x["key"] == dest), None)
+    try:
+        if not d:
+            raise sv.SisoError("도착지를 골라 주세요.")
+        ride = taxi.call(session, user, o, d, region, limit=taxi.MAX_CALLS_PER_DAY if public.on() else None)
+    except sv.SisoError as e:
+        back = f"/taxi?err={quote(str(e))}" + (f"&store={sid}" if sid else "")
+        return RedirectResponse(back, status_code=303)
+    return RedirectResponse(f"/taxi/ride/{ride.id}", status_code=303)
+
+
+@app.get("/taxi/ride/{ride_id}", response_class=HTMLResponse)
+def taxi_ride(ride_id: int, request: Request, err: str = "", session: Session = Depends(get_session),
+              user: User = Depends(current_user)):
+    try:
+        ride = taxi.get(session, user, ride_id)
+    except sv.SisoError as e:
+        raise HTTPException(404, str(e))
+    return render(request, "taxi_ride.html", user=user, ride=ride, split=taxi.split(session, user, ride), err=err,
+                  note=taxi.MOCK_NOTE, labels=taxi.STEP_LABELS, steps=taxi.STEPS, demo_note=sp.DEMO_NOTE,
+                  companies=sp.CARD_COMPANIES)
+
+
+@app.post("/taxi/ride/{ride_id}/card")
+def taxi_card(ride_id: int, company: str = Form(...), last4: str = Form(...), session: Session = Depends(get_session),
+              user: User = Depends(current_user)):
+    try:
+        taxi.get(session, user, ride_id)
+        sp.add_card(session, user, company, "택시 결제(모의)", last4)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/taxi/ride/{ride_id}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/taxi/ride/{ride_id}", status_code=303)
+
+
+@app.post("/taxi/ride/{ride_id}/step")
+def taxi_step(ride_id: int, to: str = Form(...), session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        taxi.advance(session, user, ride_id, to)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/taxi/ride/{ride_id}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/taxi/ride/{ride_id}", status_code=303)
+
+
+@app.post("/taxi/ride/{ride_id}/pay")
+def taxi_pay(ride_id: int, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        taxi.pay(session, user, ride_id)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/taxi/ride/{ride_id}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/taxi/ride/{ride_id}", status_code=303)
+
+
 @app.post("/wallet/use")
 def wallet_use(store_id: int = Form(...), amount: int = Form(...), session: Session = Depends(get_session),
                user: User = Depends(current_user)):
@@ -936,7 +1031,7 @@ def _ops_data(request: Request, session: Session) -> dict:
                   funders=fin.FUNDERS, settle=fin.settlement(session, now), fee_waived=fin.fee_waived(session),
                   rules_vals=rules.load(session), rule_fields=rules.FIELDS, fraud=fin.fraud(session),
                   rule_err=request.query_params.get("rule_err", ""),
-                  break_even=fin.BREAK_EVEN_NEW_SHARE)
+                  break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session))
 
 
 @app.get("/owner/layers/areas.geojson", dependencies=[Depends(require_staff)])

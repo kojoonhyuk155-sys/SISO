@@ -248,3 +248,33 @@ class Waiting(SQLModel, table=True):
     status: str = "waiting"  # waiting·called·seated·cancelled
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     called_at: Optional[NaiveDatetime] = None
+
+
+class TaxiRide(SQLModel, table=True):
+    """SISO 제휴 택시 호출(모의): 실제 호출·배차·결제 없음. 사업구역·출발/도착 서울 여부로 시소 사용 가능을 정한다."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    status: str = "assigned"  # assigned · arriving · onboard · arrived · paid · cancelled
+    region: str = "서울"  # 택시 사업구역: 서울 · 경기
+    company: str = ""
+    plate: str = ""  # 뒷자리 가림
+    driver: str = ""
+    eta_min: int = 5
+    o_name: str = ""
+    o_lat: float = 0.0
+    o_lng: float = 0.0
+    d_name: str = ""
+    d_lat: float = 0.0
+    d_lng: float = 0.0
+    o_in: bool = True
+    d_in: bool = True
+    siso_ok: bool = True
+    reason: str = ""
+    road_m: int = 0
+    minutes: int = 0
+    fare: int = 0
+    siso_used: int = 0
+    card_used: int = 0
+    card_label: str = ""
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    paid_at: Optional[NaiveDatetime] = None

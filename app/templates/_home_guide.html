@@ -17,5 +17,5 @@
   {% else %}
   <div class="muted">도착 정보를 불러오지 못했어요.</div>
   {% endfor %}
-  <div class="muted" style="font-size:12px;margin-top:4px">지하철 {{ guide.sub_src }}{% if guide.sub_at %} · {{ guide.sub_at|hm }} 갱신{% endif %} · 택시는 앱으로 호출 · 시소 교통 결제는 월렛 '교통에 쓰기'(모의)</div>
+  <div class="muted" style="font-size:12px;margin-top:4px">지하철 {{ guide.sub_src }}{% if guide.sub_at %} · {{ guide.sub_at|hm }} 갱신{% endif %} · <a href="/taxi">SISO 제휴 택시 부르기</a> · 시소 교통 결제는 월렛 '교통에 쓰기'(모의)</div>
 </div>
