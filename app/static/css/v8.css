@@ -109,3 +109,14 @@ body.fg-open { overflow: hidden; }
 .ob-dots i { width: 7px; height: 7px; border-radius: 99px; background: #D5DAE5; transition: width .2s; }
 .ob-dots i.on { width: 20px; background: var(--siso, #E8590C); }
 .ob-foot .btn { width: auto !important; min-width: 130px; }
+.ob-calc { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; padding: 12px 16px; border-radius: 16px; background: var(--navy, #18234A); color: #fff; font-size: 15px; font-weight: 700; }
+.ob-calc i { font-style: normal; opacity: .6; }
+.ob-calc b { font-size: 22px; color: #FFB347; }
+.ob-seesaw { position: relative; height: 70px; margin: 4px 6px 14px; }
+.ob-bar { position: absolute; left: 0; right: 0; top: 26px; height: 8px; border-radius: 99px; background: #18234A; transform-origin: 50% 50%; animation: obTilt 3.2s ease-in-out infinite; }
+.ob-bar span { position: absolute; top: -26px; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.ob-bar .lo { left: 0; background: #E9ECF3; color: #5B6475; }
+.ob-bar .hi { right: 0; background: #FFB347; color: #18234A; }
+.ob-pivot { position: absolute; left: 50%; top: 36px; width: 0; height: 0; margin-left: -14px; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 26px solid #E8590C; }
+@keyframes obTilt { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+@media (prefers-reduced-motion: reduce) { .ob-bar { animation: none; transform: rotate(-9deg); } }

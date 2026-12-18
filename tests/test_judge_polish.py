@@ -183,11 +183,13 @@ def test_onboarding_cards_match_rates(client):  # noqa: F811
     """첫 방문 소개 4장: 마일리지 소개, 기존 고정 적립과의 차이(상황별 페이백률, 실제 규칙 값), 시소 쓰는 곳, 4단계 사용법."""
     from app import payback as pb
     home = client.get("/customer").text
-    for s in ("서울 밤 마일리지", "상황마다 페이백률이", "일반 카드 포인트 · 고정 할인", "가게부터", "4단계면",
+    for s in ("가게 결제 마일리지", "정해진 페이백 비율만큼", "시소처럼", "붐빌 때", "한산할 때", "행사 참여",
+              "교통 지원", "온라인 입점 상품", "가게 메뉴 할인 프로모션", "4단계면",
               "건너뛰기", 'id="obTrack"', "1 / 4", "4 / 4"):
         assert s in home, s
     g = lambda bp: "%g" % (bp / 100)
-    for s in (f"{g(pb.BASE_BP['indie'])}%", f"최대 +{g(pb.LOW_DEMAND_MAX_BP)}%p", f"+{g(pb.AFTER_BP)}%p",
+    ex = pb.EXAMPLE_AMOUNT * pb.BASE_BP['indie'] // 10000
+    for s in (f"{g(pb.BASE_BP['indie'])}%", f"{ex:,}시소", f"최대 +{g(pb.LOW_DEMAND_MAX_BP)}%p", f"+{g(pb.AFTER_BP)}%p",
               f"각 +{g(pb.ACTION_BP)}%p", f"{g(pb.CAP_AFTER_BP)}%"):
         assert s in home, s
     for bad in ("가안", "모의", "체험판", "시연"):
