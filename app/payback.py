@@ -104,7 +104,7 @@ def score_c(reservations: int | None, seats: int, vacancy: str | None) -> tuple[
 
 
 def score_s(a: float, b: float, c: float) -> float:
-    return round(_clamp01(W_A * a + W_B * b + W_C * c), 4)
+    return round(_clamp01(W_A * a + W_B * b + W_C * c), 2)  # 화면에 보이는 S(소수 둘째 자리)로 계산해 근거와 합계가 맞게
 
 
 @dataclass
