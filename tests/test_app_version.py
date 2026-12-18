@@ -64,3 +64,17 @@ def test_screen_version_and_static_query(client, monkeypatch, mode):  # noqa: F8
         assert f"화면 버전 {appver.SCREEN}" in page, u
         assert f"style.css?v={appver.STATIC_V}" in page
         assert not re.search(r"/static/[^\"']+\.(css|js)\?v=\d+\"", page)
+
+
+def test_camdiag_records_and_counter_controls(client):  # noqa: F811
+    from app import main
+    main.CAM_DIAG.clear()
+    ua = "Mozilla/5.0 (Linux; Android 13; SM-X200 Build/TP1A; wv) AppleWebKit/537.36 Chrome/130 Safari/537.36 SISOApp/1.0 (counter)"
+    r = client.post("/counter/api/camdiag", headers={"user-agent": ua},
+                    json={"cams": ["camera2 0, facing back", "camera2 1, facing front"], "chosen": "camera2 0, facing back",
+                          "settings": {"w": 640, "h": 480}, "vw": 0, "vh": 0, "black": True})
+    assert r.json()["ok"]
+    rows = client.get("/ops/camdiag").json()
+    assert rows[0]["webview"] and rows[0]["app"] == "1.0 counter" and rows[0]["black"] and len(rows[0]["cams"]) == 2
+    assert "SM-X200" in rows[0]["android"]
+    assert client.post("/counter/api/camdiag", content=b"[1,2]", headers={"content-type": "application/json"}).json()["ok"] is False

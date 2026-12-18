@@ -144,6 +144,12 @@
       <div class="muted">손님 휴대폰의 <b>시소 페이</b> 또는 <b>쿠폰</b> 바코드·QR을 카메라에 비춰 주세요. 안 되면 숫자 12자리를 입력해요.</div>
       <div id="reader" class="cnt-reader"></div>
       <div class="muted" id="camState" style="font-size:13px"></div>
+      <div class="cnt-camctl" id="camCtl" hidden>
+        <select id="camSel" aria-label="카메라 고르기"></select>
+        <button type="button" class="btn ghost small" id="camNext">카메라 바꾸기</button>
+        <label class="btn ghost small">사진 찍어 읽기<input type="file" id="camFile" accept="image/*" capture="environment" hidden></label>
+      </div>
+      <div class="alert bad" id="camBlack" hidden style="font-size:13px">카메라 화면이 안 보여요. <b>카메라 바꾸기</b>를 눌러 다른 카메라로 바꾸거나, <b>사진 찍어 읽기</b>, 또는 아래에 숫자 12자리를 입력해 주세요.</div>
       <div class="cnt-code"><input id="codeIn" inputmode="numeric" maxlength="14" placeholder="숫자 12자리" autocomplete="off"><button type="button" class="btn accent-btn" id="codeGo">확인</button></div>
       <div class="cnt-confirm" id="confirm" hidden></div>
     </div>
@@ -279,19 +285,82 @@
   const camState = document.getElementById('camState'), codeIn = document.getElementById('codeIn');
   const won = (n) => Math.round(n).toLocaleString('ko-KR');
   let scanner = null, busy = false;
-  const stopCam = async () => { if (scanner) { try { await scanner.stop(); } catch (e) { /* 이미 멈춤 */ } scanner = null; } };
-  const startCam = async () => {
+  const stopCam = async () => { clearTimeout(typeof blackTimer === 'undefined' ? 0 : blackTimer); if (scanner) { try { await scanner.stop(); } catch (e) { /* 이미 멈춤 */ } try { scanner.clear(); } catch (e) { /* 무시 */ } scanner = null; } };
+  // 카메라: 목록에서 후면을 먼저 고르고(적외선·깊이 카메라는 뒤로), 안 되면 facingMode만으로, 3초 뒤 화면이 검으면 안내.
+  const camCtl = document.getElementById('camCtl'), camSel = document.getElementById('camSel'), camBlack = document.getElementById('camBlack');
+  let cams = [], camIdx = -1, blackTimer = null;
+  const onCode = (text) => { const code = (text || '').replace(/\D/g, ''); if (code.length === 12 && !busy) { codeIn.value = code; check(code); } };
+  const rank = (c) => { const l = (c.label || '').toLowerCase();
+    return (/ir|infrared|depth|tof|적외선/.test(l) ? 10 : 0) + (/back|rear|environment|후면|후방/.test(l) ? 0 : 2) + (/wide|ultra|tele|macro/.test(l) ? 1 : 0); };
+  const diag = (extra) => {
+    const v = document.querySelector('#reader video');
+    let settings = {};
+    try { const t = v && v.srcObject && v.srcObject.getVideoTracks()[0]; if (t) { const s = t.getSettings(); settings = { w: s.width, h: s.height, fps: s.frameRate, facing: s.facingMode || '' }; } } catch (e) { /* 무시 */ }
+    const body = { cams: cams.map((c) => c.label || '(이름 없음)'), chosen: camIdx >= 0 && cams[camIdx] ? cams[camIdx].label : 'facingMode', settings,
+      vw: v ? v.videoWidth : 0, vh: v ? v.videoHeight : 0, ...extra };
+    fetch('/counter/api/camdiag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+  };
+  const isBlack = (v) => {
+    try { const c = document.createElement('canvas'); c.width = 24; c.height = 16; const g = c.getContext('2d'); g.drawImage(v, 0, 0, 24, 16);
+      const d = g.getImageData(0, 0, 24, 16).data; let sum = 0; for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+      return sum / (d.length / 4) / 3 < 10; } catch (e) { return false; }
+  };
+  const watch = () => {
+    clearTimeout(blackTimer);
+    blackTimer = setTimeout(() => {
+      const v = document.querySelector('#reader video');
+      if (v) { v.setAttribute('playsinline', ''); v.muted = true; v.autoplay = true; v.play().catch(() => {}); }
+      const black = !v || !v.videoWidth || isBlack(v);
+      camBlack.hidden = !black;
+      diag({ black });
+    }, 3000);
+  };
+  const startWith = async (source) => {
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('reader', { formatsToSupport: [F.QR_CODE, F.CODE_128], verbose: false });
+    await scanner.start(source, { fps: 10, qrbox: { width: 300, height: 160 } }, onCode);
+  };
+  const startCam = async (idx) => {
+    camBlack.hidden = true;
     if (!window.isSecureContext) { camState.textContent = 'https 주소가 아니라 카메라를 켤 수 없어요. 숫자 코드를 입력해 주세요.'; return; }
     if (typeof Html5Qrcode === 'undefined') { camState.textContent = '스캐너를 불러오지 못했어요. 숫자 코드를 입력해 주세요.'; return; }
+    await stopCam();
+    document.getElementById('reader').classList.remove('off');
     try {
-      const F = Html5QrcodeSupportedFormats;
-      scanner = new Html5Qrcode('reader', { formatsToSupport: [F.QR_CODE, F.CODE_128], verbose: false });
-      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 300, height: 160 } }, (text) => {
-        const code = (text || '').replace(/\D/g, '');
-        if (code.length === 12 && !busy) { codeIn.value = code; check(code); }
-      });
+      if (!cams.length) {
+        cams = await Html5Qrcode.getCameras().catch(() => []);
+        camSel.innerHTML = cams.map((c, i) => `<option value="${i}">${(c.label || '카메라 ' + (i + 1)).replace(/[<>&]/g, '')}</option>`).join('');
+      }
+      if (typeof idx !== 'number') {
+        idx = cams.length ? cams.map((c, i) => [rank(c), i]).sort((a, b) => a[0] - b[0])[0][1] : -1;
+      }
+      camIdx = idx;
+      camCtl.hidden = false;
+      if (camIdx >= 0) camSel.value = String(camIdx);
+      const tries = camIdx >= 0 ? [{ deviceId: { exact: cams[camIdx].id } }, { facingMode: 'environment' }, { facingMode: 'user' }]
+        : [{ facingMode: 'environment' }, { facingMode: 'user' }];
+      let err = null;
+      for (const t of tries) {
+        try { await startWith(t); err = null; break; } catch (e) { err = e; await stopCam(); }
+      }
+      if (err) throw err;
       camState.textContent = '카메라가 켜졌어요. 바코드나 QR을 네모 안에 맞춰 주세요.';
-    } catch (e) { camState.textContent = '카메라를 켜지 못했어요. 숫자 코드를 입력해 주세요.'; document.getElementById('reader').classList.add('off'); }
+      watch();
+    } catch (e) {
+      camState.textContent = '카메라를 켜지 못했어요. 다른 카메라·사진 찍어 읽기·숫자 코드를 써 주세요.';
+      document.getElementById('reader').classList.add('off');
+      camCtl.hidden = false;
+      diag({ error: (e && (e.name || e.message || String(e))).toString().slice(0, 120) });
+    }
+  };
+  camSel.onchange = () => startCam(parseInt(camSel.value, 10));
+  document.getElementById('camNext').onclick = () => startCam(cams.length ? (camIdx + 1) % cams.length : undefined);
+  document.getElementById('camFile').onchange = async (ev) => {
+    const f = ev.target.files && ev.target.files[0]; if (!f) return;
+    await stopCam();
+    try { const t = await new Html5Qrcode('reader').scanFile(f, false); onCode(t); if ((t || '').replace(/\D/g, '').length !== 12) camState.textContent = '사진에서 12자리 코드를 찾지 못했어요.'; }
+    catch (e) { camState.textContent = '사진에서 바코드·QR을 읽지 못했어요. 숫자 12자리를 입력해 주세요.'; }
+    ev.target.value = '';
   };
   const check = async (code) => {
     busy = true; conf.hidden = false; conf.innerHTML = '<div class="muted">확인 중…</div>';

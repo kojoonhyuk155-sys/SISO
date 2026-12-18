@@ -150,3 +150,7 @@
   .cnt-m b { font-size: 15px; }
   .cnt-due-n b { font-size: 26px; }
 }
+
+.cnt-reader video { width: 100% !important; height: auto !important; min-height: 180px; object-fit: cover; display: block; }
+.cnt-camctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+.cnt-camctl select { flex: 1; min-width: 160px; }

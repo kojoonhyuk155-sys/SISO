@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1540,6 +1542,47 @@ def counter_direct(store: int = Form(...), amount: str = Form(...), session: Ses
     except sv.SisoError as e:
         return RedirectResponse(_counter_url(st.id, "pay", err=str(e)), status_code=303)
     return RedirectResponse(_counter_url(st.id, "pay", order=o.id), status_code=303)
+
+
+# 카메라 진단: 카운터 스캐너가 켜질 때 카메라 이름·해상도·화면 크기·오류만 남긴다(영상·개인 정보 없음).
+CAM_DIAG: deque = deque(maxlen=30)
+
+
+def _short(v, n=80) -> str:
+    return str(v)[:n]
+
+
+@app.post("/counter/api/camdiag", include_in_schema=False)
+async def counter_camdiag(request: Request):
+    try:
+        body = await request.json()
+    except ValueError:
+        return {"ok": False}
+    if not isinstance(body, dict):
+        return {"ok": False}
+    ua = request.headers.get("user-agent", "")
+    s = body.get("settings") if isinstance(body.get("settings"), dict) else {}
+    row = dict(at=datetime.now().strftime("%H:%M:%S"), ip=request.client.host if request.client else "",
+               app=" ".join(appver.app_in(ua) or ()), webview=" wv)" in ua or "; wv" in ua,
+               android=_short(next(iter(re.findall(r"Android [0-9.]+[^;)]*;[^;)]*", ua)), ""), 60),
+               cams=[_short(c, 60) for c in (body.get("cams") or [])[:8] if isinstance(c, str)],
+               chosen=_short(body.get("chosen", ""), 60), settings={k: _short(v, 20) for k, v in list(s.items())[:5]},
+               vw=int(body.get("vw") or 0), vh=int(body.get("vh") or 0), black=bool(body.get("black")),
+               error=_short(body.get("error", ""), 120))
+    CAM_DIAG.append(row)
+    try:
+        LOG_DIR = BASE.parent / "logs"
+        LOG_DIR.mkdir(exist_ok=True)
+        with open(LOG_DIR / "camdiag.log", "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return {"ok": True}
+
+
+@app.get("/ops/camdiag", dependencies=[Depends(require_staff)], include_in_schema=False)
+def ops_camdiag():
+    return JSONResponse(list(CAM_DIAG)[::-1])
 
 
 @app.get("/owner/counter/api/preview", dependencies=[Depends(require_staff)], include_in_schema=False)
