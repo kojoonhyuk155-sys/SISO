@@ -30,6 +30,66 @@
   <div class="muted" style="margin-top:8px">시소는 현금으로 바꾸거나 환급받을 수 없어요. 시소 페이·가게 쿠폰과 교통에 쓸 수 있어요.</div>
 </div>
 
+<section class="card" id="cards">
+  <div class="row"><h2 style="margin:0">내 카드</h2><span class="muted">교통 {{ 1 if card else 0 }} · 결제 {{ pay_cards|length }}</span></div>
+  <div class="card-list">
+    {% if card %}
+    <div class="tr-row wcard">
+      <span><span class="pill">교통</span> {{ card.card_type }} · {{ card.nickname }} <span class="muted">****{{ card.last4 }}</span></span>
+      <form method="post" action="/wallet/transit/auto"><input type="hidden" name="on" value="{{ '0' if card.auto_pay else '1' }}"><input type="hidden" name="back" value="cards"><button class="btn small {{ 'ok' if card.auto_pay else 'ghost' }}">{{ '자동 차감 켜짐' if card.auto_pay else '자동 차감 꺼짐' }}</button></form>
+    </div>
+    {% endif %}
+    {% for c in pay_cards %}
+    <div class="tr-row wcard">
+      <span><span class="pill siso">결제</span> {{ c.company }} · {{ c.nickname }} <span class="muted">****{{ c.last4 }}</span>{% if c.is_default %} <span class="pill ok">대표</span>{% endif %}</span>
+      <span class="row" style="gap:6px">
+        {% if not c.is_default %}<form method="post" action="/pay/card/{{ c.id }}/default"><input type="hidden" name="back" value="wallet"><button class="btn ghost small">대표로</button></form>{% endif %}
+        <form method="post" action="/pay/card/{{ c.id }}/delete" onsubmit="return confirm('이 카드를 지울까요?')"><input type="hidden" name="back" value="wallet"><button class="btn ghost small">삭제</button></form>
+      </span>
+    </div>
+    {% endfor %}
+    {% if not card and not pay_cards %}<div class="muted keep" style="margin:6px 0">등록된 카드가 없어요.</div>{% endif %}
+  </div>
+  <form method="post" action="/wallet/card" class="wcard-new" autocomplete="off">
+    <div class="grid2">
+      <div><label for="cardKind">카드 종류</label>
+        <select name="kind" id="cardKind">
+          <option value="pay"{{ ' selected' if card }}>결제 카드</option>
+          <option value="transit"{{ ' selected' if not card }}>교통카드</option>
+        </select></div>
+      <div><label for="cardCo">카드사</label>
+        <select name="company" id="cardCo">
+          <optgroup label="결제 카드" data-kind="pay">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</optgroup>
+          <optgroup label="교통카드" data-kind="transit">{% for t in card_types %}<option>{{ t }}</option>{% endfor %}</optgroup>
+        </select></div>
+    </div>
+    <div class="grid2" style="margin-top:8px">
+      <input name="nickname" placeholder="별칭 (예: 출근 카드)" maxlength="20" aria-label="별칭" autocomplete="off">
+      <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required aria-label="카드 끝 4자리" autocomplete="off">
+    </div>
+    <button class="btn accent-btn" style="margin-top:10px">카드 등록</button>
+  </form>
+  <div class="muted" style="font-size:12px;margin-top:6px" id="cardKindNote">교통카드는 지하철·버스 탈 때 시소에서 먼저 차감해요(서울 구간, 한 장). 결제 카드는 시소 페이에서 시소가 모자랄 때 대표 카드로 내요(여러 장).</div>
+  <div class="muted" style="font-size:12px;margin-top:4px">카드사·별칭·끝 4자리만 받아요. 카드 번호 전체, 유효기간, CVC, 비밀번호는 받지도 저장하지도 않아요.</div>
+</section>
+<script>
+(function () {
+  var kind = document.getElementById('cardKind'), co = document.getElementById('cardCo');
+  if (!kind || !co) return;
+  function sync() {
+    var first = null;
+    co.querySelectorAll('optgroup').forEach(function (g) {
+      var on = g.dataset.kind === kind.value;
+      g.hidden = !on; g.disabled = !on;
+      if (on && !first) first = g.querySelector('option');
+    });
+    var cur = co.options[co.selectedIndex];
+    if (!cur || cur.parentNode.dataset.kind !== kind.value) first.selected = true;
+  }
+  kind.addEventListener('change', sync); sync();
+})();
+</script>
+
 <section class="card" id="coupons">
   <div class="row"><h2 style="margin:0">내 쿠폰</h2></div>
   <div class="muted" style="margin:4px 0 10px">가게 이름이 적힌 시소 쿠폰이에요. 가게 카운터에서 쿠폰을 열어 바코드를 보여 주거나 숫자 코드를 불러 주면, 그때 시소가 빠져요. 만들 때는 잔액에서 예약만 해 둬요.</div>
@@ -92,22 +152,9 @@
     {% endif %}
   </div>
 
-  <div class="tr-block">
-    <b>💳 교통카드 등록</b>
-    {% if card %}
-    <div class="tr-row" style="margin-top:6px"><span>{{ card.card_type }} · {{ card.nickname }} <span class="muted">****{{ card.last4 }}</span></span>
-      <form method="post" action="/wallet/transit/auto"><input type="hidden" name="on" value="{{ '0' if card.auto_pay else '1' }}"><button class="btn small {{ 'ok' if card.auto_pay else 'ghost' }}">{{ '자동 차감 켜짐' if card.auto_pay else '자동 차감 꺼짐' }}</button></form></div>
-    <div class="muted" style="font-size:12px">지하철(서울 구간 기본 1,550원)·서울 시내버스(1,500원) 탈 때 시소에서 먼저 차감해요. 서울 밖 구간은 차감하지 않아요.</div>
-    <details style="margin-top:6px"><summary class="muted">다른 카드로 바꾸기</summary>{% endif %}
-    <form method="post" action="/wallet/transit/card" class="tr-card">
-      <select name="card_type" aria-label="카드 종류">{% for t in card_types %}<option>{{ t }}</option>{% endfor %}</select>
-      <input name="nickname" placeholder="별칭 (예: 출근 카드)" maxlength="20">
-      <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required>
-      <button class="btn small">등록</button>
-    </form>
-    <div class="muted" style="font-size:12px">카드 번호 전체는 받지도 저장하지도 않아요. 끝 4자리로만 구분해요.</div>
-    {% if card %}</details>{% endif %}
-  </div>
+  <a class="tr-block" href="#cards" style="display:block;text-decoration:none;color:inherit">
+    <div class="row"><b>💳 교통카드</b><span class="muted">{% if card %}{{ card.card_type }} ****{{ card.last4 }} · 자동 차감 {{ '켜짐' if card.auto_pay else '꺼짐' }}{% else %}등록 전{% endif %} ›</span></div>
+  </a>
 
   <div class="tr-block">
     <b>🌿 기후동행카드 단기권 충전</b>

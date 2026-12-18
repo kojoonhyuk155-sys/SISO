@@ -1,0 +1,29 @@
+{# 인증 완료 팝업(관람 QR·명소 QR). SisoDone.open({title, big, lines:[...], go:{href,label}}) 로 연다. #}
+<dialog class="done-pop" id="donePop" aria-labelledby="donePopT">
+  <div class="done-pop-ic" aria-hidden="true">✓</div>
+  <h2 id="donePopT"></h2>
+  <div class="done-pop-big" id="donePopBig"></div>
+  <div class="done-pop-lines" id="donePopLines"></div>
+  <div class="done-pop-btns">
+    <a class="btn accent-btn" id="donePopGo" hidden></a>
+    <form method="dialog"><button class="btn secondary" id="donePopOk">확인</button></form>
+  </div>
+</dialog>
+<script>
+window.SisoDone = (function () {
+  var d = document.getElementById('donePop');
+  function open(o) {
+    if (!d) return;
+    document.getElementById('donePopT').textContent = o.title || '인증되었어요';
+    document.getElementById('donePopBig').textContent = o.big || '';
+    var box = document.getElementById('donePopLines'); box.innerHTML = '';
+    (o.lines || []).forEach(function (t) { if (!t) return; var p = document.createElement('p'); p.textContent = t; box.appendChild(p); });
+    var go = document.getElementById('donePopGo');
+    if (o.go) { go.href = o.go.href; go.textContent = o.go.label; go.hidden = false; } else go.hidden = true;
+    if (typeof d.showModal === 'function') { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } } else d.setAttribute('open', '');
+    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* 무시 */ }
+  }
+  if (d) d.addEventListener('click', function (e) { if (e.target === d) d.close(); });  // 바깥 누르면 닫힘
+  return { open: open };
+})();
+</script>

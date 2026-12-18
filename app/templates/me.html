@@ -8,9 +8,43 @@
   <a class="btn secondary" href="/wallet">월렛 보기 {{ icon("chevron", 17) }}</a>
 </div>
 
-<div class="grid2" style="margin-bottom:14px">
-  <div class="card" style="margin:0"><div class="muted">관람 인증</div><div class="big">{{ act.checkins|length }}</div></div>
-  <div class="card" style="margin:0"><div class="muted">영수증 인증</div><div class="big">{{ act.receipts|length }}</div></div>
+<nav class="me-stats" aria-label="내 활동 바로 가기">
+  <a href="#places"><span>방문한 상점</span><b>{{ act.places|length }}</b></a>
+  <a href="#spots"><span>방문한 명소</span><b>{{ act.spots|length }}</b></a>
+  <a href="#receipts"><span>내 영수증</span><b>{{ act.my_receipts|length }}</b></a>
+  <a href="#myreviews"><span>내 리뷰</span><b>{{ act.reviews|length }}</b></a>
+</nav>
+
+<div class="card list" id="places">
+  <h2>방문한 상점</h2>
+  {% for p in act.places %}
+  <a class="item me-link" href="/store/{{ p.store.id }}"><div><b>{{ p.store.name }}</b><div class="muted">{{ p.store.alley }} · {{ p.store.category }} · {{ p.last|mdhm }} · {{ p.n }}회 ({{ p.how|sort|join('·') }})</div></div><span class="me-go" aria-hidden="true">›</span></a>
+  {% else %}<div class="muted">영수증 인증이나 시소 페이로 결제한 가게가 여기 모여요. <a href="/customer#now">근처 가게 보기</a></div>{% endfor %}
+</div>
+
+<div class="card list" id="spots">
+  <h2>방문한 명소</h2>
+  {% for sp in act.spots %}
+  <a class="item me-link" href="/app/spots/{{ sp.spot_id }}"><div><b>{{ sp.name }}</b><div class="muted">{{ sp.last|mdhm }}{% if sp.n > 1 %} · {{ sp.n }}번{% endif %} · +{{ sp.siso|won }}시소</div></div><span class="me-go" aria-hidden="true">›</span></a>
+  {% else %}<div class="muted">명소 방문 적립 내역이 없어요. <a href="/app/spots">명소 보기</a></div>{% endfor %}
+</div>
+
+<div class="card list" id="receipts">
+  <h2>내 영수증</h2>
+  {% for r in act.my_receipts[:20] %}
+  {% set st = act.stores.get(r.store_id) %}
+  <a class="item me-link" href="/receipt/{{ r.id }}"><div><b>{{ st.name if st else '' }}</b><div class="muted">{{ r.paid_at|mdhm }} · {{ r.amount|won }}원{% if r.status == 'approved' %} · +{{ (r.siso + r.multi_bonus)|won }}시소{% endif %}</div></div>
+    <span class="pill {{ {'approved':'ok','pending':'warn','rejected':'bad','refunded':'gray'}.get(r.status, 'gray') }}">{{ {'approved':'적립 완료','pending':'승인 대기','rejected':'거절','refunded':'환불'}.get(r.status, r.status) }}</span></a>
+  {% else %}<div class="muted">아직 올린 영수증이 없어요. <a href="/receipt">영수증 인증</a></div>{% endfor %}
+</div>
+
+<div class="card list" id="myreviews">
+  <h2>내 리뷰</h2>
+  {% for rv in act.reviews %}
+  {% set st = act.stores.get(rv.store_id) %}
+  <a class="item me-link me-review" href="/store/{{ rv.store_id }}#reviews"><div><b>{{ st.name if st else '' }}</b> <span class="stars">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</span>
+    <div class="me-review-t">{{ rv.text }}</div><div class="muted">{{ rv.created_at|mdhm }}{% if rv.rewarded %} · <span class="tag">대가 표시</span>{% endif %}</div></div><span class="me-go" aria-hidden="true">›</span></a>
+  {% else %}<div class="muted keep">아직 쓴 리뷰가 없어요. 영수증을 인증한 가게 화면에서 남길 수 있어요.</div>{% endfor %}
 </div>
 
 <div class="card">
@@ -20,7 +54,7 @@
     <div><b>{{ s.checkin.at|hm }} 인증 → {{ s.last|hm }} 마지막 결제</b><div class="muted">{{ s.n }}곳 결제</div></div>
     <b>{{ s.minutes }}분</b></div>
   {% else %}
-  <div class="muted">관람 인증 뒤 결제한 기록이 생기면 체류 시간이 보여요.</div>
+  <div class="muted keep">관람 인증 뒤 결제한 기록이 생기면 체류 시간이 보여요.</div>
   {% endfor %}
 </div>
 
@@ -32,20 +66,13 @@
 <div class="card list">
   <h2>예약</h2>
   {% for r in act.reservations %}
-  <div class="item"><div><b>{{ act.stores[r.store_id].name }}</b><div class="muted">{{ r.visit_at|mdhm }} · {{ r.party_size }}명</div></div>
+  <div class="item"><div><a href="/store/{{ r.store_id }}"><b>{{ act.stores[r.store_id].name }}</b></a><div class="muted">{{ r.visit_at|mdhm }} · {{ r.party_size }}명</div></div>
     <span class="pill {{ 'ok' if r.status == 'visited' else 'gray' if r.status == 'cancelled' else '' }}">{{ {'booked':'예약됨','visited':'방문','cancelled':'취소'}[r.status] }}</span></div>
   {% else %}<div class="muted">예약 내역이 없어요.</div>{% endfor %}
 </div>
 
 <div class="card list">
-  <h2>명소 방문</h2>
-  {% for v in act.visits %}
-  <div class="item"><div><b>{{ v.spot_name }}</b><div class="muted">{{ v.at|mdhm }}{{ ' · 행사장 위치' if v.demo_location }}</div></div><b class="plus">+{{ v.siso|won }}</b></div>
-  {% else %}<div class="muted">명소 방문 적립 내역이 없어요. <a href="/app/spots">명소 보기</a></div>{% endfor %}
-</div>
-
-<div class="card list">
-  <h2>관람 인증</h2>
+  <h2>관람 인증 <span class="muted" style="font-size:14px;font-weight:600">{{ act.checkins|length }}회</span></h2>
   {% for c in act.checkins[:10] %}
   <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '행사장 위치' if c.demo_location else '위치 확인' }}</span></div>
   {% else %}<div class="muted">아직 없어요.</div>{% endfor %}

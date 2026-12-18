@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 
 from app import payback as pb
 from app import services as sv
-from app.models import Checkin, Ledger, Receipt, Reservation, Review, SpotVisit, StepLog, Store, User
+from app.models import Checkin, Ledger, Payment, Receipt, Reservation, Review, SpotVisit, StepLog, Store, User
 
 DERIVED = Path(__file__).resolve().parents[1] / "data" / "derived"
 EARN_KINDS = ("earn", "bonus", "spot", "visit")
@@ -206,8 +206,36 @@ def my_activity(session: Session, user: User) -> dict:
                                .order_by(SpotVisit.at.desc())).all())
     resv = list(session.exec(select(Reservation).where(Reservation.user_id == user.id)
                              .order_by(Reservation.visit_at.desc())).all())
+    # 내가 쓴 영수증(거절·환불 포함 전부), 내가 쓴 리뷰
+    my_receipts = list(session.exec(select(Receipt).where(Receipt.user_id == user.id)
+                                    .order_by(Receipt.created_at.desc())).all())
+    reviews = list(session.exec(select(Review).where(Review.user_id == user.id)
+                                .order_by(Review.created_at.desc())).all())
+    # 방문한 상점: 영수증 인증(대기·승인)과 시소 페이 결제를 가게별로 묶어 최근 방문 순
+    seen: dict[int, dict] = {}
+
+    def _mark(store_id: int, at: datetime, how: str) -> None:
+        if store_id not in stores:
+            return
+        p = seen.setdefault(store_id, dict(store=stores[store_id], n=0, last=at, how=set()))
+        p["n"] += 1
+        p["last"] = max(p["last"], at)
+        p["how"].add(how)
+    for r in receipts:
+        _mark(r.store_id, r.paid_at, "영수증")
+    for pay in session.exec(select(Payment).where(Payment.user_id == user.id, Payment.status == "paid")).all():
+        if not pay.receipt_id:  # 자동 영수증이 있는 결제는 위 영수증으로 이미 셌다
+            _mark(pay.store_id, pay.created_at, "시소 페이")
+    places = sorted(seen.values(), key=lambda p: p["last"], reverse=True)
+    # 방문한 명소: 명소별로 묶어(같은 명소 여러 날) 최근 순
+    spot_seen: dict[int, dict] = {}
+    for v in visits:
+        sp = spot_seen.setdefault(v.spot_id, dict(spot_id=v.spot_id, name=v.spot_name, n=0, last=v.at, siso=0))
+        sp["n"] += 1
+        sp["siso"] += v.siso
     return dict(checkins=checkins[::-1], receipts=receipts[::-1], alleys=sorted(alleys.items(), key=lambda x: -x[1]),
-                stays=stays[::-1], visits=visits, reservations=resv, stores=stores)
+                stays=stays[::-1], visits=visits, reservations=resv, stores=stores,
+                places=places, spots=list(spot_seen.values()), my_receipts=my_receipts, reviews=reviews)
 
 
 def top_alleys(rows: list[dict], n: int = 3) -> list[dict]:

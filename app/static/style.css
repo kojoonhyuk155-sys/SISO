@@ -324,3 +324,36 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 
 /* 공개 주소: 사장님·카운터·운영 화면에서 시작 화면으로 */
 .pub-back { position: fixed; left: 12px; bottom: 12px; z-index: 60; padding: 6px 12px; border-radius: 999px; background: rgba(17,24,43,.78); color: #fff !important; font-size: 13px; font-weight: 700; text-decoration: none; }
+
+/* ── 12/18 v2: 내 활동 바로 가기·리뷰·내 카드·인증 팝업 ── */
+.me-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.me-stats a { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.me-stats a span { color: var(--muted); font-size: 13px; font-weight: 600; }
+.me-stats a b { font-size: 24px; }
+@media (min-width: 600px) { .me-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.list a.item.me-link { gap: 10px; }
+.me-go { color: var(--muted); font-size: 20px; flex: none; }
+.me-review-t { margin: 3px 0; overflow-wrap: anywhere; }
+.stars { color: #E8590C; letter-spacing: 1px; }
+.own-rv-link { width: auto; }
+.rv-dist { display: grid; gap: 4px; margin-bottom: 12px; }
+.rv-dist > div { display: grid; grid-template-columns: 34px 1fr 28px; align-items: center; gap: 8px; font-size: 13px; }
+.rv-dist .bar { margin: 0; }
+.rv-dist b { text-align: right; }
+.rv-list { max-height: 420px; overflow: auto; }
+.rv-item { padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.wcard { gap: 8px; flex-wrap: wrap; }
+.wcard .pill { padding: 2px 8px; font-size: 12px; }
+.wcard-new { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.wcard-new label { margin-top: 0; }
+.done-pop { width: min(360px, calc(100% - 32px)); padding: 24px 20px 18px; border: 0; border-radius: 20px; text-align: center; box-shadow: 0 12px 40px rgba(15,23,42,.3); }
+.done-pop::backdrop { background: rgba(15,23,42,.55); }
+.done-pop-ic { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 10px; border-radius: 50%; background: var(--ok-soft); color: var(--ok); font-size: 30px; font-weight: 800; }
+.done-pop h2 { margin: 0 0 4px; font-size: 20px; }
+.done-pop-big { font-weight: 700; font-size: 17px; color: var(--ink); }
+.done-pop-lines p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.done-pop-btns { display: grid; gap: 8px; margin-top: 16px; }
+.done-pop-btns form { margin: 0; }
+.done-pop-btns .btn { width: 100%; }
+/* 어두운 카드(홈 행사 카드 등) 안에서도 밝은 상자 위 진한 글씨 */
+main .hint-pop.muted:not([hidden]), main .hint-pop:not([hidden]) { color: #475467; font-size: 14px; }

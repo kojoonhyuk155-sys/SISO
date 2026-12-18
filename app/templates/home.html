@@ -31,7 +31,7 @@
 </script>
 <div class="home-overview">
   <section class="card hero home-event" aria-labelledby="home-event-title">
-    <div class="home-event-copy">
+    <div class="home-event-copy" data-hint-end>
       <div class="muted home-event-label"><i></i>{{ '지금은 애프터 타임' if event_ended else '오늘의 행사' }}</div>
       <h2 id="home-event-title">{{ event.name }}</h2>
       <div class="muted">{% if event_ended %}{{ event.end_at|hm }} 행사 끝 · 관람 인증하면 2시간 동안 페이백 +2%p{% else %}{{ event.end_at|hm }} 종료 예정 · 끝난 뒤 2시간은 페이백 +2%p{% endif %} · 혼잡도 {{ level }}</div>
@@ -40,7 +40,7 @@
         {% if after_left %}<span class="heading-meta">{{ icon("clock", 17) }}<b id="countdown" data-end="{{ (now.timestamp() + after_left.total_seconds())|int }}">{{ after_left|remain }}</b></span>{% endif %}
       </div>
     </div>
-    <img class="home-event-image" src="/static/images/siso-night.webp" alt="">
+    <img class="home-event-image" src="/static/images/siso-night.webp" alt="{{ event.venue }} 주변 야경" width="1600" height="686">
   </section>
   <section class="card balance-card" aria-labelledby="home-wallet-title">
     <div>
@@ -127,7 +127,7 @@
 <div class="card">
   <div class="row"><h2>오늘 DDP 행사</h2><span class="muted">누르면 포스터·공지</span></div>
   {% for e in ddp_today[:5] %}
-  <button type="button" class="ev-row ev-open" {{ evs.ev_attr(e) }}>{% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}<span class="ev-row-t"><b>{{ e.title }}</b><span class="muted">{{ e.kind }} · {{ e.start }} ~ {{ e.end }}</span></span><i class="ev-go" aria-hidden="true">›</i></button>
+  <button type="button" class="ev-row ev-open" {{ evs.ev_attr(e) }}>{% if e.poster %}<img class="ev-thumb" src="{{ e.poster }}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}<span class="ev-row-t"><b>{{ e.title }}</b><span class="muted">{{ e.kind }} · {{ e.start }} ~ {{ e.end }}</span></span><i class="ev-go" aria-hidden="true">›</i></button>
   {% else %}
   <div class="muted">오늘 진행 중인 DDP 행사 정보가 없어요.</div>
   {% endfor %}

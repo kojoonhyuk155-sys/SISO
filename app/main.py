@@ -592,7 +592,26 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
                   near_bikes=seoul.nearest_bikes(*seoul.DDP, 3), bike_src=bike["source"], bike_at=bike["at"],
                   transit_used=-sum(l.amount for l in ledger if l.memo.startswith(tr.MEMO_PREFIX)),
                   coupons=sp.coupons(session, user.id), avail=sp.available(session, user), held=sp.held(session, user.id),
-                  store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE)
+                  store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE,
+                  pay_cards=sp.cards(session, user.id), companies=sp.CARD_COMPANIES)
+
+
+@app.post("/wallet/card")
+def wallet_card_any(kind: str = Form(...), company: str = Form(...), nickname: str = Form(""), last4: str = Form(...),
+                    session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """월렛 '내 카드': 교통카드·결제 카드를 한 폼에서 등록한다(카드 종류는 드롭다운)."""
+    try:
+        if kind == "transit":
+            c = tr.register_card(session, user, company, nickname, last4)
+            done = f"교통카드 {c.card_type} ****{c.last4}를 등록했어요."
+        elif kind == "pay":
+            c = sp.add_card(session, user, company, nickname, last4)
+            done = f"결제 카드 {sp.card_label(c)}를 등록했어요."
+        else:
+            raise sv.SisoError("카드 종류를 골라 주세요.")
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet?err={quote(str(e))}#cards", status_code=303)
+    return RedirectResponse(f"/wallet?msg={quote(done)}#cards", status_code=303)
 
 
 @app.post("/wallet/transit/card")
@@ -606,13 +625,15 @@ def wallet_card(card_type: str = Form(...), nickname: str = Form(""), last4: str
 
 
 @app.post("/wallet/transit/auto")
-def wallet_auto(on: str = Form(""), session: Session = Depends(get_session), user: User = Depends(current_user)):
+def wallet_auto(on: str = Form(""), back: str = Form(""), session: Session = Depends(get_session),
+                user: User = Depends(current_user)):
+    frag = "#cards" if back == "cards" else "#transit"
     try:
         c = tr.set_auto_pay(session, user, on == "1")
     except sv.SisoError as e:
-        return RedirectResponse(f"/wallet?err={quote(str(e))}#transit", status_code=303)
+        return RedirectResponse(f"/wallet?err={quote(str(e))}{frag}", status_code=303)
     msg = "지하철·버스 탈 때 시소로 자동 차감을 켰어요." if c.auto_pay else "자동 차감을 껐어요."
-    return RedirectResponse(f"/wallet?msg={quote(msg)}#transit", status_code=303)
+    return RedirectResponse(f"/wallet?msg={quote(msg)}{frag}", status_code=303)
 
 
 @app.post("/wallet/transit/pay")
@@ -974,7 +995,18 @@ def _owner_dashboard(session: Session, store: Store) -> dict:
         chart=_chart(series), series=series, burden_base=base,
         promo_max=max(0, min(pb.PROMO_MAX_BP, pb.STORE_BURDEN_MAX_BP - base - pb.ACTION_BP * len(enabled))),
         users_all={u.id: u.name for u in session.exec(select(User)).all()},
+        store_reviews=_store_review_summary(session, store),
     )
+
+
+def _store_review_summary(session: Session, store: Store) -> dict:
+    """사장님 화면 '우리 가게 리뷰': 최근 리뷰, 평균 별점, 별점별 개수."""
+    rows = list(session.exec(select(Review).where(Review.store_id == store.id)
+                             .order_by(Review.created_at.desc())).all())
+    dist = {n: sum(1 for r in rows if r.rating == n) for n in range(5, 0, -1)}
+    avg = round(sum(r.rating for r in rows) / len(rows), 1) if rows else None
+    return dict(rows=rows[:30], count=len(rows), avg=avg, dist=dist,
+                rewarded=sum(1 for r in rows if r.rewarded))
 
 
 def _back(store: Optional[int], msg: str) -> RedirectResponse:
@@ -1448,17 +1480,18 @@ def pay_card_add(company: str = Form(...), nickname: str = Form(""), last4: str 
 
 
 @app.post("/pay/card/{card_id}/{action}")
-def pay_card_action(card_id: int, action: str, session: Session = Depends(get_session),
+def pay_card_action(card_id: int, action: str, back: str = Form(""), session: Session = Depends(get_session),
                     user: User = Depends(current_user)):
+    to = "/wallet#cards" if back == "wallet" else "/pay#cards"
     try:
         if action == "default":
             sp.set_default_card(session, user, card_id)
-            return _back_pay(msg="대표 카드를 바꿨어요.", to="/pay#cards")
+            return _back_pay(msg="대표 카드를 바꿨어요.", to=to)
         if action == "delete":
             sp.delete_card(session, user, card_id)
-            return _back_pay(msg="카드를 지웠어요.", to="/pay#cards")
+            return _back_pay(msg="카드를 지웠어요.", to=to)
     except sv.SisoError as e:
-        return _back_pay(err=str(e), to="/pay#cards")
+        return _back_pay(err=str(e), to=to)
     raise HTTPException(400)
 
 

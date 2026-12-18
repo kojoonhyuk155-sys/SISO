@@ -43,6 +43,7 @@
   <div class="muted">{{ s.desc }}</div>
   <div class="kv" style="margin-top:8px"><dt>운영</dt><dd>{{ s.hours }}</dd><dt>지하철</dt><dd>{{ s.subway or '-' }}</dd></div>
 </div>
+{% include "components/_done_pop.html" %}
 {% endblock %}
 {% block scripts %}
 <script src="/static/vendor/html5-qrcode-2.3.8.min.js"></script>
@@ -75,7 +76,11 @@ if ($('go')) {
       body: JSON.stringify({ spot_id: {{ s.id }}, qr, lat: pos && pos.lat, lng: pos && pos.lng, demo_location: demo }) });
     const j = await r.json();
     show(j.message, j.ok ? 'ok' : 'bad');
-    if (j.ok) setTimeout(() => location.reload(), 1200); else $('go').disabled = false;
+    if (j.ok) {
+      SisoDone.open({ title: '명소 방문 인증되었어요', big: {{ s.name|tojson }}, lines: [j.message],
+                      go: { href: '/app/me#spots', label: '내 활동에서 보기' } });
+      document.getElementById('donePop').addEventListener('close', () => location.reload(), { once: true });
+    } else $('go').disabled = false;
   };
 }
 </script>

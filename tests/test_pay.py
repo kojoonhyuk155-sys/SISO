@@ -147,12 +147,15 @@ def test_cancel_siso_pay_claws_back_payback(client):  # noqa: F811
 
 def test_card_form_takes_last4_only_and_no_external_calls(client):  # noqa: F811
     _me(client)
-    html = client.get("/pay").text
+    # 카드 등록은 월렛 '내 카드' 한 곳(교통·결제 종류는 드롭다운)
+    page = client.get("/wallet").text
+    html = page[page.index('id="cards"'):page.index('id="coupons"')]
     import re
     names = set(re.findall(r'<(?:input|select|textarea)[^>]*name="([^"]+)"', html))
-    assert names <= {"company", "nickname", "last4", "on"}, names  # 카드번호·유효기간·CVC·비밀번호 칸 없음
+    assert names <= {"kind", "company", "nickname", "last4", "on", "back"}, names  # 카드번호·유효기간·CVC·비밀번호 칸 없음
     assert 'type="password"' not in html
     assert 'name="last4"' in html and 'maxlength="4"' in html and "모의" not in html
+    assert 'href="/wallet#cards"' in client.get("/pay").text
     r = client.post("/pay/card", data={"company": "신한카드", "last4": "1234567812345678"}, follow_redirects=False)
     assert "err=" in r.headers["location"]
     from pathlib import Path

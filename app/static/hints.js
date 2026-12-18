@@ -4,10 +4,20 @@
 //   제목이 없으면 첫 설명 자리에 작은 'ⓘ 설명'.
 // - 다시 누르거나 바깥을 누르면 닫힘. 화면 읽기 프로그램용으로 button + aria-expanded.
 // - 직접 만든 정보 버튼(.info-btn[aria-controls])도 같은 방식으로 동작한다.
+// - 펼친 설명은 버튼 옆이 아니라 언제나 그 블럭(.card·section·form)의 가장 아래에 보인다(12/18 v2).
+//   블럭 안에 [data-hint-end] 가 있으면 그 안의 맨 아래(예: 홈 행사 카드처럼 사진과 글이 나란한 블럭).
 (function () {
   var SKIP = 'td, th, .tr-row, label, .alert, button, a, summary, .tag, nav, footer, .app-upd, .info-pop, .hint-pop, .keep, [data-keep], table, .item, .a2hs, .balance-card, .cnt-m, form .check';
   var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var all = [];
+  var BOX = '.card, section, form, .tr-block';
+
+  // 설명 문단들을 블럭 맨 아래로 옮긴다(여러 개면 원래 순서대로)
+  function toBottom(box, pops) {
+    if (!box || box === document.body) return;
+    var end = box.querySelector('[data-hint-end]') || box;
+    pops.forEach(function (p) { end.appendChild(p); });
+  }
 
   function set(btn, on, pinned) {
     btn._pops.forEach(function (p) { p.hidden = !on; });
@@ -30,7 +40,9 @@
 
   document.querySelectorAll('.info-btn[aria-controls]').forEach(function (btn) {
     var pop = document.getElementById(btn.getAttribute('aria-controls'));
-    if (pop) wire(btn, [pop]);
+    if (!pop) return;
+    toBottom(btn.closest(BOX), [pop]);
+    wire(btn, [pop]);
   });
 
   var groups = [], n = 0;
@@ -41,7 +53,7 @@
     el.id = 'hint' + (++n);
     el.classList.add('hint-pop');
     el.hidden = true;
-    var box = el.closest('.card, section, form') || el.parentNode;
+    var box = el.closest(BOX) || el.parentNode;
     var g = groups.filter(function (x) { return x.box === box; })[0];
     if (g) { g.pops.push(el); return; }
     groups.push({ box: box, pops: [el] });
@@ -55,7 +67,8 @@
     btn.setAttribute('aria-controls', g.pops.map(function (p) { return p.id; }).join(' '));
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-label', '설명 보기');
-    var head = g.box.querySelector && g.box !== document.body ? g.box.querySelector('h1, h2, h3') : null;
+    var head = g.box.querySelector && g.box !== document.body ? g.box.querySelector('h1, h2, h3, [data-hint-head]') : null;
+    if (!head && g.box.classList && g.box.classList.contains('tr-block')) head = g.box.querySelector('b');
     if (head && !head.querySelector('.hint-btn') && (head.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)) {
       btn.textContent = 'ⓘ';
       head.appendChild(btn);
@@ -65,6 +78,7 @@
       first.parentNode.insertBefore(btn, first);
     }
     wire(btn, g.pops);
+    toBottom(g.box, g.pops);
   });
 
   document.addEventListener('click', function (e) {

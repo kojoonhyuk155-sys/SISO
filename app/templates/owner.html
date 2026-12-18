@@ -10,6 +10,7 @@
 <div class="own-head">
   <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
   <a class="btn secondary own-counter" href="/counter{% if current %}?store={{ current.id }}{% endif %}">{{ icon("receipt", 18) }} 카운터 열기</a>
+  {% if current %}<a class="btn ghost own-rv-link" href="#reviews">★ 우리 가게 리뷰 {{ store_reviews.count }}{% if store_reviews.avg %} · {{ store_reviews.avg }}{% endif %}</a>{% endif %}
   <form method="get" action="/owner" class="own-pick">
     <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
     <select name="store" id="st" onchange="this.form.submit()">
@@ -215,6 +216,28 @@
     <details class="own-more"><summary>계산 방법</summary>
       <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 값이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
     </details>
+  </section>
+  <!-- 4-1. 우리 가게 리뷰 -->
+  <section class="card own-sec own-reviews" id="reviews">
+    {% set rvs = store_reviews %}
+    <div class="sec-h"><h2>우리 가게 리뷰 <span class="cnt{{ ' zero' if not rvs.count }}">{{ rvs.count }}</span></h2>
+      <span class="muted">{% if rvs.avg %}평균 <b class="stars">★ {{ rvs.avg }}</b>{% if rvs.rewarded %} · 대가 표시 {{ rvs.rewarded }}건{% endif %}{% else %}아직 리뷰가 없어요{% endif %}</span></div>
+    {% if rvs.count %}
+    <div class="rv-dist">
+      {% for n, c in rvs.dist.items() %}<div><span>{{ n }}점</span><div class="bar"><i style="width:{{ (c / rvs.count * 100)|round|int }}%;background:var(--siso)"></i></div><b>{{ c }}</b></div>{% endfor %}
+    </div>
+    <div class="rv-list">
+      {% for rv in rvs.rows %}
+      <div class="rv-item">
+        <div class="row"><b class="stars">{{ '★' * rv.rating }}{{ '☆' * (5 - rv.rating) }}</b><span class="muted">{{ users_all.get(rv.user_id, '') }} · {{ rv.created_at|mdhm }}</span></div>
+        <div>{{ rv.text }}</div>
+        {% if rv.rewarded %}<span class="tag" style="margin-top:4px;display:inline-block">대가 표시 · 리뷰 가산 +{{ pb.ACTION_BP|pct }}p</span>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="muted keep">손님이 고객 앱 점포 화면에서 남긴 리뷰가 여기 모여요. 영수증을 인증한 손님만 쓸 수 있어요.</div>
+    {% endif %}
   </section>
 </div>
 {% else %}

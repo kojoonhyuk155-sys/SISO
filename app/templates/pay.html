@@ -28,24 +28,11 @@
 </section>
 
 <section class="card" id="cards">
-  <div class="row"><h2 style="margin:0">결제 카드</h2><span class="tag">교통카드와 따로</span></div>
+  <div class="row"><h2 style="margin:0">결제 카드</h2><a class="text-link" href="/wallet#cards">월렛에서 등록·관리 {{ icon("chevron", 16) }}</a></div>
   {% for c in cards %}
-  <div class="tr-row">
-    <span>{{ c.company }} · {{ c.nickname }} <span class="muted">****{{ c.last4 }}</span>{% if c.is_default %} <span class="pill ok">대표</span>{% endif %}</span>
-    <span class="row" style="gap:6px">
-      {% if not c.is_default %}<form method="post" action="/pay/card/{{ c.id }}/default"><button class="btn ghost small">대표로</button></form>{% endif %}
-      <form method="post" action="/pay/card/{{ c.id }}/delete" onsubmit="return confirm('이 카드를 지울까요?')"><button class="btn ghost small">삭제</button></form>
-    </span>
-  </div>
+  <div class="tr-row"><span>{{ c.company }} · {{ c.nickname }} <span class="muted">****{{ c.last4 }}</span>{% if c.is_default %} <span class="pill ok">대표</span>{% endif %}</span></div>
   {% else %}
-  <div class="muted" style="margin:6px 0">등록된 카드가 없어요. 시소가 모자랄 때를 대비해 하나 등록해 두세요.</div>
+  <div class="muted keep" style="margin:6px 0">등록된 결제 카드가 없어요. <a href="/wallet#cards">월렛 '내 카드'</a>에서 카드 종류를 '결제 카드'로 골라 등록해 주세요.</div>
   {% endfor %}
-  <form method="post" action="/pay/card" class="tr-card" style="margin-top:10px" autocomplete="off">
-    <select name="company" aria-label="카드사">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</select>
-    <input name="nickname" placeholder="별칭 (예: 생활비 카드)" maxlength="20" autocomplete="off">
-    <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="off">
-    <button class="btn small">등록</button>
-  </form>
-  <div class="muted" style="font-size:12px;margin-top:6px">카드사·별칭·끝 4자리만 받아요. 카드 번호 전체, 유효기간, CVC, 비밀번호는 받지도 저장하지도 않아요.</div>
 </section>
 {% endblock %}

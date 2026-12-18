@@ -7,7 +7,8 @@
 .home-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; }
 .home-event-actions .btn { width: auto; }
 .home-event-actions .heading-meta { color: #e0e5f2; }
-.home-event-image { display: none; }
+/* 관람지 사진: 휴대폰에서는 행사 카드 맨 위 띠로, 600px 이상에서는 오른쪽 칸으로(12/18 v2 다시 보이게) */
+.home-event-image { display: block; order: -1; width: 100%; height: 132px; object-fit: cover; object-position: center 62%; }
 .home-overview .balance-card { order: -1; }
 .home-overview .balance-card .home-event-actions { margin-top: 0; }
 .home-progress { padding: 12px 16px; }
@@ -44,7 +45,7 @@
 
 @media (min-width: 600px) {
   .home-event { grid-template-columns: minmax(0, 1fr) 32%; }
-  .home-event-image { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: right; filter: grayscale(1) brightness(1.1); }
+  .home-event-image { order: 0; height: 100%; min-height: 0; object-position: right; filter: grayscale(1) brightness(1.1); }
   .home-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) {
