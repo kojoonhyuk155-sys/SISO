@@ -26,8 +26,8 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <link rel="preload" href="/static/fonts/Pretendard-Regular.subset.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=18">
-  <link rel="stylesheet" href="/static/css/v52.css?v=10">
+  <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
+  <link rel="stylesheet" href="/static/css/v52.css?v={{ static_v }}">
   {% block page_styles %}{% endblock %}
   {% block head %}{% endblock %}
 </head>
@@ -36,9 +36,10 @@
 {% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') or path.startswith('/counter') %}
 <body class="{{ 'staff-page' if staff_page else 'user-page' }} {% block bodyclass %}{% endblock %}">
 {{ shell(path, staff_page) }}
+{% set upd = app_update(request) %}{% if upd %}<div class="app-upd" role="status">새 앱 {{ upd.latest }}이 있어요 <span class="muted">(지금 {{ upd.have }})</span> · <a href="/install">받기</a></div>{% endif %}
 <main class="wrap {% block wrapclass %}{% endblock %}" id="content">
   {% block content %}{% endblock %}
-  <footer class="foot">MVP · 페이백률·적립액은 기획안 <span class="tag">가안</span></footer>
+  <footer class="foot">MVP · 페이백률·적립액은 기획안 <span class="tag">가안</span><br><span class="screen-ver">화면 버전 {{ screen_version }}</span></footer>
 </main>
 {% if not staff_page %}
 <div class="a2hs" id="a2hs" hidden>

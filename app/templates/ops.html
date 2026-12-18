@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}SISO 운영 {{ '(보기 전용)' if public_demo() else '(노트북 전용)' }}{% endblock %}
 {% block wrapclass %}{{ 'wide' if tab == 'demo' else 'wide xwide' }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v={{ static_v }}">{% endblock %}
 {% block content %}
 {% if public_demo() %}
 <style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>

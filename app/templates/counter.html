@@ -2,7 +2,7 @@
 {% block title %}카운터 · {{ store.name }}{% endblock %}
 {% block wrapclass %}wide xwide{% endblock %}
 {% block bodyclass %}counter-page{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2"><link rel="stylesheet" href="/static/css/counter.css?v=5">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v={{ static_v }}"><link rel="stylesheet" href="/static/css/counter.css?v={{ static_v }}">{% endblock %}
 {% block content %}
 {% from "components/_icons.html" import icon %}
 <div class="cnt-head">

@@ -308,3 +308,7 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 .ev-links { display: grid; gap: 8px; margin-top: 14px; }
 .ev-links .btn[hidden] { display: none; }
 .ev-src { font-size: 11px; margin-top: 12px; }
+
+.screen-ver { font-size: 10.5px; opacity: .7; }
+.app-upd { background: #FFF4D6; color: #6B4A00; text-align: center; font-size: 13px; padding: 8px 12px; border-bottom: 1px solid #F5DFA6; }
+.app-upd a { font-weight: 700; }

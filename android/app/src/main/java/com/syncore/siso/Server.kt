@@ -16,9 +16,15 @@ import java.util.Locale
 
 /**
  * 노트북 서버 주소와, 사용자가 믿기로 한 노트북 인증서 지문(TOFU)을 기억한다.
- * 시연용 노트북은 자체 서명 인증서를 쓰므로, 처음 본 인증서는 지문을 보여 주고 사용자가 허락할 때만 저장한다.
+ * 행사장 노트북은 자체 서명 인증서를 쓰므로, 처음 본 인증서는 지문을 보여 주고 사용자가 허락할 때만 저장한다.
  */
 object Server {
+    /** 앱 메뉴·주소 화면에 보이는 버전 표시. 예: "앱 버전 1.0.2 (고객)" */
+    fun versionLabel(): String {
+        val role = when (BuildConfig.ROLE) { "customer" -> "고객"; "owner" -> "사장님"; "counter" -> "카운터"; else -> BuildConfig.ROLE }
+        return "앱 버전  ()"
+    }
+
     private const val PREFS = "siso_server"
     private const val KEY_BASE = "base_url"
 
@@ -120,7 +126,7 @@ object Server {
                 append("노트북에서 인증서를 다시 만들었다면(IP가 바뀌었을 때 등) 정상이에요. ")
                 append("그렇지 않다면 다른 기기일 수 있으니 취소하세요.\n\n")
             } else {
-                append("시연용 노트북이 직접 만든 인증서예요. 발표 노트북이 맞을 때만 믿어 주세요.\n\n")
+                append("SISO 서버를 켠 노트북이 직접 만든 인증서예요. 발표 노트북이 맞을 때만 믿어 주세요.\n\n")
             }
             append("서버: $hostPort\n")
             append("발급 대상: $subject\n")

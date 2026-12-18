@@ -246,7 +246,7 @@ class MainActivity : Activity() {
             loadWithOverviewMode = true
             useWideViewPort = true
             setSupportZoom(false)
-            userAgentString = "$userAgentString SISOApp/1.0 (${BuildConfig.ROLE})"
+            userAgentString = "$userAgentString SISOApp/${BuildConfig.VERSION_NAME} (${BuildConfig.ROLE})"
         }
         web.setDownloadListener { url, _, _, _, _ -> openOutside(Uri.parse(url)) }
         web.webViewClient = Client()
@@ -496,7 +496,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (errorView.visibility != View.VISIBLE && web.canGoBack()) { web.goBack(); return }
         AlertDialog.Builder(this)
-            .setTitle(getString(R.string.app_name))
+            .setTitle(getString(R.string.app_name) + " · " + Server.versionLabel())
             .setItems(arrayOf("새로고침", "서버 주소 바꾸기", "앱 나가기", "닫기")) { _, which ->
                 when (which) {
                     0 -> { web.clearCache(true); if (web.url != null) web.reload() else loadStart() }

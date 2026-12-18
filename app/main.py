@@ -35,6 +35,7 @@ from app import sample
 from app import pay as sp
 from app import install as inst
 from app import public
+from app import version as appver
 from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
@@ -136,6 +137,9 @@ def sample_count(request: Request) -> int:
 
 templates.env.globals["sample_count"] = sample_count
 templates.env.globals["public_demo"] = public.on
+templates.env.globals["screen_version"] = appver.SCREEN
+templates.env.globals["static_v"] = appver.STATIC_V
+templates.env.globals["app_update"] = appver.app_update
 templates.env.globals["why_numbers"] = public.why_numbers
 
 
@@ -1177,7 +1181,8 @@ def install_page(request: Request):
     for a in apps:
         a["link"] = inst.deep_link(a["key"], server)
     return render(request, "install.html", apps=apps, server=server,
-                  ios=inst.is_ios(request.headers.get("user-agent", "")))
+                  ios=inst.is_ios(request.headers.get("user-agent", "")),
+                  mine=appver.app_in(request.headers.get("user-agent", "")))
 
 
 @app.get("/install/{name}")

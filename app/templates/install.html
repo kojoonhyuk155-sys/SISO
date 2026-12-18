@@ -40,12 +40,14 @@
   <p class="note">열린 화면에서 공유 버튼 → '홈 화면에 추가'를 누르면 앱처럼 쓸 수 있어요.</p>
   {% else %}
   <h1>SISO 앱 설치</h1>
-  <p class="muted">안드로이드 휴대폰용이에요. 아래에서 앱을 내려받아 설치해 주세요.</p>
+  <p class="muted">안드로이드 휴대폰용이에요. 아래에서 앱을 내려받아 설치해 주세요. 화면과 기능은 서버에서 바로 바뀌고, 앱 버전이 올라갔을 때만 다시 받으면 돼요(덮어 설치하면 서버 주소는 그대로예요).</p>
+  {% if mine %}<p class="note">지금 쓰는 앱: 버전 {{ mine[0] }}</p>{% endif %}
 
   {% for a in apps %}
   <section class="card{% if a.key == 'customer' %} main{% endif %}">
     <h2>{{ a.name }}{% if a.key == 'customer' %} <span class="pill">대부분은 이것만 설치하면 돼요</span>{% endif %}</h2>
-    <p class="meta">{{ a.desc }}{% if a.ready %} · {% if a.version %}버전 {{ a.version }} · {% endif %}{{ a.size_mb }}MB{% endif %}</p>
+    <p class="meta">{{ a.desc }}{% if a.ready %} · {% if a.version %}<b>최신 버전 {{ a.version }}</b> · {% endif %}{{ a.size_mb }}MB{% endif %}</p>
+    {% if mine and mine[1] == a.key and a.version %}<p class="note">{% if mine[0] == a.version %}이 기기는 최신 버전이에요.{% else %}이 기기는 {{ mine[0] }}이에요. 내려받아 덮어 설치해 주세요.{% endif %}</p>{% endif %}
     {% if a.ready %}
     <div class="btns">
       <a class="btn{% if a.key == 'customer' %} primary{% endif %}" href="/install/{{ a.key }}.apk" download>① 내려받기</a>

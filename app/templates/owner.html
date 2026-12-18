@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}사장님 대시보드{% endblock %}
 {% block wrapclass %}{{ 'wide' if current }}{% endblock %}
-{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v=2">{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v={{ static_v }}">{% endblock %}
 {% block htmlattrs %}{% if current %}{{ tmap_attr() }}{% endif %}{% endblock %}
 {% block head %}{% if current %}{% include "_map_head.html" %}{% endif %}{% if pending %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
 {% block content %}
