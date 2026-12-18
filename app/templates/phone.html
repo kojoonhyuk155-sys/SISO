@@ -39,6 +39,8 @@
     .side.pub a.mob-apk { margin-top: 12px; min-height: 0; padding: 0; background: none; color: #FFC77A; font-size: 13px; font-weight: 600; text-decoration: underline; }
     /* PC 한 대로 체험: 고객 앱이 지금 보여 주는 화면에 맞춰 다음 단계(카운터·사장님 화면)를 휴대폰 틀 밖에서만 안내 */
     .bridge { margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: rgba(255,167,51,.14); border: 1px solid rgba(255,167,51,.45); }
+    .bridge .tag { display: inline-block; margin-bottom: 8px; padding: 2px 8px; border-radius: 999px; background: #FFA733; color: #11182B; font-size: 12px; font-weight: 800; }
+    .bridge p.why { margin: 10px 0 0; font-size: 12px; color: #AEB8D0; }
     .bridge h2 { margin: 0 0 6px; font-size: 16px; color: #FFC266; }
     .bridge p { margin: 0 0 10px; font-size: 13px; color: #DCE3F5; line-height: 1.55; }
     .bridge button, .bridge a.go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px;
@@ -58,14 +60,18 @@
       <a class="mob-apk" href="/install" target="_blank" rel="noopener">안드로이드 앱 받기 ↗</a>
     </div>
     <div class="bridge" id="bridgePay" hidden>
+      <span class="tag">시연 보조 버튼</span>
       <h2>다음: 가게 카운터에서 결제</h2>
       <p>휴대폰이 없어도 돼요. 카운터 화면이 새 탭에서 이 결제 코드가 채워진 채로 열려요. 승인하면 이 화면이 결제 완료로 바뀌어요.</p>
       <form method="post" action="/demo/counter-try" target="_blank"><input type="hidden" name="code" id="bridgeCode"><button>카운터에서 이 코드로 결제 받기 ↗</button></form>
+      <p class="why">실제 서비스에서는 고객과 가게가 각자 다른 기기를 쓰지만, 심사 중에는 PC 한 대로 흐름을 끝까지 볼 수 있도록 넣은 시연 보조용 버튼이에요.</p>
     </div>
     <div class="bridge" id="bridgeOwner" hidden>
+      <span class="tag">시연 보조 버튼</span>
       <h2>다음: 사장님이 영수증 승인</h2>
       <p>사장님 화면이 새 탭에서 열려요. 승인하면 이 화면이 저절로 적립 완료로 바뀌어요.</p>
       <a class="go" id="bridgeOwnerLink" href="/owner?store=1" target="_blank" rel="noopener">사장님 화면에서 승인하기 ↗</a>
+      <p class="why">실제 서비스에서는 고객과 가게가 각자 다른 기기를 쓰지만, 심사 중에는 PC 한 대로 흐름을 끝까지 볼 수 있도록 넣은 시연 보조용 버튼이에요.</p>
     </div>
     <a href="#" id="reload" style="display:none"></a><a href="#" id="wide" style="display:none"></a>
   </div>

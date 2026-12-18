@@ -107,7 +107,9 @@ def test_no_siyeon_word_on_screens(client, monkeypatch, mode):  # noqa: F811
     for u in urls:
         r = client.get(u)
         body = r.text.split("<script")[0] + "".join(x.split("</script>", 1)[-1] for x in r.text.split("<script")[1:])
-        visible = __import__("re").sub(r"<!--.*?-->|\{#.*?#\}", "", body, flags=__import__("re").S)
+        # PC 휴대폰 틀 옆 '시연 보조 버튼' 상자는 사용자 요청으로 '시연'을 밝혀 쓴다(앱 화면 밖)
+        visible = __import__("re").sub(r"<!--.*?-->|\{#.*?#\}|<div class=\"bridge\".*?</div>",
+                                       "", body, flags=__import__("re").S)
         assert "시연" not in visible, (mode, u)
 
 
