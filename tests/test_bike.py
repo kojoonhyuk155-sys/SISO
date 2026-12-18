@@ -178,3 +178,16 @@ def test_drank_screen_offers_taxi(client):  # noqa: F811
     page = client.get("/bike").text
     assert "빌릴 수 없어요" in page and 'href="/taxi"' in page and "잠금 풀고" not in page
     assert "택시 부르기" in client.get("/wallet").text
+
+
+def test_reserve_party_size_shown(client):  # noqa: F811
+    """예약 인원 칸이 한 줄을 다 쓰고(좁아서 잘리지 않게), 예약한 인원이 고객·사장님·카운터에 '○명'으로 보인다."""
+    client.get("/customer")
+    page = client.get("/store/9").text
+    assert 'class="resv-fields"' in page and 'id="ps" style="width:100%"' in page and "5명 · 크루" in page
+    r = client.post("/store/9/reserve", data=dict(party_size="5", visit_at=datetime.now().strftime("%Y-%m-%dT23:30")),
+                    follow_redirects=False)
+    assert "5%EB%AA%85" in r.headers["location"] or "5명" in r.headers["location"]
+    assert "5명 예약돼 있어요" in client.get("/store/9").text
+    assert "5명" in client.get("/app/me").text
+    assert "5명" in client.get("/owner?store=9").text

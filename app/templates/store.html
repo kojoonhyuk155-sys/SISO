@@ -56,11 +56,12 @@
 <form class="card" action="/store/{{ store.id }}/reserve" method="post" id="reserve">
   <div class="row"><h2 style="margin:0">예약</h2>{% if 'reservation' in enabled %}<span class="tag">예약 가산 +{{ pb.ACTION_BP|pct }}p</span>{% else %}<span class="tag gray">예약 가산 없음</span>{% endif %}</div>
   {% if my_resv %}<div class="alert ok" style="margin:10px 0 0">오늘 {{ my_resv.visit_at|hm }} {{ my_resv.party_size }}명 예약돼 있어요. 영수증 인증 때 '예약 방문'이 자동으로 체크돼요.</div>{% endif %}
-  <div class="grid2">
+  <div class="resv-fields">
     <div><label for="ps">인원</label>
-      <select name="party_size" id="ps">{% for n in range(1, 9) %}<option value="{{ n }}" {{ 'selected' if n == 2 }}>{{ n }}명{{ ' · 크루' if n >= pb.CREW_MIN }}</option>{% endfor %}</select></div>
-    <div><label for="va">방문 시각</label><input type="datetime-local" name="visit_at" id="va" value="{{ default_visit }}"></div>
+      <select name="party_size" id="ps" style="width:100%">{% for n in range(1, 9) %}<option value="{{ n }}" {{ 'selected' if n == 2 }}>{{ n }}명{{ ' · 크루' if n >= pb.CREW_MIN }}</option>{% endfor %}</select></div>
+    <div><label for="va">방문 시각</label><input type="datetime-local" name="visit_at" id="va" value="{{ default_visit }}" style="width:100%"></div>
   </div>
+  <style>.resv-fields { display: grid; gap: 8px; margin-top: 10px; } .resv-fields select, .resv-fields input { min-width: 0; box-sizing: border-box; }</style>
   <div class="muted" id="crewNote" style="margin-top:6px">{{ pb.CREW_MIN }}명 이상이면 크루로 표시돼요{% if 'crew' in enabled %}(크루 가산 +{{ pb.ACTION_BP|pct }}p){% endif %}. 예약은 사장님 화면에 바로 보여요.</div>
   <div style="height:10px"></div>
   <button class="btn accent-btn">예약하기 {{ icon("arrow", 17) }}</button>

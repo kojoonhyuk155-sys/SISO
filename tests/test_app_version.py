@@ -101,3 +101,17 @@ def test_install_public_keeps_relative(client, apks, monkeypatch):  # noqa: F811
     with TestClient(_app, base_url="https://siso-demo.onrender.com") as c:
         r = c.get("/install", follow_redirects=False)
         assert r.status_code == 200 and 'href="/install/customer.apk"' in r.text
+
+
+def test_band_versions_and_close(client, monkeypatch):  # noqa: F811
+    """1.0.3 앱이면 띠 없음, 더 낮으면 띠(닫기 버튼 포함), UA 없으면 띠 없음. 앱 요청은 /ops/appseen 에 남는다."""
+    from app import install as inst
+    apps = [dict(key="customer", name="SISO", desc="", ready=True, size_mb=2, version="1.0.3")]
+    monkeypatch.setattr(inst, "apps", lambda: [dict(a) for a in apps])
+    same = client.get("/customer", headers={"user-agent": "Mozilla/5.0 wv SISOApp/1.0.3 (customer)"})
+    assert 'id="appUpd"' not in same.text and same.headers["cache-control"] == "no-cache"
+    old = client.get("/customer", headers={"user-agent": "Mozilla/5.0 wv SISOApp/1.0.2 (customer)"}).text
+    assert 'id="appUpd"' in old and 'data-v="1.0.3"' in old and "app-upd-x" in old and "이 앱 1.0.2" in old
+    assert 'id="appUpd"' not in client.get("/customer", headers={"user-agent": "Mozilla/5.0"}).text
+    seen = client.get("/ops/appseen").json()
+    assert seen["latest"]["customer"] == "1.0.3" and seen["seen"][0]["app"] == "1.0.2 customer"

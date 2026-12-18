@@ -176,6 +176,9 @@ def service_worker():
     return Response(SW_JS, media_type="text/javascript", headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"})
 
 
+APP_SEEN: deque = deque(maxlen=50)
+
+
 @app.middleware("http")
 async def device_login(request: Request, call_next):
     """기기마다 쿠키 토큰을 주고, 처음 보는 토큰이면 새 이용자('방문자 N')를 만든다."""
@@ -183,7 +186,13 @@ async def device_login(request: Request, call_next):
     if not (16 <= len(token) <= 64 and token.isalnum()):
         token = secrets.token_hex(16)
     request.state.siso_token = token
+    ua = request.headers.get("user-agent", "")
+    if "SISOApp/" in ua and request.method == "GET":  # 앱 버전 띠 확인용: 앱이 보낸 버전을 남긴다(최근 50건)
+        APP_SEEN.append(dict(at=datetime.now().strftime("%H:%M:%S"), path=request.url.path[:60],
+                             app=" ".join(appver.app_in(ua) or ("?", "?")), ua=ua[-60:]))
     response = await call_next(request)
+    if response.headers.get("content-type", "").startswith("text/html"):
+        response.headers.setdefault("Cache-Control", "no-cache")  # 앱(WebView)이 옛 화면을 다시 보여 주지 않게
     token = getattr(request.state, "siso_token", token)  # /join 이 다른 계정으로 바꿨을 수 있다
     if request.cookies.get(COOKIE) != token:
         response.set_cookie(COOKIE, token, max_age=60 * 60 * 24 * 30, samesite="lax")
@@ -1654,6 +1663,12 @@ async def counter_camdiag(request: Request):
     except OSError:
         pass
     return {"ok": True}
+
+
+@app.get("/ops/appseen", dependencies=[Depends(require_staff)], include_in_schema=False)
+def ops_appseen():
+    """앱에서 온 최근 요청의 버전(새 앱 띠가 왜 뜨는지 확인용)."""
+    return JSONResponse(dict(latest={a["key"]: a["version"] for a in inst.apps()}, seen=list(APP_SEEN)[::-1]))
 
 
 @app.get("/ops/camdiag", dependencies=[Depends(require_staff)], include_in_schema=False)

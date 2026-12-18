@@ -312,3 +312,4 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 .screen-ver { font-size: 10.5px; opacity: .7; }
 .app-upd { background: #FFF4D6; color: #6B4A00; text-align: center; font-size: 13px; padding: 8px 12px; border-bottom: 1px solid #F5DFA6; }
 .app-upd a { font-weight: 700; }
+.app-upd-x { border: 0; background: none; color: #6B4A00; font-size: 14px; padding: 0 4px; margin-left: 6px; cursor: pointer; width: auto; min-height: 0; }
