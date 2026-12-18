@@ -34,9 +34,10 @@ def test_hotdeal_bands_follow_table():
     assert gr.hotdeal_price(2_000) == 1_200 and gr.hotdeal_price(12_000) == 8_640
 
 
-def test_hotdeal_page_shows_band_table(client):  # noqa: F811
+def test_hotdeal_page_hides_band_table(client):  # noqa: F811
+    """12/19: 정가 구간별 할인율 표는 화면에 보이지 않게(가격 계산에만 쓴다)."""
     t = client.get("/app/hotdeal").text
-    assert "정가 구간별 최대 할인율" in t and "2,000 → 5,000원" in t and "40% → 35%" in t and "1,200시소" in t
+    assert "정가 구간별" not in t and "40% → 35%" not in t and "1,200시소" in t
 
 
 def test_stay_book_split_and_cancel(client):  # noqa: F811

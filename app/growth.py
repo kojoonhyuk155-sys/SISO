@@ -489,7 +489,7 @@ USE_GROUPS = [
          ]),
     dict(key="deal", title="할인 상품 사기", icon="tag", where="SISO가 특가를 붙인 상품",
          rule="핫딜은 시소로 · 시소몰은 등급별 5~30% 시소", items=[
-             dict(href="/app/hotdeal", icon="tag", name="시소 핫딜", desc="골목 가게 메뉴 · 정가 구간별 최대 40% 할인", tag="시소 100%"),
+             dict(href="/app/hotdeal", icon="tag", name="시소 핫딜", desc="골목 가게 메뉴를 오늘만 싸게", tag="시소 100%"),
              dict(href="/app/mall", icon="bag", name="시소몰 특가", desc="입점 온라인몰 특가 · 집으로 배송", tag="시소 최대 30%"),
          ]),
     dict(key="book", title="예약하기", icon="calendar", where="날짜를 정해 두고 쓰는 곳",

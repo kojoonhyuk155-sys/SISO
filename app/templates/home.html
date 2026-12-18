@@ -108,7 +108,7 @@
 {% if deals %}
 <section class="card deal-strip" aria-labelledby="dealTitle">
   <div class="row"><h2 id="dealTitle" style="margin:0">시소 핫딜 <span class="pill deal-pill">오늘만</span></h2><a class="text-link" href="/app/hotdeal">전체 보기 {{ icon("chevron", 16) }}</a></div>
-  <div class="muted" style="margin:2px 0 10px">모은 시소로 골목 가게 메뉴를 싸게 · 정가 구간별 최대 40% 할인</div>
+  <div class="muted" style="margin:2px 0 10px">모은 시소로 골목 가게 메뉴를 싸게</div>
   <div class="deal-row">
     {% for d in deals %}
     <a class="deal-mini{{ ' sold' if not d.left }}" href="/app/hotdeal#{{ d.key }}">
