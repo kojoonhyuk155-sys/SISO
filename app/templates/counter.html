@@ -131,7 +131,7 @@
       <div class="cnt-due-n"><span>받을 금액</span><b>{{ due|won }}원</b>{% if total > due %}<small>미결제 주문 합계 {{ total|won }}원 · {{ (total - due)|won }}원 결제됨</small>{% endif %}</div>
     </div>
     <div class="cnt-methods">
-      <button type="button" class="cnt-m siso" id="openScan">{{ icon("scan", 26) }}<b>시소 결제</b><span>바코드 · 쿠폰</span></button>
+      <button type="button" class="cnt-m siso" id="openScan">{{ icon("scan", 26) }}<b>시소 결제</b><span>시소 페이 바코드</span></button>
       <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="card">
         <button class="cnt-m">{{ icon("wallet", 26) }}<b>카드</b><span>남은 금액 전부</span></button></form>
       <form method="post" action="/counter/pay-other"><input type="hidden" name="store" value="{{ store.id }}"><input type="hidden" name="order" value="{{ cur.id if cur else 0 }}"><input type="hidden" name="table" value="{{ table }}"><input type="hidden" name="due" value="{{ due }}"><input type="hidden" name="method" value="cash">
@@ -140,7 +140,7 @@
 
     <div class="cnt-scan" id="scanBox" hidden>
       <div class="row"><h2 style="margin:0">시소 결제</h2><button type="button" class="btn ghost" id="closeScan">닫기</button></div>
-      <div class="muted">손님 휴대폰의 <b>시소 페이</b> 또는 <b>쿠폰</b> 바코드·QR을 카메라에 비춰 주세요. 안 되면 숫자 12자리를 입력해요.</div>
+      <div class="muted">손님 휴대폰의 <b>시소 페이</b> 바코드·QR을 카메라에 비춰 주세요. 안 되면 숫자 12자리를 입력해요.</div>
       <div id="reader" class="cnt-reader"></div>
       <div class="muted" id="camState" style="font-size:13px"></div>
       <div class="cnt-camctl" id="camCtl" hidden>

@@ -197,7 +197,7 @@ def buy_hotdeal(session: Session, user: User, key: str, now: datetime | None = N
         raise sv.SisoError("가게를 찾을 수 없어요.")
     row = next(r for r in hotdeals(session, user, now) if r["key"] == key)
     if row["mine"]:
-        raise sv.SisoError("오늘 이 핫딜은 이미 샀어요. 월렛 '내 쿠폰'에서 열 수 있어요.")
+        raise sv.SisoError("오늘 이 핫딜은 이미 샀어요. 월렛 '핫딜 쿠폰'에서 열 수 있어요.")
     if row["left"] <= 0:
         raise sv.SisoError("오늘 준비한 수량이 다 나갔어요.")
     if sp.available(session, user) < d["siso"]:
@@ -485,7 +485,6 @@ USE_GROUPS = [
     dict(key="store", title="가게에서 결제", icon="shop", where="제휴 골목 가게 카운터",
          rule="시소 먼저 · 모자라면 등록 카드", items=[
              dict(href="/pay", icon="scan", name="시소 페이", desc="결제 바코드를 카운터에 보여 주면 끝", tag="시소 100%"),
-             dict(href="/wallet#coupons", icon="receipt", name="가게 쿠폰", desc="가게 이름이 적힌 시소 쿠폰을 미리 만들기", tag="시소 100%"),
          ]),
     dict(key="deal", title="할인 상품 사기", icon="tag", where="SISO가 특가를 붙인 상품",
          rule="핫딜은 시소로 · 시소몰은 등급별 5~30% 시소", items=[

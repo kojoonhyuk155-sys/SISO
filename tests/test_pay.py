@@ -96,13 +96,17 @@ def test_code_expiry_and_insufficient(client):  # noqa: F811
         s.commit()
     r = client.get(f"/owner/counter/api/preview?store=1&order={oid}&code={code}").json()
     assert not r["ok"] and "만료" in r["message"]
-    bad = client.post("/wallet/coupon", data={"store_id": 1, "amount": "5000"}, follow_redirects=False)
-    assert "err=" in bad.headers["location"]  # 잔액보다 큰 쿠폰은 안 만들어진다
+    # 고객이 직접 만드는 가게 쿠폰은 없앴다: 만들기 주소·폼·안내가 없다
+    assert client.post("/wallet/coupon", data={"store_id": 1, "amount": "3000"}).status_code in (404, 405)
+    page = client.get("/wallet").text
+    assert "쿠폰 만들기" not in page and 'action="/wallet/coupon"' not in page and 'id="coupons"' not in page
+    assert "가게 쿠폰" not in client.get("/app/use").text
 
 
 def test_coupon_hold_store_limit_split_and_cancel(client):  # noqa: F811
     uid = _me(client, 4000)
-    client.post("/wallet/coupon", data={"store_id": 1, "amount": "3000"})
+    with Session(client.engine) as s:  # 예전에 만든 쿠폰(만들기 화면은 없앰)도 카운터에서 계속 쓸 수 있다
+        sp.create_coupon(s, s.get(User, uid), s.get(Store, 1), 3000)
     with Session(client.engine) as s:
         c = s.exec(select(Coupon).where(Coupon.user_id == uid)).one()
         u = s.get(User, uid)
@@ -148,7 +152,7 @@ def test_card_form_takes_last4_only_and_no_external_calls(client):  # noqa: F811
     _me(client)
     # 카드 등록은 월렛 '내 카드' 한 곳(교통·결제 종류는 드롭다운)
     page = client.get("/wallet").text
-    html = page[page.index('id="cards"'):page.index('id="coupons"')]
+    html = page[page.index('id="cards"'):page.index('id="hotdeals"')]
     import re
     names = set(re.findall(r'<(?:input|select|textarea)[^>]*name="([^"]+)"', html))
     assert names <= {"kind", "company", "nickname", "last4", "on", "back"}, names  # 카드번호·유효기간·CVC·비밀번호 칸 없음

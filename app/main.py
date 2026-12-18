@@ -1911,22 +1911,6 @@ def pay_code_status(code: str, session: Session = Depends(get_session), user: Us
     return sp.code_status(session, user, code)
 
 
-@app.post("/wallet/coupon")
-def wallet_coupon_create(store_id: int = Form(...), amount: str = Form(...), custom: str = Form(""),
-                         session: Session = Depends(get_session), user: User = Depends(current_user)):
-    store = session.get(Store, store_id)
-    raw = custom if amount == "custom" else amount
-    n = int("".join(ch for ch in raw if ch.isdigit()) or 0)
-    if not store:
-        raise HTTPException(404)
-    try:
-        c = sp.create_coupon(session, user, store, n)
-    except sv.SisoError as e:
-        return _back_pay(err=str(e), to="/wallet#coupons")
-    return _back_pay(msg=f"{store.name} {c.amount:,}시소 쿠폰을 만들었어요. 가게에서 쿠폰을 열어 보여 주세요.",
-                     to="/wallet#coupons")
-
-
 @app.post("/wallet/coupon/{coupon_id}/{action}")
 def wallet_coupon_action(coupon_id: int, action: str, session: Session = Depends(get_session),
                          user: User = Depends(current_user)):

@@ -43,7 +43,7 @@ def test_owner_sees_own_store_reviews(client):  # noqa: F811
 
 def test_wallet_one_card_form_with_kind_dropdown(client):  # noqa: F811
     t = client.get("/wallet").text
-    assert t.index('id="cards"') < t.index('id="coupons"')  # 쿠폰 블럭 위
+    assert t.index('id="cards"') < t.index('id="hotdeals"')  # 쿠폰 블럭 위
     # 12/18 v9: 교통카드 등록은 뺐다(결제 카드만)
     assert 'name="kind" value="pay"' in t and '<option value="transit"' not in t
     assert 'action="/wallet/transit/card"' not in t and t.count('action="/wallet/card"') == 1
@@ -61,7 +61,7 @@ def test_wallet_one_card_form_with_kind_dropdown(client):  # noqa: F811
         assert not s.exec(select(TransitCard).where(TransitCard.user_id == me.id)).all()
         assert [c.last4 for c in s.exec(select(PayCard).where(PayCard.user_id == me.id)).all()] == ["1234"]
     t = client.get("/wallet").text
-    cards = t[t.index('id="cards"'):t.index('id="coupons"')]
+    cards = t[t.index('id="cards"'):t.index('id="hotdeals"')]
     assert "****4321" not in cards and "****1234" in cards and "자동 차감" not in cards
     with Session(client.engine) as s:
         cid = s.exec(select(PayCard).where(PayCard.user_id == me.id)).one().id
