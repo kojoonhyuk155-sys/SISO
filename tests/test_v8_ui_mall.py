@@ -22,7 +22,7 @@ def test_mall_buy_and_revenue(client):  # noqa: F811
     client.get("/")
     client.post("/api/checkin", json={"qr": "EVENT_01"})  # 500시소
     page = client.get("/app/mall").text
-    assert "시소몰 특가" in page and "엽서" in page and "등급별 시소 사용 비율" in page and "타임딜·메인 특가" in page
+    assert "시소몰 특가" in page and "엽서" in page and "등급별 시소 사용 비율" not in page and "타임딜·메인 특가" in page
     r = client.post("/app/mall/m-06/buy", follow_redirects=False)  # 카드가 없어 나머지를 못 냄
     assert "err=" in r.headers["location"]
     client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})

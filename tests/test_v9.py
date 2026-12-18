@@ -147,7 +147,7 @@ def test_mall_tier_ratios(client):  # noqa: F811
     client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
     _give(client, 50_000)
     page = client.get("/app/mall").text
-    assert "등급별 시소 사용 비율" in page and "추천·기획전" in page and "시소 30%까지" in page and "시소 5%까지" in page
+    assert "등급별 시소 사용 비율" not in page and "추천·기획전" in page and "시소 30%까지" in page and "시소 5%까지" in page
     assert page.index("원두 드립백") < page.index("핸드크림")  # 타임딜이 위
     client.post("/app/mall/m-01/buy")
     client.post("/app/mall/m-03/buy")
