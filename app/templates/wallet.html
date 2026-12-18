@@ -67,7 +67,7 @@
 <section class="card" id="transit">
   <div class="row"><h2 style="margin:0">교통에 쓰기</h2></div>
   <div class="muted" style="margin:4px 0 10px">이번 달 교통에 {{ transit_used|won }}시소 썼어요.</div>
-  {% if code %}<div class="alert ok tr-code">이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b><br><span style="font-size:13px">실제 대여·충전은 공식 따릉이 앱·티머니에서 해요.</span></div>{% endif %}
+  {% if code %}<div class="alert ok tr-code">이용권 번호 <b>{{ code[:4] }}-{{ code[4:] }}</b></div>{% endif %}
 
   <a class="tr-block tx-entry" href="/taxi" style="display:block;text-decoration:none;color:inherit">
     <div class="row"><b>🚕 SISO 제휴 택시 부르기</b></div>
@@ -76,19 +76,19 @@
   </a>
 
   <div class="tr-block">
-    <div class="row"><b>🚲 따릉이</b><a class="btn ghost small" href="{{ bike_site }}" target="_blank" rel="noopener">따릉이 앱 열기 ↗</a></div>
+    <div class="row"><b>🚲 따릉이</b>{% if not drank %}<a class="btn small" href="/bike">따릉이 타기 ›</a>{% endif %}</div>
     {% if not drank %}
     <div class="muted" style="margin:2px 0 6px">DDP 가까운 대여소 · {{ bike_src }}{% if bike_at %} {{ bike_at|hm }}{% endif %}</div>
     {% for b in near_bikes %}<div class="tr-row"><span>{{ b.name }} <span class="muted">{{ b.dist_m }}m</span></span><b class="{{ '' if b.bikes else 'muted' }}">{{ b.bikes }}대</b></div>{% else %}<div class="muted">대여소 정보를 불러오지 못했어요.</div>{% endfor %}
     {% endif %}
     {% if drank %}
-    <div class="alert bad" style="margin:8px 0 0">오늘 주점 결제가 있어 따릉이는 시소로 결제할 수 없어요. 술을 마신 날은 지하철·버스·택시로 귀가해 주세요.</div>
+    <div class="alert bad" style="margin:8px 0 0">오늘 주점 결제가 있어 따릉이는 시소로 결제할 수 없어요. 술을 마신 날은 지하철·버스·택시로 귀가해 주세요. <a href="/taxi">택시 부르기 ›</a></div>
     {% else %}
     <form method="post" action="/wallet/transit/pay" class="grid2" style="margin-top:8px">
       <button class="btn secondary" name="item" value="bike1" {{ 'disabled' if user.balance < 1000 }}>1시간권 1,000시소</button>
       <button class="btn secondary" name="item" value="bike2" {{ 'disabled' if user.balance < 2000 }}>2시간권 2,000시소</button>
     </form>
-    <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 결제하면 이용권 번호가 나오고, 실제 대여는 따릉이 앱에서 해요.</div>
+    <div class="muted" style="font-size:12px;margin-top:4px">일일권만(정기권·이벤트 상품 제외) · 이용권만 미리 사 둘 수도 있어요. 바로 타려면 '따릉이 타기'를 눌러요.</div>
     {% endif %}
   </div>
 

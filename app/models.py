@@ -278,3 +278,31 @@ class TaxiRide(SQLModel, table=True):
     card_label: str = ""
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     paid_at: Optional[NaiveDatetime] = None
+
+
+class BikeRide(SQLModel, table=True):
+    """따릉이 타기: 이용권 → 대여 → 주행(빨리 가기) → 반납 → 정산·결제. 실제 대여·잠금 해제·결제 없음."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    status: str = "riding"  # riding · returned · paid · cancelled
+    pass_key: str = "1h"
+    pass_name: str = ""
+    base_fee: int = 0
+    allowed_min: int = 60
+    bike_no: str = ""
+    start_name: str = ""
+    start_lat: float = 0.0
+    start_lng: float = 0.0
+    end_name: str = ""
+    end_lat: float = 0.0
+    end_lng: float = 0.0
+    ride_min: int = 0  # 주행 시간(분, 빨리 가기로 늘어남)
+    over_fee: int = 0
+    total: int = 0
+    siso_used: int = 0
+    card_used: int = 0
+    card_label: str = ""
+    started_at: NaiveDatetime = Field(default_factory=datetime.now)
+    returned_at: Optional[NaiveDatetime] = None
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    paid_at: Optional[NaiveDatetime] = None

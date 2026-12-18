@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}따릉이 타기{% endblock %}
+{% block head %}<script src="/static/vendor/html5-qrcode-2.3.8.min.js"></script>{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/wallet#transit">{{ icon("back", 17) }} 월렛</a>
+<div class="row"><h1 style="margin:0">🚲 따릉이 타기</h1></div>
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+
+{% if drank %}
+<section class="card">
+  <div class="alert bad" style="margin:0">{{ drank_msg }}</div>
+  <a class="btn" href="/taxi" style="width:100%;margin-top:10px">🚕 택시 부르기</a>
+  <a class="btn secondary" href="/wallet#transit" style="width:100%;margin-top:6px">지하철·버스 보기</a>
+</section>
+{% else %}
+<form method="post" action="/bike/rent" id="bikeForm">
+  <section class="card">
+    <h2 style="margin:0 0 6px">1. 이용권</h2>
+    <div class="grid2">
+      {% for k, p in passes.items() %}
+      <label class="tx-opt bk-pass"><input type="radio" name="pass_key" value="{{ k }}" {{ 'checked' if loop.first }}>
+        <span><b>{{ p[0] }}</b><br><span class="muted">{{ p[1]|won }}원 · {{ p[2] }}분</span></span></label>
+      {% endfor %}
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">일일권 기준이에요. 이용 시간을 넘기면 {{ over[0] }}분마다 {{ over[1] }}원이 더해져요. 반납할 때 한 번에 결제해요.</div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px">2. 대여소</h2>
+    <div class="tx-opts">
+      {% for s in stations %}
+      <label class="tx-opt"><input type="radio" name="start" value="{{ s.name }}" {{ 'checked' if loop.first }} {{ 'disabled' if not s.bikes }}>
+        <span>{{ s.name }}</span> <span class="tag {{ '' if s.bikes else 'tx-out' }}">{{ s.bikes }}대</span></label>
+      {% endfor %}
+    </div>
+    {% if src %}<div class="muted" style="font-size:12px;margin-top:4px">{{ src }}</div>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 6px">3. 자전거 QR · 번호</h2>
+    <div class="bk-qr">
+      <input name="bike_no" id="bikeNo" placeholder="자전거 번호 5자리 (예: 12345)" inputmode="numeric" maxlength="9" autocomplete="off" aria-label="자전거 번호">
+      <button type="button" class="btn secondary small" id="scanBtn">QR 찍기</button>
+    </div>
+    <div id="reader" class="bk-reader" hidden></div>
+    <div class="muted" style="font-size:12px;margin-top:4px">핸들 가운데 QR을 찍거나 번호를 넣어요. 비워 두면 이 대여소의 빈 자전거를 바로 배정해요.</div>
+    <div id="scanMsg" class="muted" style="font-size:12px"></div>
+  </section>
+
+  <section class="card">
+    <div class="tr-row"><span>쓸 수 있는 시소</span><b>{{ avail|won }}시소</b></div>
+    <div class="muted" style="font-size:12px">요금은 시소에서 먼저 내고, 부족한 금액만 {% if card %}{{ card.company }} ****{{ card.last4 }}{% else %}카드{% endif %}로 내요. 따릉이 요금에는 페이백이 쌓이지 않아요(교통 사용처).</div>
+    <button class="btn" style="width:100%;margin-top:10px">잠금 풀고 출발하기</button>
+  </section>
+</form>
+{% endif %}
+
+{% if rides %}
+<section class="card">
+  <h2 style="margin:0 0 6px">최근 이용</h2>
+  {% for r in rides %}
+  <a class="tr-row" href="/bike/ride/{{ r.id }}" style="text-decoration:none;color:inherit"><span>{{ r.start_name }}{% if r.end_name %} → {{ r.end_name }}{% endif %} <span class="muted">{{ r.created_at|hm }}</span></span><b>{{ labels[r.status] }}{% if r.total %} · {{ r.total|won }}원{% endif %}</b></a>
+  {% endfor %}
+</section>
+{% endif %}
+
+<style>
+  .tx-opts { display: flex; flex-direction: column; gap: 6px; }
+  .tx-opt { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #E4E7EC; border-radius: 12px; cursor: pointer; }
+  .tx-opt:has(input:checked) { border-color: #2F9E44; background: #EEF8F0; }
+  .tx-opt:has(input:disabled) { opacity: .5; }
+  .tx-opt input { width: auto; flex: none; margin: 0; }
+  .tx-opt > span:not(.tag) { flex: 1; text-align: left; }
+  .tx-opt .tag { margin-left: auto; flex: none; white-space: nowrap; }
+  .tx-out { background: #FDECEC; color: #B42318; }
+  .bk-qr { display: flex; gap: 6px; } .bk-qr input { flex: 1; }
+  .bk-reader { margin-top: 8px; border-radius: 12px; overflow: hidden; }
+</style>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const btn = document.getElementById('scanBtn');
+  if (!btn) return;
+  const msg = document.getElementById('scanMsg'), box = document.getElementById('reader'), no = document.getElementById('bikeNo');
+  let scanner = null;
+  btn.onclick = async () => {
+    if (typeof Html5Qrcode === 'undefined') { msg.textContent = 'QR을 읽을 수 없어요. 번호를 넣어 주세요.'; return; }
+    box.hidden = false;
+    try {
+      scanner = new Html5Qrcode('reader');
+      await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 200 }, async (text) => {
+        const d = (text.match(/\d{5}/) || [''])[0];
+        await scanner.stop(); box.hidden = true;
+        if (d) { no.value = d; msg.textContent = `자전거 SPB-${d}를 찾았어요.`; } else { msg.textContent = '따릉이 QR이 아니에요. 번호를 넣어 주세요.'; }
+      });
+    } catch (e) { box.hidden = true; msg.textContent = '카메라를 열 수 없어요. 번호를 넣거나 비워 두고 출발해요.'; }
+  };
+})();
+</script>
+{% endblock %}

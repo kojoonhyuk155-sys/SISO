@@ -136,7 +136,7 @@ def test_no_immersion_breaking_words(client, monkeypatch, mode):  # noqa: F811
     client.post("/api/checkin", json={"qr": "EVENT_01"})
     url = client.post("/taxi/call", data=dict(origin="event", dest="place:2", region="서울"), follow_redirects=False).headers["location"]
     pages = ["/customer", "/app/events", "/app/me", "/wallet", "/pay", "/pay/show", "/receipt", "/verify", "/store/9", "/spots",
-             "/taxi", url, "/counter", "/counter?store=1&tab=pay", "/owner", "/ops?tab=perf", "/ops?tab=rules", "/install", "/phone"]
+             "/taxi", url, "/bike", "/counter", "/counter?store=1&tab=pay", "/owner", "/ops?tab=perf", "/ops?tab=rules", "/install", "/phone"]
     for u in pages:
         body = client.get(u).text
         body = _re.sub(r"(?s)<script.*?</script>|<!--.*?-->", "", body)

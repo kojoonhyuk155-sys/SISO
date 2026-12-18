@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}따릉이 {{ labels[ride.status] }}{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/bike">{{ icon("back", 17) }} 따릉이</a>
+<div class="row"><h1 style="margin:0">{{ labels[ride.status] }}</h1></div>
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+
+{% if ride.status != 'cancelled' %}
+<ol class="tx-steps">
+  {% for s in steps %}<li class="{{ 'done' if steps.index(s) < steps.index(ride.status) else ('now' if s == ride.status else '') }}">{{ {'riding': '주행', 'returned': '반납·정산', 'paid': '결제'}[s] }}</li>{% endfor %}
+</ol>
+{% endif %}
+
+<section class="card">
+  <div class="tx-car">
+    <div class="tx-car-ico">🚲</div>
+    <div><b>{{ ride.bike_no }}</b> <span class="tag">{{ ride.pass_name }}</span><br>
+      <span class="muted">{{ ride.start_name }}에서 {{ ride.started_at|hm }} 출발</span></div>
+  </div>
+</section>
+
+{% if ride.status == 'riding' %}
+<section class="card bk-ride">
+  <div class="bk-clock"><b>{{ ride.ride_min }}</b><span>분 주행</span></div>
+  <div class="bk-bar"><i style="width:{{ [100, (ride.ride_min * 100 // ride.allowed_min)]|min }}%" class="{{ 'over' if ride.ride_min > ride.allowed_min }}"></i></div>
+  <div class="tr-row"><span>이용권 {{ ride.allowed_min }}분 중</span><b>{% if ride.ride_min > ride.allowed_min %}{{ ride.ride_min - ride.allowed_min }}분 초과{% else %}{{ ride.allowed_min - ride.ride_min }}분 남음{% endif %}</b></div>
+  <div class="tr-row"><span>지금 반납하면</span><b>{{ (ride.base_fee + now_over)|won }}원{% if now_over %} <span class="muted">(초과 {{ now_over|won }}원)</span>{% endif %}</b></div>
+  <div class="alert ok bk-live" style="margin-top:8px">{% if ride.ride_min == 0 %}잠금이 풀렸어요. 헬멧을 쓰고 출발하세요.{% else %}달리는 중이에요. 안전하게 타세요.{% endif %}</div>
+  <form method="post" action="/bike/ride/{{ ride.id }}/forward" class="grid2" style="margin-top:8px">
+    <button class="btn secondary" name="minutes" value="10">10분 지나기 ⏩</button>
+    <button class="btn secondary" name="minutes" value="30">30분 지나기 ⏩</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2 style="margin:0 0 6px">반납하기</h2>
+  <form method="post" action="/bike/ride/{{ ride.id }}/return">
+    <select name="end" aria-label="반납 대여소" style="width:100%">
+      {% set ns = namespace(pick='') %}{% for s in stations %}{% if not ns.pick and s.name != ride.start_name and s.racks > s.bikes %}{% set ns.pick = s.name %}{% endif %}{% endfor %}
+      {% for s in stations %}<option value="{{ s.name }}" {{ 'selected' if s.name == ns.pick }}>{{ s.name }} · 빈 거치대 {{ [s.racks - s.bikes, 0]|max }}칸</option>{% endfor %}
+    </select>
+    <div class="muted" style="font-size:12px;margin-top:4px">거치대에 자전거를 꽂고 잠금이 걸리면 반납돼요.</div>
+    <button class="btn" style="width:100%;margin-top:8px">여기에 반납하기</button>
+  </form>
+  {% if ride.ride_min == 0 %}<form method="post" action="/bike/ride/{{ ride.id }}/cancel"><button class="btn ghost" style="width:100%;margin-top:6px">출발 전 대여 취소</button></form>{% endif %}
+</section>
+
+{% elif ride.status == 'returned' %}
+<section class="card">
+  <h2 style="margin:0 0 6px">정산</h2>
+  <div class="bk-route"><b>{{ ride.start_name }}</b> → <b>{{ ride.end_name }}</b></div>
+  <div class="tr-row"><span>주행 시간</span><b>{{ ride.ride_min }}분</b></div>
+  <div class="tr-row"><span>{{ ride.pass_name }}</span><b>{{ ride.base_fee|won }}원</b></div>
+  <div class="tr-row"><span>초과 요금{% if ride.over_fee %} <span class="muted">({{ ride.ride_min - ride.allowed_min }}분 · {{ over[0] }}분당 {{ over[1] }}원)</span>{% endif %}</span><b>{{ ride.over_fee|won }}원</b></div>
+  <div class="tr-row bk-total"><span>합계</span><b>{{ ride.total|won }}원</b></div>
+</section>
+<section class="card">
+  <h2 style="margin:0 0 6px">결제</h2>
+  <div class="tr-row"><span>시소로</span><b>{{ split.siso|won }}시소</b></div>
+  <div class="tr-row"><span>카드로</span><b>{{ split.card|won }}원{% if split.card and split.card_label %} <span class="muted">{{ split.card_label }}</span>{% endif %}</b></div>
+  {% if split.card %}<div class="muted" style="font-size:12px">시소를 먼저 쓰고 부족한 금액은 기본 카드로 결제해요.</div>{% endif %}
+  <div class="muted" style="font-size:12px">따릉이 요금에는 페이백이 쌓이지 않아요(교통 사용처).</div>
+  {% if split.card and not split.has_card %}
+  <div class="alert bad" style="margin-top:8px">남은 금액을 낼 카드가 없어요. 카드사와 끝 4자리만 넣어 등록하면 바로 결제할 수 있어요.</div>
+  <form method="post" action="/bike/ride/{{ ride.id }}/card" class="tx-card">
+    <select name="company" aria-label="카드사">{% for c in companies %}<option>{{ c }}</option>{% endfor %}</select>
+    <input name="last4" placeholder="끝 4자리" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required autocomplete="off" aria-label="카드 끝 4자리">
+    <button class="btn small">등록</button>
+  </form>
+  <div class="muted" style="font-size:12px">카드 번호 전체·유효기간·CVC·비밀번호는 받지 않아요.</div>
+  {% else %}
+  <form method="post" action="/bike/ride/{{ ride.id }}/pay"><button class="btn" style="width:100%;margin-top:8px">{{ ride.total|won }}원 결제하기</button></form>
+  {% endif %}
+</section>
+
+{% elif ride.status == 'paid' %}
+<section class="card tx-receipt">
+  <h2 style="margin:0 0 6px">영수증</h2>
+  <div class="tr-row"><span>자전거</span><b>{{ ride.bike_no }} · {{ ride.pass_name }}</b></div>
+  <div class="bk-route"><b>{{ ride.start_name }}</b> → <b>{{ ride.end_name }}</b></div>
+  <div class="tr-row"><span>시간</span><b>{{ ride.started_at|hm }} 출발 · {{ ride.ride_min }}분</b></div>
+  <div class="tr-row"><span>요금</span><b>{{ ride.base_fee|won }}원{% if ride.over_fee %} + 초과 {{ ride.over_fee|won }}원{% endif %}</b></div>
+  <div class="tr-row"><span>시소 차감</span><b>{{ ride.siso_used|won }}시소</b></div>
+  <div class="tr-row"><span>카드</span><b>{{ ride.card_used|won }}원{% if ride.card_label %} <span class="muted">{{ ride.card_label }}</span>{% endif %}</b></div>
+  <div class="tr-row"><span>결제 시각</span><b>{{ ride.paid_at|hm }}</b></div>
+  <div class="muted" style="font-size:12px">시소로 낸 금액은 월렛 거래 내역에 '따릉이'로 남아요.</div>
+  <a class="btn secondary" href="/wallet#transit" style="width:100%;margin-top:8px">월렛으로</a>
+</section>
+{% else %}
+<div class="alert">대여를 취소했어요. 요금은 나가지 않았어요. <a href="/bike">다시 빌리기 ›</a></div>
+{% endif %}
+
+<style>
+  .tx-steps { display: flex; gap: 4px; list-style: none; padding: 0; margin: 8px 0; }
+  .tx-steps li { flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 8px; background: #f2f4f7; color: #667085; }
+  .tx-steps li.done { background: #E8F5EC; color: #2F7A45; }
+  .tx-steps li.now { background: #2F9E44; color: #fff; font-weight: 700; }
+  .tx-car { display: flex; gap: 10px; align-items: center; }
+  .tx-car-ico { font-size: 30px; }
+  .bk-clock { display: flex; align-items: baseline; justify-content: center; gap: 4px; margin: 4px 0 8px; }
+  .bk-clock b { font-size: 44px; line-height: 1; color: #2F9E44; } .bk-clock span { color: #667085; }
+  .bk-bar { height: 8px; border-radius: 4px; background: #f2f4f7; overflow: hidden; margin-bottom: 8px; }
+  .bk-bar i { display: block; height: 100%; background: #2F9E44; } .bk-bar i.over { background: #D9480F; }
+  .bk-total b { font-size: 18px; }
+  .bk-route { font-size: 14px; margin: 2px 0 6px; line-height: 1.5; }
+  .tx-card { display: flex; gap: 6px; margin-top: 8px; }
+  .tx-card select { flex: 1; } .tx-card input { width: 90px; }
+</style>
+{% endblock %}

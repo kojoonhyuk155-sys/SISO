@@ -66,7 +66,7 @@ def test_ops_demo_user_join_link(local, client):  # noqa: F811
 
 def test_no_bike_pass_after_pub(client):  # noqa: F811
     me_html = client.get("/wallet").text
-    assert "교통에 쓰기" in me_html and "따릉이 앱 열기" in me_html and "https://www.bikeseoul.com" in me_html
+    assert "교통에 쓰기" in me_html and 'href="/bike"' in me_html
     me = _user(client.engine)
     with Session(client.engine) as s:
         u = s.get(User, me.id); u.balance = 10_000; s.add(u); s.commit()

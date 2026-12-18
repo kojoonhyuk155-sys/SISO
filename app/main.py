@@ -32,6 +32,7 @@ from app import services as sv
 from app import userapp as ua
 from app import ops
 from app import taxi
+from app import bike
 from app import transit as tr
 from app import sample
 from app import pay as sp
@@ -42,7 +43,7 @@ from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
-from app.models import Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide, User
+from app.models import BikeRide, Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide, User
 from app.providers import seoul
 from app.providers.ocr import get_ocr
 from app.seed import default_event_end, reset, seed
@@ -703,6 +704,67 @@ def taxi_pay(ride_id: int, session: Session = Depends(get_session), user: User =
     return RedirectResponse(f"/taxi/ride/{ride_id}", status_code=303)
 
 
+# ── 따릉이 타기(대여 → 주행 → 반납 → 결제) ──
+@app.get("/bike", response_class=HTMLResponse)
+def bike_page(request: Request, err: str = "", session: Session = Depends(get_session), user: User = Depends(current_user)):
+    cur = bike.active(session, user.id)
+    if cur and not err:
+        return RedirectResponse(f"/bike/ride/{cur.id}", status_code=303)
+    rows, src = bike.stations()
+    rides = session.exec(select(BikeRide).where(BikeRide.user_id == user.id).order_by(BikeRide.id.desc())).all()[:3]
+    return render(request, "bike.html", user=user, err=err, passes=bike.PASSES, stations=rows, src=src, rides=rides,
+                  labels=bike.STEP_LABELS, drank=tr.drank_today(session, user.id, datetime.now()), drank_msg=bike.DRANK_MSG,
+                  avail=sp.available(session, user), card=sp.default_card(session, user.id),
+                  over=(bike.OVER_MIN, bike.OVER_FEE))
+
+
+@app.post("/bike/rent")
+def bike_rent(pass_key: str = Form(...), start: str = Form(""), bike_no: str = Form(""),
+              session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        ride = bike.rent(session, user, pass_key, start, bike_no, limit=bike.MAX_RIDES_PER_DAY if public.on() else None)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/bike?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/bike/ride/{ride.id}", status_code=303)
+
+
+@app.get("/bike/ride/{ride_id}", response_class=HTMLResponse)
+def bike_ride(ride_id: int, request: Request, err: str = "", session: Session = Depends(get_session),
+              user: User = Depends(current_user)):
+    try:
+        ride = bike.get(session, user, ride_id)
+    except sv.SisoError as e:
+        raise HTTPException(404, str(e))
+    rows, _ = bike.stations()
+    return render(request, "bike_ride.html", user=user, ride=ride, err=err, labels=bike.STEP_LABELS, steps=bike.STEPS,
+                  stations=rows, split=bike.split(session, user, ride) if ride.status == "returned" else None,
+                  companies=sp.CARD_COMPANIES, over=(bike.OVER_MIN, bike.OVER_FEE),
+                  now_over=bike.over_fee(ride.ride_min, ride.allowed_min))
+
+
+@app.post("/bike/ride/{ride_id}/{action}")
+def bike_action(ride_id: int, action: str, minutes: int = Form(0), end: str = Form(""), company: str = Form(""),
+                last4: str = Form(""), session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        if action == "forward":
+            bike.forward(session, user, ride_id, minutes)
+        elif action == "return":
+            bike.give_back(session, user, ride_id, end)
+        elif action == "cancel":
+            bike.cancel(session, user, ride_id)
+            return RedirectResponse("/bike", status_code=303)
+        elif action == "card":
+            bike.get(session, user, ride_id)
+            sp.add_card(session, user, company, "따릉이 결제", last4)
+        elif action == "pay":
+            bike.pay(session, user, ride_id)
+        else:
+            raise HTTPException(404)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/bike/ride/{ride_id}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/bike/ride/{ride_id}", status_code=303)
+
+
 @app.post("/wallet/use")
 def wallet_use(store_id: int = Form(...), amount: int = Form(...), session: Session = Depends(get_session),
                user: User = Depends(current_user)):
@@ -1038,7 +1100,7 @@ def _ops_data(request: Request, session: Session) -> dict:
                   funders=fin.FUNDERS, settle=fin.settlement(session, now), fee_waived=fin.fee_waived(session),
                   rules_vals=rules.load(session), rule_fields=rules.FIELDS, fraud=fin.fraud(session),
                   rule_err=request.query_params.get("rule_err", ""),
-                  break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session))
+                  break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session), bike_total=bike.total_used(session))
 
 
 @app.get("/owner/layers/areas.geojson", dependencies=[Depends(require_staff)])

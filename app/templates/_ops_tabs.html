@@ -73,6 +73,7 @@
       <tr><td>시소 지급(적립·보너스·명소)</td><td class="num">{{ totals.issued|won }}</td></tr>
       <tr><td>시소 사용(쿠폰·시소 페이·교통)</td><td class="num">{{ totals.used|won }}</td></tr>
       <tr><td>&nbsp;└ 교통 중 제휴 택시 ({{ taxi_total.n }}건)</td><td class="num">{{ taxi_total.siso|won }}<span class="muted"> · 카드 {{ taxi_total.card|won }}원</span></td></tr>
+      <tr><td>&nbsp;└ 교통 중 따릉이 ({{ bike_total.n }}건)</td><td class="num">{{ bike_total.siso|won }}<span class="muted"> · 카드 {{ bike_total.card|won }}원</span></td></tr>
       <tr><td>환불 회수</td><td class="num">{{ totals.clawed|won }}</td></tr>
     </table>
   </div>
