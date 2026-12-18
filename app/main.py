@@ -489,7 +489,10 @@ def app_map(request: Request, region: str = "", session: Session = Depends(get_s
     return render(request, "map.html", user=user, rows=rows, regions=regs, region=region if region in
                   {r["name"] for r in regs} else "", rows_json=json.dumps(rows, ensure_ascii=False),
                   regions_json=json.dumps(regs, ensure_ascii=False), map_event=map_event, level=level, source=source,
-                  after_left=sv.after_remaining(checkin, now), deal_stores={d["store_id"] for d in gr.HOTDEALS})
+                  after_left=sv.after_remaining(checkin, now), deal_stores={d["store_id"] for d in gr.HOTDEALS},
+                  spots_json=json.dumps([dict(id=s["id"], name=s["name"], lat=s["lat"], lng=s["lng"], kind=s.get("kind", ""),
+                                              free=s.get("free", "")) for s in ua.spots()], ensure_ascii=False),
+                  done_spots=[v.spot_id for v in ua.spot_visits_today(session, user.id, now)])
 
 
 # ── 시소 핫딜(12/18 v7): 모은 시소로 가게 음료·안주·사이드 ─────────────

@@ -53,3 +53,16 @@ body.fg-open { overflow: hidden; }
 .banner-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
 .banner-ad.has-photo::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(0,0,0,.18) 0%, rgba(0,0,0,.1) 35%, rgba(0,0,0,.72) 100%); }
 .banner-credit { position: absolute; top: 8px; right: 10px; max-width: 70%; font-size: 10px; line-height: 1.3; text-align: right; color: rgba(255,255,255,.75); text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
+/* 지도 탭: 지역별 페이백 · 관광명소 켜고 끄기 */
+.mapx-layers { position: absolute; z-index: 500; top: 54px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.layer-tog { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--muted); font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(15,23,42,.12); cursor: pointer; }
+.layer-tog b { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: #EEF0F4; color: var(--muted); }
+.layer-tog.on { color: var(--ink); border-color: var(--navy); }
+.layer-tog.on b { background: var(--navy); color: #fff; }
+.layer-tog .sw { width: 10px; height: 10px; border-radius: 50%; }
+.layer-tog .sw.pay { background: #E8590C; }
+.layer-tog .sw.spot { background: #F59F00; }
+.layer-tog:not(.on) .sw { opacity: .35; }
+@media (min-width: 768px) { .mapx-layers { left: 412px; top: 56px; } }
+.rsheet[hidden] { display: none !important; }

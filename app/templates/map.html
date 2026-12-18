@@ -14,6 +14,10 @@
     <span class="mapx-title heading-meta">{{ icon("map", 16) }} 지금 페이백률</span>
     {% if after_left %}<span class="pill ok">애프터 +2%p · {{ after_left|remain }} 남음</span>{% else %}<a class="pill gray" href="/verify">관람 인증하면 +2%p</a>{% endif %}
   </div>
+  <div class="mapx-layers" role="group" aria-label="지도에 보일 것">
+    <button type="button" class="layer-tog on" id="togPay" aria-pressed="true"><i class="sw pay"></i>지역별 페이백 <b>ON</b></button>
+    <button type="button" class="layer-tog on" id="togSpot" aria-pressed="true"><i class="sw spot"></i>관광명소 <b>ON</b></button>
+  </div>
 
   <section class="rsheet" id="rsheet" aria-labelledby="rTitle">
     <div class="rsheet-grip" id="rgrip" role="button" tabindex="0" aria-expanded="false" aria-controls="rbody" aria-label="지역별 페이백 펼치기·접기">
@@ -112,6 +116,19 @@
 
   // 지역 고르기 → 그 지역 가게만 지도·목록에
   const tags = {}; let api = null, sel = '';
+  // 지도 겹: 지역별 페이백(가게 페이백 태그·지역 시트) · 관광명소(야경명소 핀) 켜고 끄기
+  const layers = { pay: true, spot: true }; let spotG = null;
+  const spots = {{ spots_json|safe }}; const doneSpots = new Set({{ done_spots|tojson }});
+  function setLayer(k, on) {
+    layers[k] = on;
+    const b = document.getElementById(k === 'pay' ? 'togPay' : 'togSpot');
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? 'ON' : 'OFF';
+    if (k === 'pay') { sheet.hidden = !on; rows.forEach((r) => { if (tags[r.id]) tags[r.id].show(on && (!sel || r.alley === sel)); }); }
+    if (k === 'spot' && spotG) spotG.show(on);
+    try { localStorage.setItem('siso_map_' + k, on ? '1' : '0'); } catch (e) { /* 무시 */ }
+  }
+  document.getElementById('togPay').addEventListener('click', () => setLayer('pay', !layers.pay));
+  document.getElementById('togSpot').addEventListener('click', () => setLayer('spot', !layers.spot));
   function pick(name) {
     sel = name;
     document.querySelectorAll('.reg-chip').forEach((c) => { const on = c.dataset.reg === name; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
@@ -119,7 +136,7 @@
     document.getElementById('regAll').hidden = !!name;
     document.getElementById('regOne').hidden = !name;
     document.querySelectorAll('#regStores a.item').forEach((a) => { a.hidden = a.dataset.reg !== name; });
-    rows.forEach((r) => { if (tags[r.id]) tags[r.id].show(!name || r.alley === name); });
+    rows.forEach((r) => { if (tags[r.id]) tags[r.id].show(layers.pay && (!name || r.alley === name)); });
     const g = regs.find((x) => x.name === name);
     if (g) {
       document.getElementById('regName').textContent = g.name;
@@ -148,8 +165,13 @@
     rows.forEach((r) => { tags[r.id] = m.tag([r.lat, r.lng], color(r.rate_bp), pct(r.rate_bp), r.rate_bp >= 450, g)
       .pop(`<b>${r.name}</b><br>${r.alley} · ${r.category}<br>지금 ${pct(r.rate_bp)}<br>4만 원 쓰면 약 ${r.example_siso.toLocaleString('ko-KR')}시소<br><a href="/store/${r.id}">자세히 보기 ›</a>`)
       .click(() => { if (sel !== r.alley) pick(r.alley); }); });
-    m.legend([{ label: '지금 페이백률 3% 미만 → 6% 이상', swatch: `<span class="smap-ramp">${RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>`, group: g }]);
+    spotG = m.group(true);
+    spots.forEach((s) => m.pin([s.lat, s.lng], doneSpots.has(s.id) ? '#98A2B3' : '#F59F00', 'spot', '', spotG)
+      .pop(`<b>${s.name}</b><br>${s.kind}${s.free ? ' · ' + s.free : ''}<br>${doneSpots.has(s.id) ? '오늘 적립 완료' : `<a href="/app/spots/${s.id}">방문 인증하고 시소 받기 ›</a>`}`));
+    m.legend([{ label: '지금 페이백률 3% 미만 → 6% 이상', swatch: `<span class="smap-ramp">${RAMP.map((c) => `<i style="background:${c}"></i>`).join('')}</span>` },
+      { label: '관광명소(야경명소)', swatch: SisoMap.pinSvg('#F59F00', 'spot') }]);
     pick({{ region|tojson }});
+    ['pay', 'spot'].forEach((k) => { let v = null; try { v = localStorage.getItem('siso_map_' + k); } catch (e) { /* 무시 */ } if (v === '0') setLayer(k, false); });
   });
   if ({{ region|tojson }}) pick({{ region|tojson }});
 })();

@@ -68,3 +68,9 @@ def test_welcome_gift(client, monkeypatch):  # noqa: F811
         assert c.is_default and c.last4 == "1234"
         assert s.exec(select(Ledger).where(Ledger.user_id == u.id, Ledger.kind == "welcome")).one().amount == 50_000
     assert "50,000" in client.get("/customer").text
+
+
+def test_map_layer_toggles(client):  # noqa: F811
+    html = client.get("/app/map").text
+    assert 'id="togPay"' in html and 'id="togSpot"' in html and "관광명소" in html
+    assert "spotG" in html and "setLayer" in html and '"lat"' in html
