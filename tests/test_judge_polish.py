@@ -69,8 +69,7 @@ def test_local_mode_unchanged(client, monkeypatch):  # noqa: F811
 
 def test_store_formula_folded(client, pub):  # noqa: F811
     page = client.get("/store/9").text
-    i = page.index("<details>")
-    assert "왜 이 페이백률인가요?" in page and page.index("S = 0.5A") > i
+    assert "왜 이 페이백률인가요?" not in page and "S = 0.5A" not in page  # 점포 상세에서는 뺐다(수정 목록 2)
 
 
 def _fresh_engine():
@@ -144,3 +143,28 @@ def test_no_immersion_breaking_words(client, monkeypatch, mode):  # noqa: F811
         for w in ("모의", "가안", "가상", "예시", "체험판", "MVP", "실제 돈이", "실제 택시", "데모"):
             i = body.find(w)
             assert i < 0, (mode, u, w, body[max(0, i - 60):i + 40])
+
+
+def test_edit_list_1217(client):  # noqa: F811
+    """수정 목록: 점포 상세는 페이백률·예약·리뷰만, 예약·리뷰 혜택은 정보 버튼 안, 계산 내역은 금액·전체 페이백률·시소만 펼쳐 두고
+    나머지는 '자세히 보기', 회색 설명은 hints.js(ⓘ)로, 앱 안에서는 홈 화면 추가 안내를 띄우지 않음, 화면에 '가안' 0건."""
+    from datetime import datetime as _dt, timedelta as _td
+    client.get("/customer")
+    client.post("/api/checkin", json={"qr": "EVENT_01"})
+    page = client.get("/store/9").text
+    assert "페이백률 분해" not in page and "왜 이 페이백률인가요" not in page
+    assert "조건 충족 시 페이백률" in page and 'id="reserve"' in page and 'id="reviews"' in page
+    assert 'aria-controls="resvInfo"' in page and 'id="resvInfo" hidden' in page and "예약 시 +" in page
+    assert '<span class="tag">예약 가산' not in page and '<span class="tag">리뷰 가산' not in page
+    assert 'id="reviewInfo" hidden' in page and "/static/hints.js" in page
+    paid = (_dt.now() - _td(minutes=10)).strftime("%Y-%m-%dT%H:%M")
+    r = client.post("/receipt/submit", data=dict(store_id="9", amount="40000", paid_at=paid, approval_no="X-1217"),
+                    follow_redirects=False)
+    res = client.get(r.headers["location"]).text
+    head, more = res.split('<details class="calc-more">', 1)
+    calc = head.split("<h2>계산 내역</h2>", 1)[1]
+    assert "결제 금액" in calc and "전체 페이백률" in calc and "받을 시소" in calc and "저수요" not in calc
+    assert "자세히 보기" in more and "저수요 가산" in more and "애프터 이벤트" in more
+    for u in ("/customer", "/store/9", "/wallet", "/owner?store=9", "/counter?store=9", "/ops", "/"):
+        assert "가안" not in client.get(u).text, u
+    assert "SISOApp" in client.get("/customer").text  # 앱 안에서는 홈 화면 추가 안내를 건너뜀

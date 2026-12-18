@@ -67,6 +67,7 @@
   try { if (localStorage.getItem('siso_a2hs') === 'closed') return; } catch (e) { return; }
   var ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), android = /Android/.test(ua);
   if (!ios && !android) return;  // 노트북 화면에서는 띄우지 않는다
+  if (/SISOApp\//.test(ua)) return;  // 설치한 앱 안에서는 띄우지 않는다
   box.querySelectorAll('.a2hs-how').forEach(function (el) { el.hidden = el.dataset.os !== (ios ? 'ios' : 'android'); });
   var deferred = null, go = document.getElementById('a2hsGo');
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; go.hidden = false; });
@@ -78,5 +79,6 @@
 </script>
 {% endif %}
 {% block scripts %}{% endblock %}
+<script src="/static/hints.js?v={{ static_v }}"></script>
 </body>
 </html>

@@ -36,7 +36,13 @@
 <div class="card">
   <h2>계산 내역</h2>
   <table>
-    <tr><td>결제</td><td class="num">{{ store.name }} · {{ r.amount|won }}원 · {{ r.paid_at|hm }}</td></tr>
+    <tr><td>결제 금액</td><td class="num">{{ r.amount|won }}원</td></tr>
+    <tr class="total"><td>전체 페이백률</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
+    <tr><td>{{ '받은' if r.status == 'approved' else '받을' }} 시소</td><td class="num">{{ (r.siso if r.status == 'approved' else r.amount * r.rate_bp // 10000)|won }}시소</td></tr>
+  </table>
+  <details class="calc-more"><summary>자세히 보기</summary>
+  <table>
+    <tr><td>결제</td><td class="num">{{ store.name }} · {{ r.paid_at|hm }}</td></tr>
     <tr><td>승인번호</td><td class="num">{{ r.approval_no }}</td></tr>
     <tr><td>기본</td><td class="num">{{ rate.base_bp|pct }}</td></tr>
     <tr><td>저수요 가산 3%p × {{ '%.2f'|format(rate.s) }}</td><td class="num">{{ rate.low_demand_bp|pct }}</td></tr>
@@ -44,7 +50,8 @@
     <tr><td>애프터 이벤트</td><td class="num">{{ rate.after_bp|pct }}</td></tr>
     <tr class="total"><td>합계{% if rate.capped %} (상한 {{ rate.cap_bp|pct }} 적용){% endif %}</td><td class="num">{{ rate.total_bp|pct }}</td></tr>
   </table>
-  <details class="muted" style="margin-top:8px"><summary>저수요 점수 계산 보기</summary>매출 여유 A {{ '%.2f'|format(scores.a) }} · 혼잡도 B {{ '%.2f'|format(scores.b) }} · 빈자리 C {{ '%.2f'|format(scores.c) }} (결제 시각 기준으로 고정)</details>
+  <div class="muted" style="font-size:13px;margin-top:6px">저수요 점수: 매출 여유 A {{ '%.2f'|format(scores.a) }} · 혼잡도 B {{ '%.2f'|format(scores.b) }} · 빈자리 C {{ '%.2f'|format(scores.c) }} (결제 시각 기준으로 고정)</div>
+  </details>
 </div>
 {% if r.status == 'approved' %}{% include "_home_guide.html" %}{% endif %}
 {% endblock %}

@@ -313,3 +313,11 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 .app-upd { background: #FFF4D6; color: #6B4A00; text-align: center; font-size: 13px; padding: 8px 12px; border-bottom: 1px solid #F5DFA6; }
 .app-upd a { font-weight: 700; }
 .app-upd-x { border: 0; background: none; color: #6B4A00; font-size: 14px; padding: 0 4px; margin-left: 6px; cursor: pointer; width: auto; min-height: 0; }
+
+/* ⓘ 설명 보기(hints.js) · 정보 버튼 */
+.hint-btn, .info-btn { display: inline-flex; align-items: center; gap: 2px; width: auto; min-height: 0; margin: 0 0 0 6px; padding: 2px 6px;
+  border: 0; border-radius: 999px; background: #EEF1F6; color: #5B6475; font-size: 12px; font-weight: 700; line-height: 1.4; cursor: pointer; vertical-align: middle; }
+.hint-btn.hint-line { margin: 4px 0; }
+.hint-btn[aria-expanded="true"], .info-btn[aria-expanded="true"] { background: #18234A; color: #fff; }
+.hint-pop:not([hidden]), .info-pop:not([hidden]) { display: block; margin: 6px 0 8px; padding: 8px 10px; border-radius: 10px; background: #F4F6FA; border: 1px solid #E3E7EF; }
+.info-pop { font-size: 14px; color: #1B2230; }

@@ -44,7 +44,7 @@ def test_core_flow(client):
     with Session(client.engine) as s:
         store = s.exec(select(Store).where(Store.name == "시장국수 4")).one()
     page = client.get(f"/store/{store.id}").text
-    assert "S = 0.5A + 0.3B + 0.2C" in page and "애프터 이벤트" in page
+    assert "조건 충족 시 페이백률" in page and "페이백률 분해" not in page  # 분해·산식은 영수증 계산 내역의 '자세히 보기'로
 
     r = client.post("/receipt/ocr", data={"store_id": store.id, "crew_size": 1})
     assert "읽은 내용 확인" in r.text
