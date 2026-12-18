@@ -83,7 +83,7 @@ class SetupActivity : Activity() {
             textSize = 13f; setTextColor(Color.parseColor("#505B6E")); setPadding(0, px(22), 0, 0)
             text = "연결이 안 되면\n· 휴대폰과 노트북이 같은 와이파이(핫스팟)에 있는지\n· 노트북에서 서버(8000·8443)가 켜져 있는지\n" +
                 "· 노트북 방화벽(McAfee 등)이 python 또는 8000·8443 포트를 허용하는지\n확인해 주세요.\n\n" +
-                "시소 페이와 카운터 결제는 모두 모의 결제예요 · 실제 돈이 나가지 않아요.\n\n" + Server.versionLabel()
+                Server.versionLabel()
         })
 
         val scroll = ScrollView(this).apply { addView(col); isFillViewport = true }
