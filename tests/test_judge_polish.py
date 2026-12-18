@@ -33,13 +33,13 @@ def test_receipt_pending_owner_button_only_public(client, monkeypatch):  # noqa:
     assert "사장님 화면에서 승인해 보기" not in client.get(url).text
     monkeypatch.setenv("PUBLIC_DEMO", "1")
     page = client.get(url).text
-    assert "사장님 화면에서 승인해 보기" in page and 'href="/owner?store=9"' in page
+    assert "사장님 화면에서 승인해 보기" not in page  # 공개 주소도 휴대폰 앱 화면 그대로(승인은 시작 화면 '사장님으로 들어가기')
     assert "/api/receipt/" in page  # 승인되면 저절로 바뀌는 폴링
 
 
 def test_receipt_photo_notice(client, pub):  # noqa: F811
     page = client.get("/receipt").text
-    assert "40,000원</b>을 미리 채워 둬요" in page and "예시" not in page
+    assert "미리 채워 둬요" not in page and "예시" not in page  # 공개 주소도 앱 화면 그대로
 
 
 def test_receipt_confirm_checks_off_by_default(client, pub):  # noqa: F811
@@ -50,12 +50,12 @@ def test_receipt_confirm_checks_off_by_default(client, pub):  # noqa: F811
 
 
 def test_why_siso_on_guide_ops_and_pc_panel(client, pub):  # noqa: F811
-    for url in ("/", "/ops?tab=perf"):
+    for url in ("/guide", "/ops?tab=perf"):
         page = client.get(url).text
         assert "왜 SISO인가" in page and "3,063억" in page and "60.4%" in page and "6.3%" in page
         assert "보완" in page and "OA-15572" in page
     pc = client.get("/phone?u=/customer").text
-    assert "왜 SISO인가" in pc and "/owner?store=1" in pc and "/counter?store=1" in pc and "/ops?tab=perf" in pc
+    assert "왜 SISO인가" not in pc and "← 처음으로" in pc and "샘플 인증부터" not in pc  # 왼쪽 패널은 처음으로 버튼만
     assert "(보기 전용)" in client.get("/ops").text.split("</title>")[0]
 
 

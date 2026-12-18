@@ -279,6 +279,13 @@ def root(request: Request, session: Session = Depends(get_session), user: User =
         return home(request, session, user)
     if request.query_params.get("src") == "home":  # 홈 화면에 추가한 앱으로 열면 바로 고객 앱
         return RedirectResponse("/customer", status_code=303)
+    # 공개 주소 첫 화면: 로고 + 들어가기 버튼만. 고객 앱은 휴대폰(노트북 서버·앱)에서 보는 화면 그대로
+    return templates.TemplateResponse(request, "public_start.html", {})
+
+
+@app.get("/guide", response_class=HTMLResponse, include_in_schema=False)
+def demo_guide(request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """예전 공개 첫 화면(체험 안내). 첫 화면에서는 뺐고 주소로만 남겨 둔다."""
     mobile = public.is_mobile(request.headers.get("user-agent", ""))
     return render(request, "demo_home.html", mobile=mobile, user=user, sample=public.SAMPLE_CODE,
                   demo_events=[dict(code=e.qr_code, name=e.name) for e in sv.demo_events(session)],
@@ -520,7 +527,7 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
             if amt > public.MAX_AMOUNT:
                 raise sv.SisoError(f"1건 {public.MAX_AMOUNT:,}원까지 올릴 수 있어요.")
             if public.receipts_today(session, user.id, datetime.now()) >= public.MAX_RECEIPTS_PER_DAY:
-                raise sv.SisoError(f"하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. '내 체험 처음부터'를 눌러 주세요.")
+                raise sv.SisoError(f"하루 {public.MAX_RECEIPTS_PER_DAY}건까지 올릴 수 있어요. 내일 다시 올려 주세요.")
         r = sv.submit_receipt(session, user_id=user.id, store=store, amount=amt, approval_no=approval_no,
                               paid_at=paid, photo_path=photo or None, used_reservation=used_reservation,
                               crew_size=crew_size, wrote_review=wrote_review)

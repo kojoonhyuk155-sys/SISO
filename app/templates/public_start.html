@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>SISO 시소</title>
+  <meta name="theme-color" content="#11182B">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
+  <style>
+    body { margin: 0; min-height: 100vh; min-height: 100dvh; background: radial-gradient(circle at 20% 10%, #2B3D78, #11182B 60%); color: #fff;
+           display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }
+    .start { width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; }
+    .start .logo { width: 88px; height: 88px; border-radius: 22px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+    .start h1 { margin: 16px 0 28px; font-size: 30px; letter-spacing: -.5px; color: #fff; }
+    .start nav { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+    .start nav a { display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 10px 20px; border-radius: 14px;
+                   background: rgba(255,255,255,.1); color: #fff; text-decoration: none; font-size: 18px; font-weight: 700; box-sizing: border-box; }
+    .start nav a:hover, .start nav a:focus-visible { background: rgba(255,255,255,.18); }
+    .start nav a.main { background: #FFA733; color: #11182B; }
+    .start nav small { font-size: 13px; font-weight: 500; opacity: .75; margin-top: 2px; }
+    .start .note { margin: 22px 0 0; color: #9AA6C6; font-size: 12px; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="start">
+    <img class="logo" src="/static/icons/icon-192.png" alt="">
+    <h1>SISO 시소</h1>
+    <nav aria-label="들어가기">
+      <a class="main" href="/customer" id="goCustomer">고객 앱으로 들어가기<small>휴대폰 화면</small></a>
+      <a href="/owner?store=1">사장님으로 들어가기<small>영수증 승인 · 예약 · 가게 설정</small></a>
+      <a href="/counter?store=1">카운터로 들어가기<small>시소 페이 결제 코드 받기</small></a>
+      <a href="/ops?tab=perf">운영 화면 보기<small>성과 · 정산 (보기만)</small></a>
+    </nav>
+    <p class="note">결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요.</p>
+  </main>
+  <script>
+    // 처음으로 돌아오면 넓은 화면 선택을 지워 고객 앱이 다시 휴대폰 틀로 열리게
+    try { sessionStorage.removeItem('siso_web'); } catch (e) { /* 무시 */ }
+  </script>
+</body>
+</html>

@@ -7,7 +7,6 @@
 <style>.ops-ro form[method="post"] button,.ops-ro form[method="post"] input[type="submit"]{display:none!important}</style>
 <div class="own-head">
   <div><h1 style="margin:0">SISO 운영 <span class="muted" style="font-size:16px;font-weight:700">(읽기 전용)</span></h1><span class="muted">성과·정산·규칙은 보기만 할 수 있어요{% if sample_count(request) %} · <span class="tag sample">예시 데이터 포함</span>{% endif %}</span></div>
-  <div class="row" style="gap:8px"><a class="btn ghost small" href="/">체험 안내</a></div>
 </div>
 {% if tab == 'perf' %}{% include "_why_siso.html" %}{% endif %}
 {% else %}

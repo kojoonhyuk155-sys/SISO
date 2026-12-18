@@ -18,7 +18,6 @@
     <label for="photo">영수증 사진</label>
     <input type="file" name="photo" id="photo" accept="image/*" capture="environment">
     <p class="muted">매장명·결제일·합계가 보이도록 찍어 주세요. 사진이 없어도 다음 단계로 넘어갈 수 있어요.</p>
-    {% if public_demo() %}<div class="alert warn" style="margin-top:8px;font-size:13px">사진을 올리면 금액 <b>40,000원</b>을 미리 채워 둬요. 영수증과 다르면 고쳐 주세요.</div>{% endif %}
   </div>
   <label>추가 혜택 <span class="muted">(가게가 켠 항목만 더해져요)</span></label>
   <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1"><label for="r1" style="margin:0;color:inherit">예약하고 방문했어요</label></div>

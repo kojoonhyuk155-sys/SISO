@@ -33,15 +33,53 @@ def test_healthz(client):  # noqa: F811
     assert client.get("/healthz").json() == {"ok": True}
 
 
-def test_root_is_demo_guide(client, pub):  # noqa: F811
-    page = client.get("/").text
-    for s in ("3분 체험", "고객 앱", "사장님 화면", "카운터", "운영 보조", "EVENT_01", "결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요", "내 체험 처음부터"):
-        assert s in page
-    assert 'target="_top" href="/counter' in page  # 사장님 화면은 휴대폰 틀 밖에서
-    assert 'href="/customer"' in client.get("/", headers=MOBILE).text
+def test_root_is_start_buttons(client, pub):  # noqa: F811
+    """공개 주소 첫 화면: 로고 + 들어가기 버튼 4개 + 작은 안내 한 줄. 설명 문단·체험 순서·왜 SISO인가는 없음."""
+    for headers in ({}, MOBILE):
+        page = client.get("/", headers=headers).text
+        for s in ('href="/customer"', "고객 앱으로 들어가기", 'href="/owner?store=1"', "사장님으로 들어가기",
+                  'href="/counter?store=1"', "카운터로 들어가기", 'href="/ops?tab=perf"', "운영 화면 보기",
+                  "결제·택시 호출·따릉이 대여는 실제로 이루어지지 않아요"):
+            assert s in page, s
+        for s in ("3분 체험", "샘플 인증", "왜 SISO인가", "내 체험 처음부터", "로그인 없이", "넓은 화면으로 보기"):
+            assert s not in page, s
     assert client.get("/?src=home", follow_redirects=False).headers["location"] == "/customer"
+    # 고객 앱은 휴대폰에서 보는 화면 그대로: 공개 전용 띠·버튼·박스 없음
     home = client.get("/customer").text
-    assert "3분 체험" in home and "/verify?code=EVENT_01" in home
+    for s in ("3분 체험", "/verify?code=EVENT_01", "내 체험 처음부터", "/demo/restart", "pub-back"):
+        assert s not in home, s
+    # 사장님·카운터·운영에는 작은 '← 처음으로'
+    for u in ("/owner?store=1", "/counter?store=1", "/ops?tab=perf"):
+        assert 'class="pub-back" href="/"' in client.get(u).text, u
+    assert "3분 체험" in client.get("/guide").text  # 예전 안내는 주소로만
+
+
+def test_local_root_and_staff_unchanged(client, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    assert "고객 앱으로 들어가기" not in client.get("/").text
+    assert "pub-back" not in client.get("/owner?store=1").text
+
+
+def test_one_device_flow_with_start_buttons(client, pub):  # noqa: F811
+    """한 기기 체험: 행사 코드 입력 → 결제 코드 → (다른 탭) 카운터 금액 입력·코드 입력 → 결제 완료,
+    영수증 → (다른 탭) 사장님 승인 → 적립 완료."""
+    client.get("/customer")
+    assert client.post("/api/checkin", json={"qr": "EVENT_01"}).json()["reward"] == 500
+    code = client.post("/pay/code", follow_redirects=False).headers["location"].rsplit("/", 1)[1]
+    show = client.get(f"/pay/show/{code}").text
+    assert "카운터에서 결제해 보기" not in show and "/demo/counter-try" not in show
+    r = client.post("/counter/direct", data={"store": 1, "amount": "500"}, follow_redirects=False)
+    order = int(r.headers["location"].split("order=")[1].split("&")[0])
+    assert client.get("/counter/api/preview", params={"store": 1, "order": order, "code": code}).json()["ok"]
+    assert client.post("/counter/api/approve", data={"store": 1, "order": order, "code": code}).json()["ok"]
+    assert client.get(f"/api/pay/code/{code}").json()["state"] == "paid"
+    from datetime import datetime as _dt, timedelta as _td
+    paid = (_dt.now() - _td(minutes=10)).strftime("%Y-%m-%dT%H:%M")
+    loc = client.post("/receipt/submit", data=dict(store_id="9", amount="40000", paid_at=paid, approval_no="ONE-1"),
+                      follow_redirects=False).headers["location"]
+    rid = int(loc.rstrip("/").rsplit("/", 1)[1])
+    assert client.post(f"/owner/receipt/{rid}/approve", data={"back_store": "9"}, follow_redirects=False).status_code in (302, 303)
+    assert "적립 완료" in client.get(loc).text
 
 
 def test_ops_read_only_even_from_localhost(client, pub):  # noqa: F811
@@ -82,8 +120,6 @@ def test_solo_payment_through_counter(client, pub):  # noqa: F811
     client.post("/api/checkin", json={"qr": "EVENT_01"})
     r = client.post("/pay/code", follow_redirects=False)
     code = r.headers["location"].rsplit("/", 1)[1]
-    show = client.get(f"/pay/show/{code}").text
-    assert "카운터에서 결제해 보기" in show and "/demo/counter-try" in show and 'value="500"' in show
     # 카드(모의)가 없으면 큰 금액을 넣어도 가진 시소 안에서 결제
     r = client.post("/demo/counter-try", data={"code": code, "amount": "32000"}, follow_redirects=False)
     order = int(r.headers["location"].split("order=")[1].split("&")[0])

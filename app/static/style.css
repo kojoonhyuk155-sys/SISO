@@ -321,3 +321,6 @@ html.standalone .wrap { padding-top: calc(14px + env(safe-area-inset-top)); }
 .hint-btn[aria-expanded="true"], .info-btn[aria-expanded="true"] { background: #18234A; color: #fff; }
 .hint-pop:not([hidden]), .info-pop:not([hidden]) { display: block; margin: 6px 0 8px; padding: 8px 10px; border-radius: 10px; background: #F4F6FA; border: 1px solid #E3E7EF; }
 .info-pop { font-size: 14px; color: #1B2230; }
+
+/* 공개 주소: 사장님·카운터·운영 화면에서 시작 화면으로 */
+.pub-back { position: fixed; left: 12px; bottom: 12px; z-index: 60; padding: 6px 12px; border-radius: 999px; background: rgba(17,24,43,.78); color: #fff !important; font-size: 13px; font-weight: 700; text-decoration: none; }

@@ -20,14 +20,6 @@
   </div>
   <div class="paycode-done" id="pcDone" hidden></div>
   <div class="paycode-expired" id="pcExp" hidden>시간이 지나 코드가 만료됐어요.</div>
-  {% if public_demo() and not coupon %}
-  <form method="post" action="/demo/counter-try" target="_blank" class="card" id="pcTry" style="margin-top:12px;background:#fff8e6">
-    <input type="hidden" name="code" value="{{ pc.code }}">
-    <b>혼자서 결제까지 해 보기</b>
-    <div class="muted" style="font-size:13px">새 탭에 가게 카운터가 열리고 이 코드가 자동으로 들어가요. 카운터에서 '승인'을 누르면 이 화면이 결제 완료로 바뀌어요.</div>
-    <div class="row" style="gap:8px;margin-top:8px"><input name="amount" inputmode="numeric" value="{{ 32000 if card or not avail else [avail, 32000]|min }}" style="flex:1" aria-label="결제 금액"><button class="btn accent-btn">카운터에서 결제해 보기</button></div>
-  </form>
-  {% endif %}
   <form method="post" action="{{ '/wallet/coupon/' ~ coupon.id ~ '/open' if coupon else '/pay/code' }}" id="pcRenew" style="margin-top:12px">
     <button class="btn secondary" style="width:100%">새 코드 받기</button>
   </form>

@@ -36,6 +36,7 @@
 {% set staff_page = path.startswith('/owner') or path.startswith('/admin') or path.startswith('/ops') or path.startswith('/counter') %}
 <body class="{{ 'staff-page' if staff_page else 'user-page' }} {% block bodyclass %}{% endblock %}">
 {{ shell(path, staff_page) }}
+{% if staff_page and public_demo() %}<a class="pub-back" href="/">← 처음으로</a>{% endif %}
 {% set upd = app_update(request) %}{% if upd %}<div class="app-upd" role="status" id="appUpd" data-v="{{ upd.latest }}">새 앱 {{ upd.latest }}이 있어요 <span class="muted">(이 앱 {{ upd.have }})</span> · <a href="{{ http_url(request, '/install') }}" target="_blank" rel="noopener">받기</a> <button type="button" class="app-upd-x" aria-label="닫기">✕</button></div>
 <script>(() => { const b = document.getElementById('appUpd'); if (!b) return; const k = 'siso_upd_' + b.dataset.v;
   try { if (localStorage.getItem(k)) { b.remove(); return; } } catch (e) {}
