@@ -59,7 +59,7 @@ class Checkin(SQLModel, table=True):
     lng: float
     demo_location: bool = False
     at: NaiveDatetime = Field(default_factory=datetime.now)
-    reward: int = 0  # 이 인증으로 준 관람 적립(시소). 행사당 이용자 1회만 > 0
+    reward: int = 0  # 이 인증으로 준 관람 적립(시소). 이용자당 첫 관람 인증 1회만 > 0
 
 
 class Receipt(SQLModel, table=True):

@@ -1,4 +1,4 @@
-"""관람 인증 적립: 행사당 이용자 1회, 중복 방지, 완료 화면, DDP 코드도 같음, 운영 규칙에 금액 표시."""
+"""관람 인증 적립: 이용자당 첫 관람 인증 1회, 중복 방지, 완료 화면, DDP 코드도 같음, 운영 규칙에 금액 표시."""
 import pytest
 from sqlmodel import Session, select
 
@@ -32,11 +32,26 @@ def test_first_checkin_rewards_once(client, code):  # noqa: F811
     assert bal == 500 and len(rows) == 1
 
 
-def test_each_event_rewards_separately(client):  # noqa: F811
-    for code in ("EVENT_01", "EVENT_02", "EVENT_03", "EVENT_02"):
-        _checkin(client, code)
+def test_only_first_checkin_rewards(client):  # noqa: F811
+    d1 = _checkin(client, "EVENT_01")
+    assert d1["reward"] == 500 and "첫 방문 500시소 적립" in d1["message"]
+    d2 = _checkin(client, "EVENT_02")  # 다른 행사여도 두 번째는 적립 없음, 애프터는 그대로
+    assert d2["ok"] and d2["reward"] == 0 and d2["rewarded_before"] and "첫 방문 적립은 이미 받았어요" in d2["message"]
+    assert "+2%p" in d2["message"]
+    for code in ("EVENT_03", "EVENT_02", "SISO-DDP-SEOULLIGHT"):
+        assert _checkin(client, code)["reward"] == 0
     bal, rows = _ledger(client)
-    assert bal == 1500 and len(rows) == 3
+    assert bal == 500 and len(rows) == 1
+
+
+def test_public_new_visitor_and_restart_get_first_reward(client, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("PUBLIC_DEMO", "1")
+    assert _checkin(client, "EVENT_01")["reward"] == 500
+    assert _checkin(client, "EVENT_02")["reward"] == 0
+    client.post("/demo/restart")  # 내 체험 처음부터 → 다시 첫 인증
+    assert client.post("/api/checkin", json={"qr": "EVENT_02"}).json()["reward"] == 500
+    client.cookies.clear()  # 새 체험 계정
+    assert _checkin(client, "EVENT_03")["reward"] == 500
 
 
 def test_old_checkin_without_reward_gets_it_on_rescan(client):  # noqa: F811
@@ -57,12 +72,12 @@ def test_done_screen_shows_reward_balance_after_and_buttons(client):  # noqa: F8
     _checkin(client, "EVENT_03")
     page = client.get("/verify").text
     done = page.split('<div id="done">', 1)[1].split("<script", 1)[0]
-    assert "+500시소 적립" in done and "지금 잔액" in done and "500시소" in done
+    assert "첫 방문 +500시소 적립" in done and "지금 잔액" in done and "500시소" in done
     assert "페이백 +2%p" in done and "분 남음" in done
     assert 'href="/customer#now"' in done and 'href="/wallet"' in done
     _checkin(client, "EVENT_03")
     done = client.get("/verify").text.split('<div id="done">', 1)[1].split("<script", 1)[0]
-    assert "관람 적립은 이미 받았어요" in done
+    assert "첫 방문 적립은 이미 받았어요 · 애프터 +2%p는 적용돼요" in done
 
 
 def test_wallet_counts_visit_reward(client):  # noqa: F811
@@ -73,4 +88,4 @@ def test_wallet_counts_visit_reward(client):  # noqa: F811
 
 def test_ops_rules_show_visit_amount(client):  # noqa: F811
     page = client.get("/ops?tab=rules").text
-    assert "관람 적립(행사당 1회)" in page and 'name="visit_siso"' in page
+    assert "관람 적립(첫 관람 인증 1회)" in page and 'name="visit_siso"' in page

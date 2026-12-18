@@ -178,7 +178,7 @@ def fee_for(amount: int) -> int:
 # ── 이용자 앱 확장(기획안 4-3·4-4, 모두 가안) ─────────────────────
 SPOT_SISO = 500            # 야경명소 방문 적립(시소)
 SPOT_DAILY_MAX = 2         # 하루 최대 적립 명소 수
-VISIT_SISO = 500           # 관람 QR 인증 적립(행사당 이용자 1회, 시소), 가안 · 명소 적립과 같은 금액
+VISIT_SISO = 500           # 관람 QR 인증 적립(이용자당 첫 관람 인증 1회, 시소), 가안 · 명소 적립과 같은 금액
 SPOT_RADIUS_M = 300        # 명소 위치 인증 반경(가안)
 SPOT_STORE_RADIUS_M = 1000 # 명소 적립 후 추천할 제휴점 반경
 SISO_VALID_DAYS = 365      # 시소 유효기간 1년

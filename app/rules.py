@@ -32,7 +32,7 @@ FIELDS = {
     "store_month_cap": ("점포 월 가산 상한", "시소", 300000, 0, 100000000),
     "spot_siso": ("명소 방문 적립", "시소", 500, 0, 5000),
     "spot_daily_max": ("명소 적립 하루 최대", "곳", 2, 0, 10),
-    "visit_siso": ("관람 적립(행사당 1회)", "시소", 500, 0, 5000),
+    "visit_siso": ("관람 적립(첫 관람 인증 1회)", "시소", 500, 0, 5000),
 }
 DEFAULTS = {k: v[2] for k, v in FIELDS.items()}
 _applied: dict = {"raw": None}

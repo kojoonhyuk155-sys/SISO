@@ -12,7 +12,7 @@
 <div class="card stack checkin-done" style="border-left:4px solid var(--ok)">
   <div class="row"><b>관람 인증 완료 · {{ checkin.at|hm }}</b>{% if d.demo %}<span class="tag">가상 행사</span>{% endif %}</div>
   <h2 style="margin:0">{{ d.event }}</h2>
-  <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">{% if d.reward %}+{{ d.reward|won }}시소 적립{% else %}관람 적립은 이미 받았어요{% endif %} <span class="tag">가안</span></div>
+  <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">{% if d.reward %}첫 방문 +{{ d.reward|won }}시소 적립{% else %}<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +{{ d.after_bp|pct }}p는 적용돼요</span>{% endif %} <span class="tag">가안</span></div>
   <div class="kv"><dt>지금 잔액</dt><dd><b>{{ d.balance|won }}시소</b></dd>
     <dt>행사 ID</dt><dd><b>{{ d.code }}</b></dd><dt>장소</dt><dd>{{ d.venue }}</dd>
     <dt>추천 제휴점</dt><dd>{% for s in d.stores %}<a href="/store/{{ s.id }}">{{ s.name }}</a> <span class="muted">{{ '%.1fkm'|format(s.dist_m / 1000) if s.dist_m >= 1000 else s.dist_m ~ 'm' }}</span>{{ ' · ' if not loop.last }}{% endfor %}</dd></div>
@@ -108,7 +108,7 @@ $('submit').onclick = async () => {
     $('done').innerHTML = `<div class="card stack checkin-done" style="border-left:4px solid var(--ok)">
       <div class="row"><b>관람 인증 완료</b>${data.demo ? '<span class="tag">가상 행사</span>' : ''}</div>
       <h2 style="margin:0">${esc(data.event)}</h2>
-      <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">${data.reward ? '+' + won(data.reward) + '시소 적립' : '관람 적립은 이미 받았어요'} <span class="tag">가안</span></div>
+      <div class="visit-reward" style="font-size:28px;font-weight:800;color:var(--ok)">${data.reward ? '첫 방문 +' + won(data.reward) + '시소 적립' : '<span style="font-size:18px">첫 방문 적립은 이미 받았어요 · 애프터 +' + (data.after_bp / 100) + '%p는 적용돼요</span>'} <span class="tag">가안</span></div>
       <div class="kv"><dt>지금 잔액</dt><dd><b>${won(data.balance)}시소</b></dd>
         <dt>행사 ID</dt><dd><b>${esc(data.code)}</b></dd><dt>장소</dt><dd>${esc(data.venue)}</dd>
         <dt>추천 제휴점</dt><dd>${stores || '-'}</dd></div>
