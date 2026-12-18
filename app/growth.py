@@ -48,7 +48,7 @@ FEES = [
 APPEALS = [
     ("손님을 데려와요", "토스·네이버 단말기는 결제·리뷰 도구예요. 시소는 행사 관람객을 끝난 뒤 2시간 동안 근처 한산한 골목 가게로 보내요."),
     ("단말기를 바꾸지 않아요", "지금 쓰는 토스·네이버·밴 단말기 그대로 두고, 영수증 인증과 카운터(아무 태블릿·휴대폰)만 더해요."),
-    ("한산할 때만 더 줘요", "붐빌 땐 페이백이 낮고 빈자리가 많을 때만 올라가요. 저수요 가산은 공공·행사 재원이 내요(가게 부담 상한 5%)."),
+    ("한산할 때만 더 줘요", "붐빌 땐 페이백이 낮고 빈자리가 많을 때만 올라가요. 한산 가산은 공공 예산이 내요(가게 부담 상한 5%)."),
     ("쓴 만큼만 내요", "베이직은 등록비·월 이용료 0원, SISO로 온 결제에만 1.5%. 배달앱 중개수수료(2~7.8%)보다 낮아요."),
     ("리뷰 이벤트를 대신해요", "'리뷰 쓰면 음료' 대신 영수증 인증 손님만 남기는 리뷰. 리뷰 대가 주류 제공(과태료 최대 2,000만 원) 걱정이 없어요."),
     ("핫딜로 첫 방문", "음료·사이드 하나를 시소 핫딜로 걸면, 원가 부담은 작고 새 손님은 가게를 알게 돼요."),
@@ -371,7 +371,7 @@ BANNERS = [
     dict(key="sl-con", kind="seoul", title="서울콘(SeoulCon)", sub="DDP 일대 · 12.29~1.1",
          start=date(_Y, 12, 29), end=date(_Y + 1, 1, 1), lat=37.5671, lng=127.0095, tone="violet",
          body="DDP 일대 서울윈터페스티벌 행사. 끝난 뒤 근처 골목 가게로 이어 가요."),
-    dict(key="ad-store", kind="store", title="신당 골목 · 오늘 19시까지 +1%p", sub="한산한 시간 가게 직접 가산",
+    dict(key="ad-store", kind="store", title="신당 골목 · 오늘 밤 +1%p", sub="사장님이 켠 가게 선택 가산",
          start=date(_Y, 1, 1), end=date(_Y + 1, 12, 31), store_id=9, tone="brand",
          body="이 가게가 한산한 시간에 직접 거는 페이백 가산이에요."),
     dict(key="ad-deal", kind="deal", title="시소 핫딜 · 음료·사이드 900시소부터", sub="모은 시소로 오늘만",
@@ -411,7 +411,7 @@ def banners(session: Session, now: datetime | None = None) -> list[dict]:
             st = session.get(Store, b["store_id"])
             if not st:
                 continue
-            b["title"] = f"{st.name} · 페이백 직접 가산"
+            b["title"] = f"{st.name} · 가게 선택 가산"
             b["sub"] = f"{st.alley} · 한산한 시간 {st.promo_from}~{st.promo_to}시"
         if b["start"] <= d <= b["end"]:
             live.append(b)

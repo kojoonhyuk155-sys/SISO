@@ -8,7 +8,7 @@
         {% endmacro %}
         {{ tile('골목 방문 전환율', '%.0f%%'|format(kpi.conversion.value * 100) if kpi.conversion.value is not none else '-', '목표 30%', kpi.conversion.value and kpi.conversion.value >= targets.conversion, kpi.conversion.num ~ '/' ~ kpi.conversion.den ~ '명') }}
         {{ tile('골목 체류(중앙값)', ('%.0f분'|format(kpi.dwell.value)) if kpi.dwell.value is not none else '-', '목표 60분', kpi.dwell.value and kpi.dwell.value >= targets.dwell_min, kpi.dwell.n ~ '건') }}
-        {{ tile('저수요 시간대 방문 비중', '%.0f%%'|format(kpi.low_share.value * 100) if kpi.low_share.value is not none else '-', 'S ≥ 0.6 점포 결제', false, kpi.low_share.num ~ '/' ~ kpi.low_share.den ~ '건') }}
+        {{ tile('한산 시간대 방문 비중', '%.0f%%'|format(kpi.low_share.value * 100) if kpi.low_share.value is not none else '-', 'S ≥ 0.6 점포 결제', false, kpi.low_share.num ~ '/' ~ kpi.low_share.den ~ '건') }}
         {{ tile('제휴점 야간 매출 변화', '+%.1f%%'|format(kpi.sales_change.value * 100) if kpi.sales_change.value else '-', '시드 기준선 대비 오늘', false, (kpi.sales_change.today|won) ~ '원') }}
         {{ tile("시소 사용률", '%.0f%%'|format(kpi.use_rate.value * 100) if kpi.use_rate.value is not none else '-', '목표 50%', kpi.use_rate.value and kpi.use_rate.value >= targets.use_rate, (kpi.use_rate.used|won) ~ '/' ~ (kpi.use_rate.issued|won)) }}
         {{ tile('제휴점 비용 대비 이익', ('%.1f배'|format(kpi.roi.value)) if kpi.roi.value is not none else '-', '목표 1.5배', kpi.roi.value and kpi.roi.value >= targets.roi, '신규 고객 ' ~ (('%.0f%%'|format(kpi.roi.new_share * 100)) if kpi.roi.new_share is not none else '-')) }}
@@ -51,7 +51,7 @@
       {% for s in settle %}<tr><td>{{ s.store.name }}</td><td class="num">{{ s.sales|won }}</td><td class="num">{{ s.burden|won }}</td><td class="num">{{ s.redeemed|won }}</td><td class="num">{{ s.fee|won }}</td><td class="num {{ 'plus' if s.net > 0 else 'minus' if s.net < 0 }}">{{ s.net|won }}</td></tr>{% endfor %}
       <tr class="total"><td>합계</td><td class="num">{{ settle|sum(attribute='sales')|won }}</td><td class="num">{{ settle|sum(attribute='burden')|won }}</td><td class="num">{{ settle|sum(attribute='redeemed')|won }}</td><td class="num">{{ settle|sum(attribute='fee')|won }}</td><td class="num">{{ settle|sum(attribute='net')|won }}</td></tr>
     </table>
-    <div class="muted" style="margin-top:6px">점포 부담분(기본·행동·직접 가산)은 정산 계정에 쌓고, 다른 점포에서 받은 시소로 결제된 금액은 월 1회 보전해요. 차액 = 보전 − 부담 − 수수료.</div>
+    <div class="muted" style="margin-top:6px">가게 부담분(기본 2%·가게 선택·크루)은 정산 계정에 쌓고, 다른 점포에서 받은 시소로 결제된 금액은 월 1회 보전해요. 차액 = 보전 − 부담 − 수수료.</div>
 </div>
 <div class="cols">
   <div class="card">

@@ -14,9 +14,9 @@ from app.models import Checkin, CongestionLog, Ledger, Receipt, Store
 
 # 재원(누가 내는가): 기획안 4-4
 FUNDERS = {
-    "store": "점포(기본·행동·직접 가산)",
-    "public": "공공·스폰서(저수요 가산)",
-    "event": "행사 주최·자치구(애프터·2곳 보너스·관람 적립)",
+    "store": "가게(기본 2%·가게 선택·크루)",
+    "public": "공공(기본 2%·한산 가산)",
+    "event": "행사 예산(관람 후 가산·2곳 보너스·관람 적립)",
     "spot": "관광지·자치구(명소 적립)",
 }
 
@@ -30,15 +30,24 @@ def split_receipt(r: Receipt) -> dict[str, int]:
     if r.status not in ("approved", "refunded") or r.siso <= 0:
         return {k: 0 for k in FUNDERS}
     b = json.loads(r.breakdown_json or "{}")
-    if r.base_only_reason:
-        return dict(store=r.siso, public=0, event=r.multi_bonus, spot=0)
+    base = b.get("base_bp", 0)
+    store_base = min(pb.STORE_BASE_BP, base)
+    if r.base_only_reason and "한도" not in r.base_only_reason:  # 예산·점포 상한: 기본만 지급
+        pub = max(0, r.siso - pb.siso_for(r.amount, store_base))
+        return dict(store=r.siso - pub, public=pub, event=r.multi_bonus, spot=0)
     total_bp = max(1, b.get("total_bp", 1))
-    parts = dict(store=b.get("base_bp", 0) + b.get("action_bp", 0) + b.get("promo_bp", 0),
-                 public=b.get("low_demand_bp", 0), event=b.get("after_bp", 0))
+    after = b.get("after_bp", 0)
+    linked = b.get("linked", False)
+    parts = dict(store=store_base + b.get("action_bp", 0) + b.get("promo_bp", 0),
+                 public=base - store_base + b.get("low_demand_bp", 0) + (0 if linked else after),
+                 event=after if linked else 0)
     raw = sum(parts.values()) or 1
     scale = min(1.0, total_bp / raw)  # 상한에 걸리면 비율대로 줄인다
     out = {k: int(r.amount * v * scale // 10_000) for k, v in parts.items()}
-    out["store"] += r.siso - sum(out.values())
+    if r.public_siso is not None and r.siso < sum(out.values()):  # 1인 월 한도로 공공분이 줄어든 경우
+        out["public"], out["event"] = min(out["public"], r.public_siso), 0
+    out["store"] = 0
+    out["store"] = r.siso - sum(out.values())
     out["event"] += r.multi_bonus
     out["spot"] = 0
     return out

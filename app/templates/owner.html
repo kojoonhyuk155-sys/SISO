@@ -31,7 +31,7 @@
     <span class="heading-meta">{{ icon("wallet", 17) }} 지금 페이백률</span>
     <b>{{ now_rate.total_bp|pct }}</b>
     <div class="tier-line">{{ rate_badge(rate_tier(now_rate.total_bp, current.is_franchise, now_rate.after_bp), bar=true, example=false) }}</div>
-    <small>예약·크루·애프터까지 받으면 최대 {{ best.total_bp|pct }}</small>
+    <small>크루·관람 후 가산까지 받으면 최대 {{ best.total_bp|pct }}</small>
   </div>
   <div class="kpi">
     <span class="heading-meta">{{ icon("map", 17) }} 이 지역 수요</span>
@@ -50,13 +50,13 @@
     <small>비용 대비 이익 {{ '%.1f'|format(month.roi) ~ '배' if month.roi else '-' }} · 목표 {{ pb.ROI_TARGET }}배</small>
     <details class="kpi-calc"><summary>계산 보기</summary>
       <div>시소 결제 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
-      <div>이 가게 지급 부담(기본·행동·직접 가산) <b>−{{ month.burden|won }}</b></div>
+      <div>이 가게 지급 부담(기본 2%·가게 선택·크루) <b>−{{ month.burden|won }}</b></div>
       <div>SISO 수수료 {{ month.plan.fee_bp|pct }}{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
       <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산</div>
     </details>
   </div>
 </div>
-{% if sc.full %}<div class="alert bad">좌석이 다 찼다고 입력돼 있어 저수요 가산이 멈췄어요. 빈자리가 생기면 아래 '예약·좌석'에서 바꿔 주세요.</div>{% endif %}
+{% if sc.full %}<div class="alert bad">좌석이 다 찼다고 입력돼 있어 한산 가산이 멈췄어요. 빈자리가 생기면 아래 '예약·좌석'에서 바꿔 주세요.</div>{% endif %}
 
 <!-- 1. 승인 대기 -->
 <section class="card own-sec" id="approve">
@@ -117,7 +117,7 @@
       <table class="own-tbl">{% for p in series.points if p.t.endswith(':00') or p.t.endswith(':30') %}<tr><td>{{ p.t }}</td><td class="num">{{ p.bp|pct }}</td><td class="muted">{{ p.level }}{{ ' · 행사 직후' if p.post }}</td></tr>{% endfor %}</table>
     </details>
     {% endif %}
-    <details class="own-more"><summary>저수요 점수 S 계산 보기</summary>
+    <details class="own-more"><summary>한산 점수 S 계산 보기</summary>
       <div class="muted">S = 0.5A + 0.3B + 0.2C = 0.5×{{ '%.2f'|format(sc.a) }} + 0.3×{{ '%.2f'|format(sc.b) }} + 0.2×{{ '%.2f'|format(sc.c) }}{{ ' → 만석이라 0' if sc.full }}</div>
       <ul class="muted" style="padding-left:18px;margin:6px 0 0">
         <li>A 매출 여유: {{ sc.a_reason }}</li><li>B 혼잡도: {{ sc.b_reason }} ({{ source }})</li><li>C 빈자리: {{ sc.c_reason }}</li>
@@ -139,7 +139,7 @@
     <a class="muted" href="#nmap" style="display:inline-block;margin-top:8px">아래 '우리 동네 수요' 지도에서 보기 ›</a>
     {% if rank %}
     <details class="own-more"><summary>우리 상권 {{ rank.name }} · {{ rank.n }}곳 중 {{ rank.rank }}위</summary>
-      <div class="muted">점포당 분기 야간 매출 {{ (rank.per_q / 10000)|round|int|won }}만 원 (낮을수록 저수요 가산이 커요)</div>
+      <div class="muted">점포당 분기 야간 매출 {{ (rank.per_q / 10000)|round|int|won }}만 원 (낮을수록 한산 가산이 커요)</div>
       <table class="own-tbl">{% for r in rank.neighbors %}<tr style="{{ 'font-weight:800' if r.name == rank.name }}"><td>{{ r.name }}</td><td class="num">{{ (r.per_q / 10000)|round|int|won }}만</td></tr>{% endfor %}</table>
     </details>
     {% endif %}
@@ -178,7 +178,7 @@
         <div><label for="res">오늘 예약 건수</label>
           <input name="reservations" id="res" inputmode="numeric" placeholder="비우면 빈자리 값" value="{{ current.reservations if current.reservations is not none else '' }}"></div>
       </div>
-      <div class="muted" style="margin-top:4px">빈자리 '없음'이거나 예약이 좌석 이상이면 만석으로 보고 저수요 가산이 멈춰요.</div>
+      <div class="muted" style="margin-top:4px">빈자리 '없음'이거나 예약이 좌석 이상이면 만석으로 보고 한산 가산이 멈춰요.</div>
       <label>크루 가산 <span class="muted">{{ pb.CREW_MIN }}인 이상 방문 +{{ pb.ACTION_BP|pct }}p · 가게 부담</span></label>
       <div class="opt-row">
         <input type="hidden" name="opt_reservation" value="{{ 'true' if current.opt_reservation else '' }}">
@@ -204,8 +204,8 @@
     <table class="own-tbl">
       <tr><td>지급한 시소(전체)</td><td class="num">{{ month.issued|won }}</td></tr>
       <tr><td class="sub">점포 부담분 (기본·행동·직접)</td><td class="num">{{ month.split.store|won }}</td></tr>
-      <tr><td class="sub">공공·스폰서 (저수요 가산)</td><td class="num">{{ month.split.public|won }}</td></tr>
-      <tr><td class="sub">행사 주최·자치구 (애프터·보너스)</td><td class="num">{{ month.split.event|won }}</td></tr>
+      <tr><td class="sub">공공 (기본 2%·한산 가산)</td><td class="num">{{ month.split.public|won }}</td></tr>
+      <tr><td class="sub">행사 예산 (관람 후 가산·보너스)</td><td class="num">{{ month.split.event|won }}</td></tr>
       <tr><td>SISO 수수료 {{ month.plan.fee_bp|pct }} · {{ month.plan.name }}{{ ' (시범 4주 면제)' if month.fee_waived }}</td><td class="num">{{ month.fee|won }}</td></tr>
       <tr><td>시소 결제 보전 예정</td><td class="num plus">+{{ month.redeemed|won }}</td></tr>
       <tr class="total"><td>월 정산 차액</td><td class="num">{{ month.net|won }}</td></tr>
@@ -213,7 +213,7 @@
     <div style="margin-top:12px"><div class="row muted"><span>월 가산 상한 사용</span><span>{{ month.cap_used|won }} / {{ month.cap|won }}시소</span></div>
       <div class="bar"><i style="width:{{ [100, month.cap_used / month.cap * 100]|min if month.cap else 0 }}%;background:var(--brand)"></i></div></div>
     <details class="own-more"><summary>계산 방법</summary>
-      <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 값이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
+      <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 {{ (pb.VARIABLE_COST_RATE * 100)|round|int }}%)) ÷ 점포 부담(기본 2%·가게 선택·크루 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 값이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
     </details>
   </section>
   <!-- 4-0. 시소 핫딜(12/18 v7) -->
