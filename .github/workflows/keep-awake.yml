@@ -1,0 +1,27 @@
+# 투표 시간(2026-12-19 KST 07:00~10:00)에 무료 Render 서버가 잠들지 않게 10분마다 깨운다.
+# GitHub 예약 실행은 몇 분 늦을 수 있어서, 노트북의 '시연URL_깨우기.bat'도 함께 돌린다.
+name: keep-awake
+
+on:
+  schedule:
+    # UTC 기준. 12/18 21:30 ~ 12/19 01:30 UTC = 12/19 06:30 ~ 10:30 KST
+    - cron: "30-59/10 21 18 12 *"
+    - cron: "*/10 22-23 18 12 *"
+    - cron: "*/10 0 19 12 *"
+    - cron: "0-30/10 1 19 12 *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: healthz 열기
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code} %{time_total}s" --max-time 90 https://siso-demo.onrender.com/healthz) && echo "$code" && case "$code" in 200*) exit 0;; esac
+            sleep 20
+          done
+          exit 1

@@ -40,13 +40,17 @@
 </div>
 
 <div class="card">
-  <h2>S = 0.5A + 0.3B + 0.2C = {{ '%.2f'|format(scores.s) }}</h2>
+  <h2>왜 이 페이백률인가요?</h2>
+  <p class="muted" style="margin:0 0 6px">매출이 적은 골목일수록, 덜 붐빌수록, 빈자리가 많을수록 저수요 가산이 커져요. 저수요 점수 {{ '%.2f'|format(scores.s) }} (0~1)</p>
+  <details><summary class="muted">계산 보기</summary>
+  <div class="muted" style="margin:6px 0">S = 0.5A + 0.3B + 0.2C = {{ '%.2f'|format(scores.s) }}</div>
   <table class="score-tbl">
     <tr><th>요소</th><th class="num">값</th><th>근거</th></tr>
     <tr><td>A 매출 여유</td><td class="num">{{ '%.2f'|format(scores.a) }}</td><td class="muted">{{ scores.a_reason }}</td></tr>
     <tr><td>B 혼잡도</td><td class="num">{{ '%.2f'|format(scores.b) }}</td><td class="muted">{{ scores.b_reason }} ({{ source }})</td></tr>
     <tr><td>C 빈자리</td><td class="num">{{ '%.2f'|format(scores.c) }}</td><td class="muted">{{ scores.c_reason }}</td></tr>
   </table>
+  </details>
 </div>
 
 <form class="card" action="/store/{{ store.id }}/reserve" method="post" id="reserve">

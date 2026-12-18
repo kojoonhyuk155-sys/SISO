@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
@@ -16,10 +16,50 @@
     .side a.main { background: #FFA733; color: #11182B; }
     .phone { --h: min(844px, calc(100vh - 48px)); height: var(--h); width: calc(var(--h) * 390 / 844); border-radius: 44px; padding: 12px; background: #05070D; box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 0 2px #2A3147; flex: none; }
     .phone iframe { width: 100%; height: 100%; border: 0; border-radius: 34px; background: #F5F7FB; display: block; }
+    .side.pub { max-width: 440px; max-height: calc(100vh - 48px); overflow: auto; }
+    .side.pub h1 { font-size: 30px; }
+    .side.pub .lead { font-size: 15px; color: #E3E8F6; }
+    .side.pub .howto { display: block; margin: 0 0 16px; padding-left: 20px; color: #C9D1E8; font-size: 14px; line-height: 1.7; }
+    .side.pub .howto b, .side.pub .why b { color: #fff; }
+    .side.pub .row { margin-bottom: 18px; }
+    .side.pub .why { background: rgba(255,255,255,.07); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+    .side.pub .why h2 { font-size: 16px; margin: 0 0 6px; color: #FFA733; }
+    .side.pub .why p { margin: 0 0 8px; }
+    .side.pub .why ul { margin: 0 0 8px; padding-left: 18px; color: #C9D1E8; font-size: 13.5px; line-height: 1.65; }
+    .side.pub small { color: #9AA6C6; font-size: 12px; }
     @media (max-width: 899px) { .side { display: none; } }
   </style>
 </head>
 <body>
+  {% if public_demo() %}
+  <div class="side pub">
+    <h1>SISO 시소</h1>
+    <p class="lead">행사가 끝난 뒤 한산한 골목 가게로 발길을 잇고, 받은 페이백(시소)으로 서울 교통까지. 로그인 없이 오른쪽 휴대폰에서 바로 써 보세요.</p>
+    <ol class="howto">
+      <li><b>샘플 행사로 관람 인증</b> → 행사당 1회 +500시소</li>
+      <li><b>근처 가게</b>에서 지금 페이백률이 높은 곳 보기</li>
+      <li><b>시소 페이</b>로 결제 → '카운터에서 결제해 보기'</li>
+    </ol>
+    <div class="row">
+      <a class="main" href="#" data-go="/verify?code=EVENT_01">샘플 인증부터</a>
+      <a href="/owner?store=1" target="_blank" rel="noopener">사장님 화면</a>
+      <a href="/counter?store=1" target="_blank" rel="noopener">카운터</a>
+      <a href="/ops?tab=perf" target="_blank" rel="noopener">운영·성과</a>
+    </div>
+    {% set w = why_numbers() %}
+    <div class="why">
+      <h2>왜 SISO인가</h2>
+      {% if w %}<p>DDP 주변 {{ w.n }}개 상권 외식 야간 매출 <b>{{ '{:,}'.format(w.total_eok) }}억</b> 중 <b>상위 3곳이 {{ w.top3 }}%</b>, 하위 12곳은 {{ w.bottom12 }}%뿐이에요. <small>(서울 열린데이터광장 상권분석서비스 추정매출, 2025년)</small></p>{% endif %}
+      <ul>
+        <li>고정 할인과 달리 <b>한산한 곳·시간일수록 높은 페이백</b>(15분마다 계산)</li>
+        <li><b>행사 뒤 2시간</b> 근처 골목 +2%p로 인파를 나눠요</li>
+        <li>받은 시소로 <b>따릉이·지하철·버스 귀가</b>까지</li>
+      </ul>
+      <p><small>기존 할인을 대신하지 않고 보완해요 · 결제는 모두 시연용 모의 결제</small></p>
+    </div>
+    <div class="row"><a href="#" id="reload">처음 화면으로</a><a href="#" id="wide">넓은 화면으로 보기</a></div>
+  </div>
+  {% else %}
   <div class="side">
     <h1>SISO 고객용 앱</h1>
     <p>노트북에서는 휴대폰 화면 크기로 보여 줘요. 실제 휴대폰에서는 같은 주소가 바로 앱 화면으로 열려요.</p>
@@ -28,10 +68,12 @@
       <a href="#" id="wide">넓은 화면으로 보기</a>
     </div>
   </div>
+  {% endif %}
   <div class="phone"><iframe id="app" src="{{ u }}" title="SISO 고객용 앱" allow="camera; geolocation; clipboard-write"></iframe></div>
   <script>
     var f = document.getElementById('app');
     document.getElementById('reload').onclick = function (e) { e.preventDefault(); f.src = '/customer'; };
+    document.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); f.src = a.getAttribute('data-go'); }; });
     document.getElementById('wide').onclick = function (e) {
       e.preventDefault();
       try { sessionStorage.setItem('siso_web', '1'); } catch (err) { /* 무시 */ }

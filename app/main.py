@@ -56,6 +56,13 @@ async def lifespan(_app: FastAPI):
             seed(s)
         except IntegrityError:  # 서버 두 개(8000·8443)가 같은 DB를 동시에 처음 만들 때: 먼저 넣은 쪽을 쓴다
             s.rollback()
+        if public.on():
+            try:
+                public.seed_sample(s)
+            except IntegrityError:
+                s.rollback()
+    if public.on() and not os.getenv("SISO_NO_WARMER"):
+        public.start_warmer()
     yield
 
 
@@ -128,6 +135,7 @@ def sample_count(request: Request) -> int:
 
 templates.env.globals["sample_count"] = sample_count
 templates.env.globals["public_demo"] = public.on
+templates.env.globals["why_numbers"] = public.why_numbers
 
 
 # ── 휴대폰 홈 화면에 앱처럼 추가(PWA) ─────────────────────────

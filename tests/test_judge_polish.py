@@ -1,0 +1,92 @@
+"""공개 시연 다듬기: 영수증 '사장님 화면에서 승인해 보기', 예시 데이터 자동, 왜 SISO인가·비교, PC 왼쪽 패널,
+OCR 안내, 공개용 가게 이름, 계산식 접기, 운영 제목. 노트북 시연(PUBLIC_DEMO 없음)은 그대로인지도 본다."""
+import pytest
+from sqlalchemy.pool import StaticPool
+from sqlmodel import Session, SQLModel, create_engine, select
+
+from app import public, sample
+from app.models import Receipt, Store, User
+from app.seed import PUBLIC_NAMES, STORES, seed
+from tests.test_pamphlet_qr import client  # noqa: F401
+
+
+@pytest.fixture
+def pub(monkeypatch):
+    monkeypatch.setenv("PUBLIC_DEMO", "1")
+
+
+def _receipt(client):  # noqa: F811
+    client.get("/customer")
+    r = client.post("/receipt/submit", data={"store_id": "9", "amount": "40000", "approval_no": "99990001",
+                                              "paid_at": "2026-12-18T20:00", "crew_size": "1"}, follow_redirects=False)
+    return r.headers["location"]
+
+
+def test_why_numbers_match_plan():
+    w = public.why_numbers()
+    assert w == dict(n=23, total_eok=3063, top3=60.4, bottom12=6.3)
+
+
+def test_receipt_pending_owner_button_only_public(client, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    url = _receipt(client)
+    assert "사장님 화면에서 승인해 보기" not in client.get(url).text
+    monkeypatch.setenv("PUBLIC_DEMO", "1")
+    page = client.get(url).text
+    assert "사장님 화면에서 승인해 보기" in page and 'href="/owner?store=9"' in page
+    assert "/api/receipt/" in page  # 승인되면 저절로 바뀌는 폴링
+
+
+def test_receipt_photo_notice(client, pub):  # noqa: F811
+    assert "실서비스는 영수증 OCR 연동 예정" in client.get("/receipt").text
+
+
+def test_receipt_confirm_checks_off_by_default(client, pub):  # noqa: F811
+    client.get("/customer")
+    page = client.post("/receipt/ocr", data={"store_id": "9"}).text
+    assert 'id="r1" >' in page or 'id="r1">' in page
+    assert 'id="r3" >' in page or 'id="r3">' in page
+
+
+def test_why_siso_on_guide_ops_and_pc_panel(client, pub):  # noqa: F811
+    for url in ("/", "/ops?tab=perf"):
+        page = client.get(url).text
+        assert "왜 SISO인가" in page and "3,063억" in page and "60.4%" in page and "6.3%" in page
+        assert "보완" in page and "OA-15572" in page
+    pc = client.get("/phone?u=/customer").text
+    assert "왜 SISO인가" in pc and "/owner?store=1" in pc and "/counter?store=1" in pc and "/ops?tab=perf" in pc
+    assert "(보기 전용)" in client.get("/ops").text.split("</title>")[0]
+
+
+def test_local_mode_unchanged(client, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    assert "왜 SISO인가" not in client.get("/phone?u=/customer").text
+    assert "(노트북 전용)" in client.get("/ops").text.split("</title>")[0]
+    with Session(client.engine) as s:
+        assert s.exec(select(Store).where(Store.name == "시장국수 4")).one()
+
+
+def test_store_formula_folded(client, pub):  # noqa: F811
+    page = client.get("/store/9").text
+    i = page.index("<details>")
+    assert "왜 이 페이백률인가요?" in page and page.index("S = 0.5A") > i
+
+
+def _fresh_engine():
+    e = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    SQLModel.metadata.create_all(e)
+    return e
+
+
+def test_public_names_and_sample_seed(pub):
+    e = _fresh_engine()
+    with Session(e) as s:
+        seed(s)
+        names = [x.name for x in s.exec(select(Store)).all()]
+        assert names == [PUBLIC_NAMES[row[0]] for row in STORES]
+        assert not any(n[-1].isdigit() for n in names) and len(set(names)) == len(names)
+        n = public.seed_sample(s)
+        assert n > 0 and sample.count(s) == n
+        assert s.exec(select(Receipt)).first() is not None
+        assert public.seed_sample(s) == 0  # 두 번 넣지 않는다
+        assert s.exec(select(User).where(User.token.startswith("sample-"))).first()

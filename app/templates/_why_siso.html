@@ -1,0 +1,35 @@
+{# 공개 시연: '왜 SISO인가' 근거 수치 + 고정 할인과 비교. demo_home·ops·phone(PC 왼쪽)에서 함께 쓴다. #}
+{% set w = why_numbers() %}
+<section class="why-siso">
+  <h2>왜 SISO인가</h2>
+  {% if w %}
+  <div class="why-stats">
+    <div><b>{{ '{:,}'.format(w.total_eok) }}억</b><span>DDP 주변 {{ w.n }}개 상권 외식 야간 매출(연)</span></div>
+    <div><b>{{ w.top3 }}%</b><span>상위 3곳에 몰림</span></div>
+    <div><b>{{ w.bottom12 }}%</b><span>하위 12곳이 나눠 가짐</span></div>
+  </div>
+  <p class="why-src">행사 인파는 큰길 몇 곳에만 몰리고 골목은 비어요. 출처: 서울 열린데이터광장 상권분석서비스 추정매출·점포·영역(OA-15572·15577·15560), 2025년 1~4분기, 17~24시 외식 10업종으로 계산.</p>
+  {% endif %}
+  <table class="why-cmp">
+    <thead><tr><th></th><th>고정 할인<br><small>(야간 상품권·지역화폐 등)</small></th><th>SISO</th></tr></thead>
+    <tbody>
+      <tr><th>혜택</th><td>정해진 곳에서 같은 할인율</td><td><b>한산한 골목·시간대일수록 높게</b>, 15분마다 다시 계산</td></tr>
+      <tr><th>행사 뒤</th><td>—</td><td><b>관람 인증 후 2시간 근처 골목 +2%p</b>로 인파를 나눠요</td></tr>
+      <tr><th>쓰는 곳</th><td>가맹점 결제</td><td>제휴 가게 + <b>따릉이·지하철·버스 등 귀가 교통</b></td></tr>
+    </tbody>
+  </table>
+  <p class="why-src">SISO는 기존 할인을 대신하지 않고, 수요가 적은 곳으로 발길을 돌리는 부분을 보완해요.</p>
+</section>
+<style>
+.why-siso{border:1px solid var(--line,#e3e7ef);border-radius:16px;padding:16px;background:var(--card,#fff);margin-top:12px}
+.why-siso h2{margin:0 0 10px;font-size:18px}
+.why-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.why-stats div{background:#f6f7fb;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px}
+.why-stats b{font-size:22px;color:#1E2A4A}
+.why-stats span{font-size:12px;color:var(--muted,#667085);line-height:1.35}
+.why-src{font-size:12px;color:var(--muted,#667085);margin:8px 0 0;line-height:1.45}
+.why-cmp{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.why-cmp th,.why-cmp td{border-top:1px solid var(--line,#e3e7ef);padding:7px 6px;text-align:left;vertical-align:top}
+.why-cmp thead th{border-top:0;font-size:12px;color:var(--muted,#667085)}
+.why-cmp tbody th{white-space:nowrap;color:var(--muted,#667085);font-weight:600}
+</style>

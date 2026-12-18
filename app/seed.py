@@ -9,6 +9,7 @@ from pathlib import Path
 from sqlmodel import Session, SQLModel, select
 
 from app.models import Event, Setting, Store, User
+from app.public import on as public_on
 
 EVENT = dict(
     name="서울라이트 DDP",
@@ -70,6 +71,15 @@ STORES = [
     ("흥인 야식 15", "동대문", "음식점", 37.5710, 127.0093, 24, False, "low", True, True, False, 3, "많음"),
 ]
 
+# 공개 시연용 이름: 번호 없이 자연스럽게. 모두 지어낸 가상 상호(실제 가게와 무관).
+PUBLIC_NAMES = {
+    "골목포차 1": "을지 골목포차", "을지 호프 2": "을지 노가리호프", "시장전집 3": "광장 빈대떡집",
+    "시장국수 4": "광장 잔치국수", "종로 야식 5": "종로 심야식당", "종로 막걸리 6": "종로 막걸리집",
+    "창신 골목카페 7": "창신 언덕카페", "창신 포차 8": "창신 실내포차", "신당 곱창 9": "신당 연탄곱창",
+    "신당 야장 10": "신당 야장포차", "황학 분식 11": "황학 떡볶이", "황학 와인바 12": "황학 와인바",
+    "광희 카페 13": "광희 별빛카페", "광희 골목주점 14": "광희 이자카야", "흥인 야식 15": "흥인 순댓국",
+}
+
 DEFAULT_SETTINGS = {
     "congestion_mock": "보통",
     "daily_budget": "300000",  # 하루 가산 예산(시소), 가안
@@ -112,6 +122,8 @@ def seed(session: Session) -> None:
     rng = random.Random(42)
     areas = load_areas()
     for (name, alley, cat, lat, lng, seats, fr, tier, o_res, o_crew, o_rev, res, vac) in STORES:
+        if public_on():
+            name = PUBLIC_NAMES.get(name, name)
         area = nearest_area(lat, lng, areas)
         if area:
             # 가장 가까운 상권의 2025년 점포당 분기 야간 매출(상권분석서비스 원자료로 계산)

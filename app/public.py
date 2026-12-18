@@ -41,6 +41,57 @@ def receipts_today(session: Session, user_id: int, now: datetime) -> int:
                                                      Receipt.created_at >= _today_start(now))).all())
 
 
+def why_numbers() -> dict | None:
+    """'왜 SISO인가' 근거: DDP 주변 23개 상권 2025년 외식 야간(17~24시) 추정매출 쏠림.
+    data/derived/area_scores_2025.csv(서울시 상권분석서비스 OA-15572·15577·15560으로 계산)에서 읽는다."""
+    import csv
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "data" / "derived" / "area_scores_2025.csv"
+    try:
+        with p.open(encoding="utf-8") as f:
+            sales = sorted((int(float(r["night_sales_2025"])) for r in csv.DictReader(f)), reverse=True)
+    except (OSError, KeyError, ValueError):
+        return None
+    total = sum(sales)
+    if not total or len(sales) < 15:
+        return None
+    return dict(n=len(sales), total_eok=round(total / 1e8), top3=round(100 * sum(sales[:3]) / total, 1),
+                bottom12=round(100 * sum(sales[-12:]) / total, 1))
+
+
+WARM_EVERY = 120  # 초. 혼잡도 캐시(300초)보다 짧게
+
+
+def _warm_once() -> None:
+    from app.providers import citydata, seoul
+    from app.providers.places import places
+    for job in (lambda: citydata.get_congestion("보통"), seoul.bikes.get, seoul.subway.get, seoul.events.get, places.get):
+        try:
+            job()
+        except Exception:  # 실시간 API가 안 돼도 화면은 모의·저장값으로 그린다
+            pass
+
+
+def start_warmer() -> None:
+    """공개 시연: 실시간 데이터를 백그라운드에서 미리 받아 두어, 손님 화면이 외부 API 응답을 기다리지 않게 한다."""
+    import threading
+    import time as _t
+
+    def loop():
+        while True:
+            _warm_once()
+            _t.sleep(WARM_EVERY)
+    threading.Thread(target=loop, name="siso-warmer", daemon=True).start()
+
+
+def seed_sample(session: Session) -> int:
+    """공개 시연: 예시 데이터(하루치, '예시 데이터' 표시)가 없으면 넣어 운영 성과·정산이 비어 보이지 않게 한다."""
+    from app import sample
+    if sample.count(session):
+        return 0
+    return sample.seed(session)
+
+
 def restart_visitor(session: Session, user) -> int:
     """이 방문자의 체험 기록만 지운다(다른 사람 데이터는 그대로). 지운 줄 수를 돌려준다."""
     n = 0
