@@ -1,20 +1,92 @@
-# SISO 본선 MVP
+# SISO 시소 · 서울 밤 골목 페이백
 
-2026 서울 야간경제 활성화 해커톤 본선 시연용 웹앱이다. 행사 관람 인증부터 저수요 골목 선택, 영수증 인증, 시소 적립·사용까지 한 동선으로 보여 준다.
-FastAPI, Jinja2, 순수 JS, SQLite로 만들었다. 페이백률은 모두 기획안 가안이다.
+2026 서울 야간경제 활성화 해커톤 본선 · 팀 **Syncore**
 
-## 공개 시연 URL(Render)
+행사가 끝난 뒤 사람들을 한산한 골목 가게로 보내고, 결제 페이백(시소)을 서울 교통까지 이어 쓰게 하는 웹앱입니다.
 
-- `render.yaml`(Blueprint)로 무료 웹 서비스 하나를 만든다. 브랜치 `feature/public-demo`, 환경변수 `PUBLIC_DEMO=1`.
-- 키(`TMAP_APP_KEY`, `SEOUL_API_KEY`, `SEOUL_SUBWAY_API_KEY`)는 Render 화면에서만 넣는다. 없어도 모의 값으로 돌아간다.
-- 공개 모드: 첫 화면은 시연 안내(3분 체험), 로그인 없음, 운영 화면은 읽기 전용, 결제는 모두 모의, 방문자별 '내 체험 처음부터'.
-- 무료 플랜은 15분 쓰지 않으면 잠들고(첫 접속 약 1분), 다시 시작하면 DB가 시드 상태로 새로 만들어진다.
-- 상태 확인: `/healthz`
-- 데이터 출처: 서울 열린데이터광장 상권분석서비스(OA-15572·15577·15560)·야경명소(OA-22579)·문화행사(OA-15486) 파생 자료만 저장소에 있다(`data/raw/SOURCES.md`). 생활인구 원자료는 올리지 않는다.
+## 시연 URL
 
-## PyCharm에서 실행
+**https://siso-demo.onrender.com** (로그인 없음)
 
-1. PyCharm에서 **File → Open**으로 `C:\Users\kojoo\Desktop\SISO_MVP` 폴더를 연다.
+- 무료 서버라 한동안 아무도 쓰지 않았다면 첫 접속이 30초~1분쯤 걸려요.
+- PC로 열면 고객 앱이 휴대폰 화면 틀 안에 보여요. 휴대폰으로 열면 바로 앱 화면이에요.
+- 데모 영상: (추후 링크)
+
+### 3분 체험
+
+1. 첫 화면에서 **샘플 행사로 인증해 보기** → 관람 인증, 행사당 1회 +500시소 적립
+2. **근처 가게**: 지금 페이백률이 높은 한산한 골목 가게를 지도에서 보기
+3. **시소 페이** → 결제 코드 → **카운터에서 결제해 보기** → 카운터에서 승인(혼자서 결제 끝까지)
+4. **월렛**: 적립·사용 내역, 서울 교통(따릉이·지하철·버스·서울택시) 결제
+5. 다시 해 보려면 **내 체험 처음부터**(내 기록만 지워요)
+
+팜플렛 관람 QR이 없으면 인증 탭에 행사 ID `EVENT_01`, `EVENT_02`, `EVENT_03`을 직접 입력하면 돼요.
+
+> 모든 결제는 **시연용 모의 결제**로, 실제 돈이 오가지 않아요. 페이백률·적립 금액·상한 등 수치는 모두 기획안의 **가안**이고, 가게·상호·좌표는 시연용 가상 값이에요.
+
+## 화면 구성
+
+| 화면 | 주소 | 하는 일 |
+|---|---|---|
+| 고객 앱 | `/customer` | 관람 QR 인증, 페이백률 지도, 영수증 인증, 시소 페이, 월렛·교통, 야경명소 적립 |
+| 사장님 | `/owner` | 시간대별 페이백률, 수요 지도, 영수증 승인, 성과·정산 |
+| 카운터 | `/counter` | 테이블 주문, 시소 페이 바코드·QR 결제(모의), 예약·웨이팅 |
+| 운영 보조 | `/ops` | 재원별 지급, 점포 정산, 규칙(가안)·부정 방지, 점포 점수 (공개 시연에서는 읽기 전용) |
+
+## 기술 스택
+
+- 서버: Python, FastAPI, Jinja2, SQLModel(SQLite)
+- 화면: 순수 HTML·CSS·JS, TMAP 지도(키가 없으면 Leaflet), html5-qrcode(카메라 QR·바코드)
+- 앱: 안드로이드 WebView 앱(고객·사장님·카운터)
+- 배포: Render 무료 웹 서비스(`render.yaml`), 공개 시연 모드 `PUBLIC_DEMO=1`
+
+## 실행 방법
+
+### 로컬
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt        # Windows: .venv\Scripts\pip install -r requirements.txt
+.venv/bin/python -m uvicorn app.main:app --port 8000
+```
+
+http://localhost:8000 을 열어요. 처음 켤 때 시드 데이터(가상 가게·행사)가 자동으로 만들어져요. 키는 `.env.example`을 `.env`로 복사해 넣고, 없으면 모의 값으로 동작해요. 테스트는 `python -m pytest -q`.
+Windows 노트북 시연은 `SISO_시연_시작.bat`(http 8000·https 8443, 휴대폰 접속 주소 안내)을 써요.
+
+### Render
+
+1. Render → New → Blueprint → 이 저장소, 브랜치 선택(`render.yaml` 사용)
+2. 환경변수 `TMAP_APP_KEY`, `SEOUL_API_KEY`, `SEOUL_SUBWAY_API_KEY` 입력(선택)
+3. 배포. 상태 확인은 `/healthz`
+- 무료 플랜은 디스크가 남지 않아, 다시 시작하면 DB가 시드 상태로 새로 만들어져요.
+
+## 데이터 출처
+
+서울 열린데이터광장(https://data.seoul.go.kr). 자세한 내용은 `data/raw/SOURCES.md`.
+
+| 데이터 | ID | 기간·범위 | 쓰는 곳 |
+|---|---|---|---|
+| 서울시 상권분석서비스(추정매출-상권) | OA-15572 | 2024·2025년 1~4분기 | 상권 야간 매출 점수(파생 자료) |
+| 서울시 상권분석서비스(점포-상권) | OA-15577 | 2025년 1~4분기 | 유사업종 점포 수(파생 자료) |
+| 서울시 상권분석서비스(영역-상권) | OA-15560 | 상권 경계·중심점 | 상권 지도(파생 자료) |
+| 서울시 야경명소 정보 | OA-22579 | 51곳 | 야경명소 적립 |
+| 서울시 문화행사 정보 | OA-15486 | DDP 개최 행사 | 행사 목록 |
+| 서울시 실시간 도시데이터·따릉이·지하철 도착 | OA-21285·OA-15493·OA-12764 | 실시간 API | 혼잡도·귀가 안내(키 있을 때) |
+
+- 원자료는 저장소에 넣지 않았어요. `data/derived/`에는 위 공개 데이터로 계산한 파생 자료만 있어요.
+- [내국인] 서울 생활인구(OA-22784, 서울특별시·KT) 원자료는 분석에만 쓰고 재배포하지 않아요.
+
+## 사용한 오픈소스
+
+- html5-qrcode 2.3.8 — Apache License 2.0 (`app/static/vendor/html5-qrcode-LICENSE.txt`)
+- Pretendard 글꼴 — SIL Open Font License 1.1 (`app/static/fonts/Pretendard-LICENSE.txt`)
+- FastAPI, Uvicorn, SQLModel, Jinja2 등 Python 패키지 (`requirements.txt`)
+
+---
+
+## (팀 내부) Windows 노트북에서 실행
+
+1. PyCharm에서 **File → Open**으로 저장소 폴더를 연다.
 2. 인터프리터는 `.venv\Scripts\python.exe`(Python 3.12)를 쓴다. 자동으로 잡히지 않으면 **Settings → Project → Python Interpreter → Add Interpreter → Existing**에서 이 파일을 고른다.
 3. 오른쪽 위 실행 구성에서 **SISO**를 고르고 ▶를 누른다. `uvicorn app.main:app --reload --host 0.0.0.0 --port 8000`이 실행된다.
 4. 브라우저에서 http://localhost:8000 을 연다.
@@ -29,7 +101,7 @@ FastAPI, Jinja2, 순수 JS, SQLite로 만들었다. 페이백률은 모두 기�
 가상환경을 새로 만들 때는 아래처럼 한다.
 
 ```powershell
-& "C:\Users\kojoo\AppData\Local\Programs\Python\Python312\python.exe" -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
