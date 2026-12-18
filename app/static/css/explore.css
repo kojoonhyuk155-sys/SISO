@@ -1,14 +1,17 @@
 .home-overview { display: grid; gap: 12px; margin-bottom: 14px; }
 .home-overview .card { margin: 0; }
-.home-event { display: grid; overflow: hidden; padding: 0; min-height: 196px; }
-.home-event-copy { display: flex; flex-direction: column; justify-content: center; padding: 20px; }
+/* 오늘의 행사 카드(12/18 v3): 검정 카드 위쪽에 관람지 사진, 사진 아래가 검정으로 이어지고 그 위에 글자·버튼 */
+.hero.home-event, .home-event { position: relative; isolation: isolate; display: block; overflow: hidden; padding: 0; min-height: 196px; background: #000; border-color: #000; }
+.home-event-copy { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: flex-end; padding: 132px 20px 20px; text-shadow: 0 1px 8px rgba(0,0,0,.55); }
+.home-event .hint-pop, .home-event .btn { text-shadow: none; }
 .home-event-label { display: flex; align-items: center; gap: 7px; font-weight: 600; }
 .home-event h2 { margin: 7px 0 5px; font-size: clamp(24px, 3.5vw, 32px); }
 .home-event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; }
 .home-event-actions .btn { width: auto; }
 .home-event-actions .heading-meta { color: #e0e5f2; }
-/* 관람지 사진: 휴대폰에서는 행사 카드 맨 위 띠로, 600px 이상에서는 오른쪽 칸으로(12/18 v2 다시 보이게) */
-.home-event-image { display: block; order: -1; width: 100%; height: 132px; object-fit: cover; object-position: center 62%; }
+/* 관람지 사진: 카드 맨 위에 깔고 아래쪽을 검정으로 흐리게(글자 칸 배경과 한 장으로 보이게) */
+.home-event-image { position: absolute; z-index: 0; top: 0; left: 0; display: block; width: 100%; height: 200px; object-fit: cover; object-position: center 60%;
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); mask-image: linear-gradient(to bottom, #000 40%, transparent 100%); }
 .home-overview .balance-card { order: -1; }
 .home-overview .balance-card .home-event-actions { margin-top: 0; }
 .home-progress { padding: 12px 16px; }
@@ -44,8 +47,10 @@
 .night-source { margin-top: 10px; }
 
 @media (min-width: 600px) {
-  .home-event { grid-template-columns: minmax(0, 1fr) 32%; }
-  .home-event-image { order: 0; height: 100%; min-height: 0; object-position: right; filter: grayscale(1) brightness(1.1); }
+  /* 넓은 화면: 사진은 오른쪽에서 왼쪽 검정으로 흐려지고, 글자는 왼쪽 검정 위 */
+  .home-event-copy { max-width: 62%; padding: 24px; }
+  .home-event-image { left: auto; right: 0; width: 64%; height: 100%; object-position: center;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%); mask-image: linear-gradient(to right, transparent 0, #000 45%); }
   .home-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) {
