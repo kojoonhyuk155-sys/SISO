@@ -64,8 +64,9 @@ def test_unknown_rejected(client, bad):
 
 def test_existing_ddp_code_unchanged(client):
     assert _checkin(client, "SISO-DDP-SEOULLIGHT", demo_location=True).json()["ok"]
-    # DDP 는 위치 검사를 그대로 한다
-    assert _checkin(client, "SISO-DDP-SEOULLIGHT", lat=37.50, lng=127.00).status_code == 400
+    # 12/18 v9: DDP 도 위치 확인 없이 QR만으로 인증
+    assert _checkin(client, "SISO-DDP-SEOULLIGHT", lat=37.50, lng=127.00).json()["ok"]
+    assert _checkin(client, "SISO-DDP-SEOULLIGHT").json()["ok"]
 
 
 @pytest.mark.parametrize("code", list(NAMES))

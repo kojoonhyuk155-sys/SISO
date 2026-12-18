@@ -75,7 +75,7 @@
       {% if demo_events %}
       <div style="margin-top:10px">
         <label>팜플렛 관람 QR</label>
-        <div class="muted" style="font-size:13px">규칙: 팜플렛 행사는 관람 인증 때 위치·시간 검사를 생략해요(낮이든 본선장이든 인증). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
+        <div class="muted" style="font-size:13px">규칙: 관람 인증은 행사장 QR만으로 해요(위치 확인 없음). 반경 1km 안에 제휴점이 없으면 가장 가까운 제휴점 5곳이 애프터 대상이에요.</div>
         {% for e in demo_events %}
         <div class="row" style="gap:8px;margin-top:6px;align-items:center">
           <b style="min-width:84px">{{ e.code }}</b><span style="flex:1">{{ e.name }} <span class="muted">· {{ e.venue }} · {{ '애프터 진행 중' if e.after else e.end|hm ~ ' 종료' }}</span></span>

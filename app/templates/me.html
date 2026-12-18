@@ -74,7 +74,7 @@
 <div class="card list" data-fold="5" data-fold-items=".item">
   <h2>관람 인증 <span class="muted" style="font-size:14px;font-weight:600">{{ act.checkins|length }}회</span></h2>
   {% for c in act.checkins %}
-  <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">{{ '행사장 위치' if c.demo_location else '위치 확인' }}</span></div>
+  <div class="item"><span>{{ c.at|mdhm }}</span><span class="muted">QR 인증</span></div>
   {% else %}<div class="muted">아직 없어요.</div>{% endfor %}
 </div>
 {% endblock %}

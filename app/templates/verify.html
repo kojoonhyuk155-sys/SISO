@@ -22,7 +22,8 @@
 </div>{% endif %}</div>
 
 <div class="card stack">
-  <h2>1. 행사 관람 QR 스캔</h2>
+  <h2>행사 관람 QR 스캔</h2>
+  <div class="muted">QR만 읽으면 돼요. 위치 확인은 하지 않아요.</div>
   <div class="muted">팜플렛 QR(야간경제 해커톤 박람회 · 서울한강 불꽃놀이 · 야간 경복궁 축제)을 찍어 주세요.</div>
   <div id="reader"></div>
   {{ scanner_preview() }}
@@ -34,14 +35,6 @@
   <button class="btn ghost" id="demoQr">행사 코드 입력</button>
   <div class="muted">실시간 스캔은 HTTPS(https://노트북IP:8443)나 노트북 화면에서만 켜져요. http로 접속했다면 'QR 사진 찍어서 읽기'나 '행사 코드 입력'을 쓰세요.</div>
   <div class="muted" id="qrState">스캔한 코드: 없음</div>
-</div>
-
-<div class="card stack">
-  <h2>2. 위치 확인 (행사장 1km 안)</h2>
-  <div class="muted" id="geoSkip" hidden>팜플렛 행사는 위치 확인 없이 인증돼요.</div>
-  <button class="btn secondary" id="geo">내 위치로 확인</button>
-  <button class="btn ghost" id="demoGeo">행사장 위치로 인증</button>
-  <div class="muted" id="geoState">위치: 확인 전</div>
 </div>
 
 <button class="btn accent-btn" id="submit" disabled>인증 완료하기 {{ icon("arrow", 17) }}</button>
@@ -56,7 +49,7 @@
     <div class="evb-gets" id="evbGets"></div>
     <div class="muted evb-loc" id="evbLoc"></div>
     <button class="btn accent-btn" id="evbGo">인증 완료하기 {{ icon("arrow", 17) }}</button>
-    <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" id="evbRescan" style="flex:1">다시 스캔</button><button type="button" class="btn ghost small" id="evbHere" style="flex:1" hidden>행사장 위치로 인증</button></div>
+    <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn ghost small" id="evbRescan" style="flex:1">다시 스캔</button></div>
   </section>
 </div>
 {% include "components/_done_pop.html" %}
@@ -68,14 +61,12 @@ const DEMO_CODES = {{ demo_events|map(attribute='code')|list|tojson }};
 const isDemo = (q) => DEMO_CODES.includes((q || '').trim().toUpperCase());
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dist = (m) => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
-let qr = null, pos = null, demoLoc = false, scanner = null;
+let qr = null, scanner = null;
 const $ = (id) => document.getElementById(id);
 const show = (text, kind) => { $('msg').innerHTML = `<div class="alert ${kind}">${text}</div>`; };
 const refresh = () => {
   $('qrState').textContent = '스캔한 코드: ' + (qr || '없음');
-  $('geoState').textContent = '위치: ' + (demoLoc ? '행사장 위치(DDP)' : pos ? `${pos.lat.toFixed(5)}, ${pos.lng.toFixed(5)}` : '확인 전');
-  $('geoSkip').hidden = !isDemo(qr);
-  $('submit').disabled = !(qr && (pos || demoLoc || isDemo(qr)));
+  $('submit').disabled = !qr;
 };
 $('startScan').onclick = async () => {
   if (typeof Html5Qrcode === 'undefined') { show('QR 라이브러리를 불러오지 못했어요. 코드 입력을 쓰세요.', 'bad'); return; }
@@ -112,36 +103,16 @@ async function openEvent() {
   $('evbProg').innerHTML = (d.program || []).map((p) => '<li>' + esc(p) + '</li>').join('');
   $('evbGets').innerHTML = (d.reward ? '<span class="evb-get"><b>+' + won(d.reward) + '시소</b>첫 관람 적립</span>' : '')
     + '<span class="evb-get"><b>+' + (d.after_bp / 100) + '%p</b>끝난 뒤 ' + d.after_hours + '시간 근처 제휴점 페이백</span>';
-  $('evbLoc').textContent = d.demo ? '팜플렛 행사라 위치 확인 없이 인증돼요.'
-    : (pos || demoLoc ? '위치 확인 완료 · 바로 인증돼요.' : '인증 완료하기를 누르면 내 위치가 행사장 ' + (d.radius_m / 1000) + 'km 안인지 확인해요.');
-  $('evbHere').hidden = d.demo;
+  $('evbLoc').textContent = '인증 완료하기를 누르면 바로 관람 인증돼요.';
   $('evWrap').hidden = false; document.body.classList.add('fg-open');
 }
 $('evbX').onclick = closeEvent;
 $('evbRescan').onclick = () => { closeEvent(); qr = null; refresh(); $('startScan').click(); };
-$('evbHere').onclick = () => { demoLoc = true; pos = null; refresh(); closeEvent(); submitCheckin(); };
-$('evbGo').onclick = () => {
-  if (!evInfo) return;
-  if (evInfo.demo || pos || demoLoc) { closeEvent(); submitCheckin(); return; }
-  if (!navigator.geolocation) { $('evbLoc').textContent = '이 기기는 위치를 지원하지 않아요. 행사장 위치로 인증을 눌러 주세요.'; return; }
-  $('evbGo').disabled = true; $('evbLoc').textContent = '내 위치를 확인하고 있어요…';
-  navigator.geolocation.getCurrentPosition(
-    (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; demoLoc = false; refresh(); $('evbGo').disabled = false; closeEvent(); submitCheckin(); },
-    () => { $('evbGo').disabled = false; $('evbLoc').textContent = '위치를 가져오지 못했어요. 행사장 위치로 인증을 눌러 주세요.'; },
-    { enableHighAccuracy: true, timeout: 8000 });
-};
-$('geo').onclick = () => {
-  if (!navigator.geolocation) { show('이 브라우저는 위치를 지원하지 않아요. 위치 대신 버튼으로 인증해 주세요.', 'bad'); return; }
-  navigator.geolocation.getCurrentPosition(
-    (p) => { pos = { lat: p.coords.latitude, lng: p.coords.longitude }; demoLoc = false; refresh(); },
-    () => show('위치를 가져오지 못했어요(HTTPS가 아니거나 권한 거부). 위치 대신 버튼으로 인증해 주세요.', 'bad'),
-    { enableHighAccuracy: true, timeout: 8000 });
-};
-$('demoGeo').onclick = () => { demoLoc = true; pos = null; refresh(); };
+$('evbGo').onclick = () => { if (!evInfo) return; closeEvent(); submitCheckin(); };
 // 시연 안내의 '샘플 행사로 인증해 보기'(/verify?code=EVENT_01): 행사 ID를 채우고 바로 인증
 {
   const pre = new URLSearchParams(location.search).get('code');
-  if (pre && isDemo(pre) && !document.querySelector('#done .checkin-done')) {
+  if (pre && !document.querySelector('#done .checkin-done')) {
     $('qrText').value = pre.trim().toUpperCase(); qr = $('qrText').value; refresh();
     setTimeout(() => $('submit').click(), 300);
   }
@@ -150,7 +121,7 @@ $('submit').onclick = () => submitCheckin();
 async function submitCheckin() {
   $('submit').disabled = true;
   const res = await fetch('/api/checkin', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ qr, lat: pos?.lat, lng: pos?.lng, demo_location: demoLoc }) });
+    body: JSON.stringify({ qr }) });
   const data = await res.json();
   if (data.ok) {
     $('msg').innerHTML = '';

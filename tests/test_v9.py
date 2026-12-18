@@ -117,3 +117,14 @@ def test_kit_page(client):  # noqa: F811
     assert "EVENT_01" in k and "SISO-DDP-SEOULLIGHT" in k and "SISO-SPOT-32" in k and "<svg" in k
     assert "sample-receipt.png" in k
     assert client.get("/static/images/sample-receipt.png").status_code == 200
+
+
+def test_event_qr_needs_no_location(client):  # noqa: F811
+    """12/18 v9: 관람 QR 인증은 위치 확인 없이 QR만으로."""
+    client.get("/customer")
+    v = client.get("/verify").text
+    assert "위치 확인은 하지 않아요" in v and "내 위치로 확인" not in v and "행사장 위치로 인증" not in v and 'id="evbGo"' in v
+    r = client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT"}).json()  # 좌표 없이
+    assert r["ok"] and r["reward"] == 500
+    far = client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "lat": 35.1, "lng": 129.0}).json()  # 부산
+    assert far["ok"]

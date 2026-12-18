@@ -51,12 +51,12 @@ def test_admin_rules_layers_fraud(local):  # noqa: F811
     client.post("/admin/rules", data={"action": "reset"})
     client.get("/")
     assert pb.AFTER_BP == rules.DEFAULTS["after_bp"] and pb.W_A == 0.5
-    # 부정 방지: 1km 밖 인증, 승인번호 중복이 기록된다
-    client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "lat": 37.50, "lng": 127.0})
+    # 부정 방지: 잘못된 QR, 승인번호 중복이 기록된다 (12/18 v9: 관람 인증 위치 확인은 없앰)
+    client.post("/api/checkin", json={"qr": "NOT-A-SISO-QR"})
     from datetime import datetime as dt
     form = {"store_id": 1, "amount": "10000", "approval_no": "77770000",
             "paid_at": dt.now().strftime("%Y-%m-%dT%H:%M"), "crew_size": 1}
     client.post("/receipt/submit", data=form)
     client.post("/receipt/submit", data=form)
     page = client.get("/ops?tab=rules").text
-    assert "승인번호 중복 1" in page and "1km 밖 인증 1" in page and "규칙 관리" in page and "기획안 값으로 되돌리기" in page
+    assert "승인번호 중복 1" in page and "잘못된 QR 1" in page and "1km 밖 인증" not in page and "규칙 관리" in page and "기획안 값으로 되돌리기" in page

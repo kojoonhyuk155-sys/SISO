@@ -416,18 +416,8 @@ async def api_checkin(request: Request, session: Session = Depends(get_session),
     if not event:
         sv.log_step(session, user.id, "fraud", f"잘못된 관람 QR: {qr[:30]}")
         return JSONResponse({"ok": False, "message": "행사 관람 QR이 아니에요. 다시 스캔해 주세요."}, 400)
-    if event.demo:
-        # 시연용 가상 행사: 낮이든 본선장이든 인증되게 위치·시간 검사를 하지 않고 행사 좌표로 기록
-        demo, lat, lng, how = True, event.lat, event.lng, "팜플렛 행사(위치 검사 생략)"
-    else:
-        demo = bool(body.get("demo_location"))
-        lat, lng = (event.lat, event.lng) if demo else (float(body.get("lat", 0)), float(body.get("lng", 0)))
-        dist = pb.haversine_m(lat, lng, event.lat, event.lng)
-        if dist > event.radius_m:
-            sv.log_step(session, user.id, "fraud", f"1km 밖 인증 거절: 행사장에서 {dist:,.0f}m")
-            return JSONResponse({"ok": False, "message": f"행사장에서 약 {dist / 1000:.1f}km 떨어져 있어요. "
-                                                         "행사장 1km 안에서 인증해 주세요('행사장 위치로 인증' 사용)."}, 400)
-        how = "행사장 위치" if demo else f"{dist:.0f}m"
+    # 12/18 v9: 관람 인증은 행사장에 붙은 QR만으로 해요(위치 확인 없음). 기록 좌표는 행사장 좌표.
+    demo, lat, lng, how = True, event.lat, event.lng, "QR 인증"
     c = Checkin(user_id=user.id, event_id=event.id, qr_code=event.qr_code, lat=lat, lng=lng, demo_location=demo)
     # 관람 적립: 이용자당 첫 관람 인증 1회만(가안). 두 번째부터는 다른 행사여도 적립 없이 애프터 +2%p만.
     if pb.VISIT_SISO > 0 and not _visit_rewarded(session, user.id):
@@ -644,10 +634,10 @@ def demo_kit(request: Request, session: Session = Depends(get_session)):
     main_ev = sv.get_event(session)
     demo = sv.demo_events(session)
     spot = ua.spot(32) or {}
-    qrs = [dict(code=e.qr_code, name=e.name, venue=e.venue, note="위치 확인 없이 바로 인증돼요", svg=ops.qr_svg(e.qr_code))
+    qrs = [dict(code=e.qr_code, name=e.name, venue=e.venue, note="QR만 읽으면 바로 인증돼요", svg=ops.qr_svg(e.qr_code))
            for e in demo[:1]]
     qrs.append(dict(code=main_ev.qr_code, name=main_ev.name, venue=main_ev.venue,
-                    note="행사장 1km 안에서 인증해요. 멀리 있으면 '행사장 위치로 인증'을 눌러요", svg=ops.qr_svg(main_ev.qr_code)))
+                    note="QR만 읽으면 바로 인증돼요", svg=ops.qr_svg(main_ev.qr_code)))
     return templates.TemplateResponse(request, "kit.html", {
         "qrs": qrs, "spot": dict(id=32, name=spot.get("name", "낙산공원"), code=ua.spot_qr(32), svg=ops.qr_svg(ua.spot_qr(32))),
         "others": [dict(code=e.qr_code, name=e.name) for e in demo[1:]]})

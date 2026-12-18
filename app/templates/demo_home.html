@@ -61,7 +61,7 @@
 
 <section class="card" style="margin-top:14px">
   <h2 style="margin-top:0">팜플렛 관람 QR이 없나요?</h2>
-  <p class="muted" style="margin:0">고객 앱 <b>모으기</b> 탭 → 관람 QR 인증의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 팜플렛 행사는 위치·시간 검사를 하지 않아요.</p>
+  <p class="muted" style="margin:0">고객 앱 <b>모으기</b> 탭 → 관람 QR 인증의 '행사 ID 직접 입력'에 아래 코드를 넣으면 돼요. 관람 인증은 QR만으로 해요(위치 확인 없음).</p>
   <p style="margin:8px 0 0">{% for e in demo_events %}<code>{{ e.code }}</code> {{ e.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>
 </section>
 

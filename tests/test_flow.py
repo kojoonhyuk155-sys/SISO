@@ -38,7 +38,7 @@ def test_core_flow(client):
     r = client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "demo_location": True})
     assert r.json()["ok"]
     r = client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "lat": 37.50, "lng": 127.00})
-    assert r.status_code == 400  # 행사장 1km 밖
+    assert r.json()["ok"]  # 12/18 v9: 관람 인증은 QR만으로(위치 확인 없음)
 
     assert "지금 페이백률" in client.get("/map").text
     with Session(client.engine) as s:
