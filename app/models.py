@@ -71,6 +71,7 @@ class Receipt(SQLModel, table=True):
     approval_no: str = Field(index=True)
     paid_at: NaiveDatetime
     photo_path: Optional[str] = None
+    review_photo: Optional[str] = None  # 12/19: 리뷰 화면을 카메라로 찍어 올린 사진
     status: str = "pending"  # pending·approved·rejected·refunded
     used_reservation: bool = False
     crew_size: int = 1

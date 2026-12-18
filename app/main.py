@@ -634,13 +634,19 @@ def demo_kit(request: Request, session: Session = Depends(get_session)):
     main_ev = sv.get_event(session)
     demo = sv.demo_events(session)
     spot = ua.spot(32) or {}
-    qrs = [dict(code=e.qr_code, name=e.name, venue=e.venue, note="QR만 읽으면 바로 인증돼요", svg=ops.qr_svg(e.qr_code))
-           for e in demo[:1]]
-    qrs.append(dict(code=main_ev.qr_code, name=main_ev.name, venue=main_ev.venue,
-                    note="QR만 읽으면 바로 인증돼요", svg=ops.qr_svg(main_ev.qr_code)))
+    # 12/19: 팜플렛(책자)에 실린 행사 QR 전부 + 대표 행사
+    qrs = []
+    for e in demo:
+        info = sv.demo_info(e.qr_code)
+        qrs.append(dict(code=e.qr_code, name=e.name, en=info.get("en", ""), venue=e.venue, tagline=info.get("tagline", ""),
+                        program=info.get("program", []), svg=ops.qr_svg(e.qr_code)))
+    qrs.append(dict(code=main_ev.qr_code, name=main_ev.name, en="SEOUL LIGHT DDP", venue=main_ev.venue,
+                    tagline="DDP 외벽을 캔버스로 한 미디어아트", program=[], svg=ops.qr_svg(main_ev.qr_code)))
+    store = session.get(Store, 3)
+    rc = "receipt-store3-public.png" if store and store.name != "시장전집 3" else "receipt-store3.png"
     return templates.TemplateResponse(request, "kit.html", {
         "qrs": qrs, "spot": dict(id=32, name=spot.get("name", "낙산공원"), code=ua.spot_qr(32), svg=ops.qr_svg(ua.spot_qr(32))),
-        "others": [dict(code=e.qr_code, name=e.name) for e in demo[1:]]})
+        "store_name": store.name if store else "", "receipt_img": rc})
 
 
 @app.get("/api/event")
@@ -747,8 +753,8 @@ def receipt_form(request: Request, store: Optional[int] = None, session: Session
 @app.post("/receipt/ocr", response_class=HTMLResponse)
 async def receipt_ocr(request: Request, store_id: int = Form(...), photo: Optional[UploadFile] = File(None),
                       used_reservation: bool = Form(False), crew_size: int = Form(1),
-                      wrote_review: bool = Form(False), session: Session = Depends(get_session),
-                      user: User = Depends(current_user)):
+                      wrote_review: bool = Form(False), review_photo: Optional[UploadFile] = File(None),
+                      session: Session = Depends(get_session), user: User = Depends(current_user)):
     store = session.get(Store, store_id)
     if not store:
         raise HTTPException(404, "점포를 찾을 수 없어요.")
@@ -757,6 +763,9 @@ async def receipt_ocr(request: Request, store_id: int = Form(...), photo: Option
         ext = Path(photo.filename).suffix.lower()[:5] or ".jpg"
         photo_name = f"{uuid.uuid4().hex}{ext}"
         (UPLOAD_DIR / photo_name).write_bytes(await photo.read())
+    review_name = _save_upload(review_photo.filename, await review_photo.read()) if review_photo is not None and review_photo.filename else None
+    if review_name:
+        wrote_review = True
     result = get_ocr().extract(str(UPLOAD_DIR / photo_name) if photo_name else None)
     resv = ua.my_reservation_today(session, user.id, store.id, datetime.now())
     if resv:  # 앱으로 예약한 점포면 예약 방문·인원을 미리 채운다
@@ -764,18 +773,33 @@ async def receipt_ocr(request: Request, store_id: int = Form(...), photo: Option
         crew_size = max(crew_size, resv.party_size)
     return render(request, "receipt_confirm.html", user=user, store=store, result=result, photo=photo_name,
                   used_reservation=used_reservation, crew_size=crew_size, wrote_review=wrote_review,
-                  enabled=sv.enabled_actions(store), error=None)
+                  review_photo=review_name, enabled=sv.enabled_actions(store), error=None)
+
+
+def _save_upload(filename: str, data: bytes) -> Optional[str]:
+    """올린 사진을 uploads 에 저장하고 파일 이름을 돌려준다(비었으면 None)."""
+    if not data:
+        return None
+    name = f"{uuid.uuid4().hex}{Path(filename).suffix.lower()[:5] or '.jpg'}"
+    (UPLOAD_DIR / name).write_bytes(data)
+    return name
 
 
 @app.post("/receipt/submit")
 def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Form(...),
                    approval_no: str = Form(...), paid_at: str = Form(...), photo: str = Form(""),
                    used_reservation: bool = Form(False), crew_size: int = Form(1),
-                   wrote_review: bool = Form(False), session: Session = Depends(get_session),
+                   wrote_review: bool = Form(False), review_photo: str = Form(""),
+                   review_file: Optional[UploadFile] = File(None), session: Session = Depends(get_session),
                    user: User = Depends(current_user)):
     store = session.get(Store, store_id)
     if not store:
         raise HTTPException(404, "점포를 찾을 수 없어요.")
+    if review_file is not None and review_file.filename:
+        review_photo = _save_upload(review_file.filename, review_file.file.read()) or review_photo
+    review_photo = Path(review_photo).name if review_photo else ""  # 경로 조작 막기
+    if review_photo:
+        wrote_review = True
     try:
         amt = int("".join(ch for ch in amount if ch.isdigit()) or 0)
         paid = datetime.fromisoformat(paid_at)
@@ -800,7 +824,11 @@ def receipt_submit(request: Request, store_id: int = Form(...), amount: str = Fo
                            approval_no=approval_no, paid_at=paid_dt, note="")
         return render(request, "receipt_confirm.html", user=user, store=store, result=result, photo=photo,
                       used_reservation=used_reservation, crew_size=crew_size, wrote_review=wrote_review,
-                      enabled=sv.enabled_actions(store), error=msg)
+                      review_photo=review_photo, enabled=sv.enabled_actions(store), error=msg)
+    if review_photo:
+        r.review_photo = review_photo
+        session.add(r)
+        session.commit()
     resv = ua.my_reservation_today(session, user.id, store.id, paid)
     if resv and used_reservation:
         resv.status = "visited"

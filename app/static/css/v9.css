@@ -114,3 +114,9 @@ html.siso-app .a2hs { bottom: 72px; }
 .pill.tier-time { background: #FFE8D1; color: #C2410C; }
 .pill.tier-pick { background: #E6EEFF; color: #2F4BA0; }
 .pill.tier-basic { background: #EEF0F4; color: #475467; }
+/* 12/19: 지역 근거는 접어 두고 보고 싶은 사람만 펼치기 */
+details.reg-basis > summary { cursor: pointer; font-weight: 700; color: #9A4A00; list-style: none; }
+details.reg-basis > summary::-webkit-details-marker { display: none; }
+details.reg-basis > summary::after { content: " ▾"; }
+details.reg-basis[open] > summary::after { content: " ▴"; }
+details.reg-basis[open] > summary { margin-bottom: 6px; }

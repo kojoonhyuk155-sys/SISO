@@ -387,7 +387,7 @@
   document.getElementById('closeScan').onclick = () => { box.hidden = true; stopCam(); };
   document.getElementById('codeGo').onclick = () => { const c = codeIn.value.replace(/\D/g, ''); if (c.length === 12) check(c); else { conf.hidden = false; conf.innerHTML = '<div class="alert bad">숫자 12자리를 넣어 주세요.</div>'; } };
   codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('codeGo').click(); });
-  // 공개 시연 '카운터에서 결제해 보기': 손님 코드가 주소에 있으면 결제 창을 열고 코드를 채워 바로 확인
+  // '카운터에서 결제해 보기': 손님 코드가 주소에 있으면 결제 창을 열고 코드를 채워 바로 확인
   const pre = (new URLSearchParams(location.search).get('code') || '').replace(/\D/g, '');
   if (pre.length === 12) { box.hidden = false; codeIn.value = pre; box.scrollIntoView({ block: 'start' }); check(pre); }
 })();

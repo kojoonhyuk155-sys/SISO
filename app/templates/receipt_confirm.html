@@ -1,5 +1,12 @@
 {% extends "base.html" %}
-{% block title %}영수증 확인{% endblock %}
+{% block title %}영수증 확인<script>
+  (() => {
+    const c = document.getElementById('r3'), box = document.getElementById('reviewCam'), f = document.getElementById('review_file');
+    const sync = () => { box.hidden = !c.checked; };
+    c.addEventListener('change', sync); f.addEventListener('change', () => { if (f.files.length) c.checked = true; sync(); });
+  })();
+</script>
+{% endblock %}
 {% block page_styles %}<link rel="stylesheet" href="/static/css/verification.css">{% endblock %}
 {% block content %}
 {% from "components/_verification.html" import receipt_steps %}
@@ -7,11 +14,12 @@
 {{ receipt_steps(2) }}
 {% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
 {% if result.note %}<div class="alert info">{{ result.note }}</div>{% endif %}
-<form class="card" action="/receipt/submit" method="post">
+<form class="card" action="/receipt/submit" method="post" enctype="multipart/form-data">
   <div class="row"><b>{{ store.name }}</b><span class="muted">{{ store.alley }}</span></div>
   {% if photo %}<img src="/uploads/{{ photo }}" alt="영수증" style="width:100%;max-height:220px;object-fit:contain;margin-top:8px;border-radius:10px;border:1px solid var(--line)">{% endif %}
   <input type="hidden" name="store_id" value="{{ store.id }}">
   <input type="hidden" name="photo" value="{{ photo or '' }}">
+  <input type="hidden" name="review_photo" value="{{ review_photo or '' }}">
   <label for="amount">결제 금액(원)</label>
   <input name="amount" id="amount" inputmode="numeric" value="{{ result.amount }}" required>
   <label for="approval_no">카드 승인번호</label>
@@ -20,6 +28,11 @@
   <input type="datetime-local" name="paid_at" id="paid_at" value="{{ result.paid_at.strftime('%Y-%m-%dT%H:%M') }}" required>
   <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1" {{ 'checked' if used_reservation }}><label for="r1" style="margin:0;color:inherit">예약 방문 {% if 'reservation' not in enabled %}<span class="muted">(이 점포는 가산 없음)</span>{% endif %}</label></div>
   <div class="check"><input type="checkbox" name="wrote_review" value="true" id="r3" {{ 'checked' if wrote_review }}><label for="r3" style="margin:0;color:inherit">리뷰 작성 {% if 'review' not in enabled %}<span class="muted">(이 점포는 가산 없음)</span>{% endif %}</label></div>
+  <div class="review-cam" id="reviewCam" {{ '' if wrote_review else 'hidden' }}>
+    {% if review_photo %}<img src="/uploads/{{ review_photo }}" alt="리뷰 사진" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;border:1px solid var(--line)">{% endif %}
+    <label for="review_file">{{ '리뷰 사진 다시 찍기' if review_photo else '리뷰 사진' }} <span class="muted">(작성한 리뷰 화면을 카메라로 찍어 올려요)</span></label>
+    <input type="file" name="review_file" id="review_file" accept="image/*" capture="environment">
+  </div>
   <label for="crew">인원 {% if 'crew' not in enabled %}<span>(이 점포는 크루 가산 없음)</span>{% endif %}</label>
   <input type="number" name="crew_size" id="crew" min="1" max="20" value="{{ crew_size }}">
   <div style="height:12px"></div>

@@ -69,6 +69,7 @@
       <span class="muted">예정 {{ r.rate_bp|pct }}{% if r.crew_size > 1 %} · {{ r.crew_size }}명{% endif %}{% if r.used_reservation %} · 예약{% endif %}{% if r.wrote_review %} · 리뷰{% endif %}</span>
     </div>
     {% if r.photo_path %}<a href="/uploads/{{ r.photo_path }}" target="_blank"><img class="thumb" src="/uploads/{{ r.photo_path }}" alt="영수증"></a>{% endif %}
+    {% if r.review_photo %}<a href="/uploads/{{ r.review_photo }}" target="_blank" title="리뷰 사진"><img class="thumb" src="/uploads/{{ r.review_photo }}" alt="리뷰 사진"></a>{% endif %}
     <div class="appr-btn">
       <form method="post" action="/owner/receipt/{{ r.id }}/approve"><input type="hidden" name="back_store" value="{{ current.id }}"><button class="btn ok small">승인</button></form>
       <form method="post" action="/owner/receipt/{{ r.id }}/reject"><input type="hidden" name="back_store" value="{{ current.id }}"><button class="btn ghost small">거절</button></form>
@@ -269,6 +270,7 @@
       <span class="muted">{{ users.get(r.user_id, "") }} · {{ r.paid_at|hm }} · 승인번호 {{ r.approval_no }} · 예정 {{ r.rate_bp|pct }}{% if r.crew_size > 1 %} · {{ r.crew_size }}명{% endif %}{% if r.used_reservation %} · 예약{% endif %}{% if r.wrote_review %} · 리뷰{% endif %}</span>
     </div>
     {% if r.photo_path %}<a href="/uploads/{{ r.photo_path }}" target="_blank"><img class="thumb" src="/uploads/{{ r.photo_path }}" alt="영수증"></a>{% endif %}
+    {% if r.review_photo %}<a href="/uploads/{{ r.review_photo }}" target="_blank" title="리뷰 사진"><img class="thumb" src="/uploads/{{ r.review_photo }}" alt="리뷰 사진"></a>{% endif %}
     <div class="appr-btn">
       <form method="post" action="/owner/receipt/{{ r.id }}/approve"><input type="hidden" name="back_store" value=""><button class="btn ok small">승인</button></form>
       <form method="post" action="/owner/receipt/{{ r.id }}/reject"><input type="hidden" name="back_store" value=""><button class="btn ghost small">거절</button></form>

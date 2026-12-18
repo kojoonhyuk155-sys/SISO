@@ -26,35 +26,59 @@
     .kit-card img.rcpt { width: 100%; max-width: 260px; align-self: center; border: 1px solid #E3E7EF; border-radius: 8px; }
     .kit-card a.dl { align-self: center; font-weight: 700; color: #C77700; }
     .kit-note { margin-top: 18px; color: #667085; font-size: 13px; }
-  </style>
+      .kit-top .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+    .kit-go { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 10px; background: #18234A; color: #fff; font-weight: 800; text-decoration: none; }
+    .kit-sec { margin: 26px 0 10px; font-size: 19px; }
+    .pam { padding: 0; overflow: hidden; }
+    .pam .pam-top { background: linear-gradient(135deg, #18234A, #3A4A86); color: #fff; padding: 16px 18px 14px; }
+    .pam .pam-top small { display: block; letter-spacing: .12em; font-size: 11px; opacity: .75; font-weight: 700; }
+    .pam .pam-top h2 { color: #fff; margin: 4px 0 2px; }
+    .pam .pam-top p { margin: 0; font-size: 13px; opacity: .9; }
+    .pam .pam-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 8px; }
+    .pam .prog { margin: 0; padding: 0; list-style: none; font-size: 13px; color: #475467; display: grid; gap: 2px; }
+    .pam .prog b { display: inline-block; width: 48px; color: #18234A; }
+    .pam .where { font-size: 13px; color: #667085; }
+</style>
 </head>
 <body>
 <main class="kit">
   <div class="kit-top">
     <h1>QR·영수증 찍어서 인증해 보기</h1>
-    <a class="kit-back" href="/">← 처음으로</a>
+    <div class="acts">
+      <a class="kit-go" href="/customer" target="_blank" rel="noopener">고객 앱 열기 ↗</a>
+      <a class="kit-back" href="/">← 처음으로</a>
+    </div>
   </div>
   <ol class="kit-steps">
-    <li>휴대폰으로 이 주소를 열고 <b>고객 앱으로 들어가기</b></li>
-    <li>아래 <b>모으기</b> 탭(또는 홈의 관람 QR 인증·영수증 인증)으로 가요</li>
-    <li><b>카메라로 스캔</b>을 누르고 이 화면의 QR·영수증을 비춰요</li>
+    <li>이 화면은 노트북에 띄워 두고, 휴대폰으로 같은 주소의 <b>고객 앱</b>을 열어요</li>
+    <li>고객 앱 아래 <b>모으기</b> 탭 → 관람 QR 인증 · 영수증 인증</li>
+    <li><b>카메라로 스캔</b>을 누르고 이 화면의 QR · 영수증을 비춰요</li>
   </ol>
+
+  <h2 class="kit-sec">관람 QR · 행사 팜플렛</h2>
   <div class="kit-grid">
     {% for q in qrs %}
-    <section class="kit-card">
-      <span class="tag">관람 QR 인증</span>
-      <h2>{{ q.name }}</h2>
-      <div class="qr" role="img" aria-label="{{ q.name }} 관람 QR">{{ q.svg|safe }}</div>
-      <span class="code">{{ q.code }}</span>
-      <ul class="how"><li>모으기 → 관람 QR 인증 → 카메라로 스캔</li><li>행사 정보 배너가 뜨면 <b>인증 완료하기</b></li><li>{{ q.note }}</li></ul>
+    <section class="kit-card pam">
+      <div class="pam-top"><small>{{ q.en }}</small><h2>{{ q.name }}</h2><p>{{ q.tagline }}</p></div>
+      <div class="pam-body">
+        <div class="where">{{ q.venue }}</div>
+        {% if q.program %}<ul class="prog">{% for t, n in q.program %}<li><b>{{ t }}</b>{{ n }}</li>{% endfor %}</ul>{% endif %}
+        <div class="qr" role="img" aria-label="{{ q.name }} 관람 QR">{{ q.svg|safe }}</div>
+        <span class="code">{{ q.code }}</span>
+        <ul class="how"><li>모으기 → 관람 QR 인증 → 카메라로 스캔</li><li>행사 정보 배너가 뜨면 <b>인증 완료하기</b></li></ul>
+      </div>
     </section>
     {% endfor %}
+  </div>
+
+  <h2 class="kit-sec">영수증 · 야경명소 · 바코드 결제</h2>
+  <div class="kit-grid">
     <section class="kit-card">
       <span class="tag">영수증 인증</span>
-      <h2>샘플 영수증</h2>
-      <img class="rcpt" src="/static/images/sample-receipt.png?v={{ static_v }}" alt="샘플 영수증: 시장전집 3, 합계 40,000원">
-      <a class="dl" href="/static/images/sample-receipt.png" download="SISO_샘플_영수증.png">이미지 저장</a>
-      <ul class="how"><li>모으기 → 영수증 인증 → 가게 고르기(시장전집 3)</li><li>사진 찍기로 이 영수증을 찍거나 저장한 이미지를 올려요</li><li>영수증 읽기 → 제출 → 사장님 화면에서 승인하면 적립</li></ul>
+      <h2>{{ store_name }} 카드 영수증</h2>
+      <img class="rcpt" src="/static/images/{{ receipt_img }}?v={{ static_v }}" alt="{{ store_name }} 카드 영수증, 합계 40,000원">
+      <a class="dl" href="/static/images/{{ receipt_img }}" download="{{ store_name }}_영수증.png">이미지 저장</a>
+      <ul class="how"><li>모으기 → 영수증 인증 → 가게 고르기({{ store_name }})</li><li>카메라로 이 영수증을 찍거나 저장한 이미지를 올려요</li><li>영수증 읽기 → 제출 → 사장님 화면에서 승인하면 적립</li></ul>
     </section>
     <section class="kit-card">
       <span class="tag">야경명소 적립</span>
@@ -73,8 +97,6 @@
       </ul>
     </section>
   </div>
-  {% if others %}<p class="kit-note">다른 팜플렛 행사 코드(직접 입력용): {% for o in others %}<b>{{ o.code }}</b> {{ o.name }}{{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
-  <p class="kit-note">결제·택시 호출·따릉이 대여·숙박 예약은 실제로 이루어지지 않아요. 영수증은 샘플이에요.</p>
 </main>
 </body>
 </html>

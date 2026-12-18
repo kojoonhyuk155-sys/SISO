@@ -87,14 +87,14 @@ def venue_stores(session: Session, event: Event) -> tuple[set[int], bool]:
 # 시연 편의(12/18 v8.2): 새 방문자는 시소 50,000과 모의 카드 1장을 가진 채 시작한다(환경변수로 끌 수 있음).
 START_SISO = int(os.getenv("SISO_START_SISO", "50000") or 0)
 START_CARD = os.getenv("SISO_START_CARD", "1") == "1"
-START_CARD_INFO = dict(company="신한카드", nickname="시연용 카드", last4="1234")
+START_CARD_INFO = dict(company="신한카드", nickname="생활비 카드", last4="1234")
 
 
 def welcome(session: Session, user: User) -> None:
     """새 방문자(또는 '내 체험 처음부터')에게 시작 시소와 모의 카드를 준다. 카드는 카드사·별칭·끝 4자리만."""
     if START_SISO > 0:
         user.balance += START_SISO
-        session.add_all([user, Ledger(user_id=user.id, kind="welcome", amount=START_SISO, memo="시연 시작 시소")])
+        session.add_all([user, Ledger(user_id=user.id, kind="welcome", amount=START_SISO, memo="가입 축하 시소")])
     if START_CARD and not session.exec(select(PayCard).where(PayCard.user_id == user.id)).first():
         session.add(PayCard(user_id=user.id, is_default=True, **START_CARD_INFO))
     session.commit()

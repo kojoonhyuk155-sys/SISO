@@ -107,7 +107,8 @@ def test_event_banner_api(client):  # noqa: F811
 def test_payback_basis_on_map_and_store(client):  # noqa: F811
     client.get("/customer")
     m = client.get("/app/map").text
-    assert "근거 · 기본" in m and "한산 가산" in m and "서울 실시간 도시데이터" in m and "상권분석서비스" in m
+    assert "근거 보기" in m and 'id="regBasisWrap"' in m and "서울 실시간 도시데이터" in m and "상권분석서비스" in m
+    assert "근거 · 기본" not in m  # 12/19: 지역 줄마다 펼쳐 두지 않고 접어 둔다
     s = client.get("/store/3").text
     assert "페이백률 근거" in s and "S(한산 점수) = 0.5×A + 0.3×B + 0.2×C" in s and "A 야간 매출" in s
 
@@ -115,8 +116,10 @@ def test_payback_basis_on_map_and_store(client):  # noqa: F811
 def test_kit_page(client):  # noqa: F811
     k = client.get("/kit").text
     assert "EVENT_01" in k and "SISO-DDP-SEOULLIGHT" in k and "SISO-SPOT-32" in k and "<svg" in k
-    assert "sample-receipt.png" in k
-    assert client.get("/static/images/sample-receipt.png").status_code == 200
+    assert "receipt-store3.png" in k and "시장전집 3 카드 영수증" in k and 'href="/customer" target="_blank"' in k
+    assert "EVENT_02" in k and "EVENT_03" in k and "서울한강 불꽃놀이" in k and "SEOUL HAN RIVER FIREWORKS" in k
+    assert client.get("/static/images/receipt-store3.png").status_code == 200
+    assert client.get("/static/images/receipt-store3-public.png").status_code == 200
 
 
 def test_event_qr_needs_no_location(client):  # noqa: F811
@@ -152,3 +155,35 @@ def test_mall_tier_ratios(client):  # noqa: F811
         o = {x.item_key: x for x in s.exec(select(MallOrder)).all()}
         assert (o["m-01"].siso, o["m-01"].card) == (2_070, 4_830)
         assert (o["m-03"].siso, o["m-03"].card) == (890, 8_010)
+
+
+def test_review_photo_by_camera(client):  # noqa: F811
+    """12/19: 리뷰를 남겼으면 리뷰 화면을 카메라로 찍어 올리고, 사장님 화면에서 본다."""
+    client.get("/customer")
+    t = client.get("/receipt").text
+    assert 'name="review_photo"' in t and 'capture="environment"' in t
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    r = client.post("/receipt/ocr", data={"store_id": 3, "crew_size": 1},
+                    files={"photo": ("r.jpg", b"jpgdata", "image/jpeg"), "review_photo": ("review.png", png, "image/png")})
+    assert r.status_code == 200 and 'name="review_photo" value="' in r.text and "리뷰 사진" in r.text
+    import re
+    name = re.search(r'name="review_photo" value="([^"]+)"', r.text).group(1)
+    form = {"store_id": "3", "amount": "40000", "approval_no": "55554444", "paid_at": datetime.now().strftime("%Y-%m-%dT%H:%M"),
+            "crew_size": "1", "review_photo": name}
+    r = client.post("/receipt/submit", data=form, follow_redirects=False)
+    assert r.status_code == 303
+    from app.models import Receipt
+    with Session(client.engine) as s:
+        rc = s.exec(select(Receipt)).one()
+        assert rc.review_photo == name and rc.wrote_review
+    assert name in client.get("/owner?store=3").text
+
+
+def test_no_demo_word_on_customer_screens(client):  # noqa: F811
+    """12/19: 실제 서비스처럼 고객 화면에 '시연'이 보이지 않는다."""
+    client.get("/customer")
+    for path in ("/customer", "/wallet", "/pay", "/verify", "/receipt", "/app/use", "/app/mall", "/app/stay", "/kit"):
+        page = client.get(path).text
+        assert "시연" not in page, path
+    from app import services as sv
+    assert "시연" not in sv.START_CARD_INFO["nickname"]

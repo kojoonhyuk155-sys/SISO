@@ -109,7 +109,7 @@ async function openEvent() {
 $('evbX').onclick = closeEvent;
 $('evbRescan').onclick = () => { closeEvent(); qr = null; refresh(); $('startScan').click(); };
 $('evbGo').onclick = () => { if (!evInfo) return; closeEvent(); submitCheckin(); };
-// 시연 안내의 '샘플 행사로 인증해 보기'(/verify?code=EVENT_01): 행사 ID를 채우고 바로 인증
+// /verify?code=EVENT_01: 행사 ID를 채우고 바로 인증
 {
   const pre = new URLSearchParams(location.search).get('code');
   if (pre && !document.querySelector('#done .checkin-done')) {

@@ -22,6 +22,10 @@
   <label>추가 혜택 <span class="muted">(가게가 켠 항목만 더해져요)</span></label>
   <div class="check"><input type="checkbox" name="used_reservation" value="true" id="r1"><label for="r1" style="margin:0;color:inherit">예약하고 방문했어요</label></div>
   <div class="check"><input type="checkbox" name="wrote_review" value="true" id="r3"><label for="r3" style="margin:0;color:inherit">리뷰를 남겼어요</label></div>
+  <div class="review-cam" id="reviewCam" hidden>
+    <label for="review_photo">리뷰 사진 <span class="muted">(작성한 리뷰 화면을 카메라로 찍어 올려요)</span></label>
+    <input type="file" name="review_photo" id="review_photo" accept="image/*" capture="environment">
+  </div>
   <label for="crew">함께 온 인원(4인 이상 크루 가산)</label>
   <input type="number" name="crew_size" id="crew" min="1" max="20" value="1">
   <div style="height:12px"></div>
@@ -35,4 +39,11 @@
   {% endfor %}
 </div>
 {% endif %}
+<script>
+  (() => {  // 리뷰를 남겼다고 고르면 리뷰 사진 찍기 칸을 연다
+    const c = document.getElementById('r3'), box = document.getElementById('reviewCam'), f = document.getElementById('review_photo');
+    const sync = () => { box.hidden = !c.checked; };
+    c.addEventListener('change', sync); f.addEventListener('change', () => { if (f.files.length) c.checked = true; sync(); }); sync();
+  })();
+</script>
 {% endblock %}

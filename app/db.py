@@ -30,7 +30,9 @@ OLD_WORDS = [("ledger", "memo", "운영 조정(시연)", "운영 조정"),
              ("ledger", "memo", "(모의)", ""), ("steplog", "detail", "(모의)", ""),
              ("steplog", "detail", "가상 행사(위치 검사 생략)", "팜플렛 행사(위치 검사 생략)"),
              ("event", "venue", " (가상)", ""), ("taxiride", "company", "(가상)", ""),
-             ("taxiride", "driver", " 기사(가상)", " 기사님"), ("paycard", "nickname", "(모의)", "")]
+             ("taxiride", "driver", " 기사(가상)", " 기사님"), ("paycard", "nickname", "(모의)", ""),
+             # 12/19: 실제 서비스처럼 '시연' 빼기
+             ("paycard", "nickname", "시연용 카드", "생활비 카드"), ("ledger", "memo", "시연 시작 시소", "가입 축하 시소")]
 
 
 def _fix_old_words(eng) -> None:

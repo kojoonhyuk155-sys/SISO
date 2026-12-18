@@ -29,6 +29,7 @@
     .side.pub .why p { margin: 0 0 8px; }
     .side.pub .why ul { margin: 0 0 8px; padding-left: 18px; color: #C9D1E8; font-size: 13.5px; line-height: 1.65; }
     .side.pub { width: 300px; }
+    .side.pub a.kit-side { margin-top: 10px; background: #FFA733; color: #18234A; }
     .side.pub a.home-back { font-size: 16px; min-height: 46px; padding: 0 18px; }
     @media (max-width: 899px) { .side { display: none; } }
   </style>
@@ -37,6 +38,7 @@
   {% if public_demo() %}
   <div class="side pub">
     <a class="home-back" href="/" target="_top">← 처음으로</a>
+    <a class="home-back kit-side" href="/kit" target="_blank" rel="noopener">QR·영수증 찍어 보기 ↗</a>
     <a href="#" id="reload" style="display:none"></a><a href="#" id="wide" style="display:none"></a>
   </div>
   {% else %}
