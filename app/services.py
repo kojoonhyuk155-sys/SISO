@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -9,7 +10,7 @@ from sqlmodel import Session, select
 
 from app import payback as pb
 from app.db import get_setting
-from app.models import Checkin, CongestionLog, Event, Ledger, Receipt, StepLog, Store, User
+from app.models import Checkin, CongestionLog, Event, Ledger, PayCard, Receipt, StepLog, Store, User
 from app.providers.citydata import get_congestion
 
 STEPS = [
@@ -83,6 +84,23 @@ def venue_stores(session: Session, event: Event) -> tuple[set[int], bool]:
     return set(sorted(dist, key=dist.get)[:NEAREST_FALLBACK]), True
 
 
+# 시연 편의(12/18 v8.2): 새 방문자는 시소 50,000과 모의 카드 1장을 가진 채 시작한다(환경변수로 끌 수 있음).
+START_SISO = int(os.getenv("SISO_START_SISO", "50000") or 0)
+START_CARD = os.getenv("SISO_START_CARD", "1") == "1"
+START_CARD_INFO = dict(company="신한카드", nickname="시연용 카드", last4="1234")
+
+
+def welcome(session: Session, user: User) -> None:
+    """새 방문자(또는 '내 체험 처음부터')에게 시작 시소와 모의 카드를 준다. 카드는 카드사·별칭·끝 4자리만."""
+    if START_SISO > 0:
+        user.balance += START_SISO
+        session.add_all([user, Ledger(user_id=user.id, kind="welcome", amount=START_SISO, memo="시연 시작 시소")])
+    if START_CARD and not session.exec(select(PayCard).where(PayCard.user_id == user.id)).first():
+        session.add(PayCard(user_id=user.id, is_default=True, **START_CARD_INFO))
+    session.commit()
+    session.refresh(user)
+
+
 def user_for_token(session: Session, token: str) -> User:
     """기기 쿠키 토큰으로 이용자를 찾고, 없으면 '방문자 N'을 새로 만든다."""
     user = session.exec(select(User).where(User.token == token)).first()
@@ -97,6 +115,7 @@ def user_for_token(session: Session, token: str) -> User:
         session.rollback()
         return session.exec(select(User).where(User.token == token)).one()
     session.refresh(user)
+    welcome(session, user)
     return user
 
 

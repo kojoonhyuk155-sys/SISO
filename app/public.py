@@ -103,6 +103,8 @@ def restart_visitor(session: Session, user) -> int:
     user.balance = 0
     session.add(user)
     session.commit()
+    from app import services as sv
+    sv.welcome(session, user)  # 처음처럼 시작 시소·모의 카드
     return n
 
 

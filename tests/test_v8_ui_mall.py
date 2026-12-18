@@ -53,3 +53,18 @@ def test_banner_photos_with_credit(client):  # noqa: F811
     home = client.get("/").text
     assert 'class="banner-photo"' in home and 'class="banner-credit"' in home
     assert 'class="banner-photo"' in client.get("/app/promo/sl-light").text
+
+
+def test_welcome_gift(client, monkeypatch):  # noqa: F811
+    from app import services as sv
+    from app.models import PayCard, User
+    monkeypatch.setattr(sv, "START_SISO", 50_000)
+    monkeypatch.setattr(sv, "START_CARD", True)
+    client.get("/customer")
+    with Session(client.engine) as s:
+        u = s.exec(select(User)).all()[-1]
+        assert u.balance == 50_000
+        c = s.exec(select(PayCard).where(PayCard.user_id == u.id)).one()
+        assert c.is_default and c.last4 == "1234"
+        assert s.exec(select(Ledger).where(Ledger.user_id == u.id, Ledger.kind == "welcome")).one().amount == 50_000
+    assert "50,000" in client.get("/customer").text
