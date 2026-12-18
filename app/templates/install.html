@@ -50,7 +50,7 @@
     {% if mine and mine[1] == a.key and a.version %}<p class="note">{% if mine[0] == a.version %}이 기기는 최신 버전이에요.{% else %}이 기기는 {{ mine[0] }}이에요. 내려받아 덮어 설치해 주세요.{% endif %}</p>{% endif %}
     {% if a.ready %}
     <div class="btns">
-      <a class="btn{% if a.key == 'customer' %} primary{% endif %}" href="/install/{{ a.key }}.apk" download>① 내려받기</a>
+      <a class="btn{% if a.key == 'customer' %} primary{% endif %}" href="{{ a.apk }}" download>① 내려받기</a>
       {% if server %}<a class="btn" href="{{ a.link }}">② 앱 열고 자동 설정</a>{% else %}<span class="btn off">② 앱 열고 자동 설정</span>{% endif %}
     </div>
     {% else %}

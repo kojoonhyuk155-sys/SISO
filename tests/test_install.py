@@ -27,7 +27,8 @@ def test_install_page_android(client, apks):  # noqa: F811
     assert r.status_code == 200
     t = r.text
     assert "SISO 사장님" in t and "SISO 카운터" in t and "대부분은 이것만 설치하면 돼요" in t
-    assert 'href="/install/customer.apk"' in t and 'href="/install/owner.apk"' in t
+    assert '/install/customer.apk" download' in t and '/install/owner.apk" download' in t
+    assert 'href="http://' in t  # 노트북 서버는 인증서 경고 없는 http 짝 주소로 받는다
     assert "아직 준비 안 됨" in t  # 카운터 APK는 없다
     assert "siso-customer://setup?server=" in t and "세부정보 → 그래도 설치" in t
     assert 'href="/customer"' in t  # 앱 없이 웹으로 열기(작게)

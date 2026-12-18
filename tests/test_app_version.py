@@ -36,7 +36,7 @@ def test_screen_version_format():
 
 def test_update_band_only_for_old_app(client, apks):  # noqa: F811
     old = client.get("/customer", headers={"user-agent": OLD_UA}).text
-    assert "새 앱 1.0.2이 있어요" in old and 'href="/install"' in old
+    assert "새 앱 1.0.2이 있어요" in old and '/install" target="_blank"' in old
     assert "새 앱" not in client.get("/customer", headers={"user-agent": NEW_UA}).text
     assert "새 앱" not in client.get("/customer").text  # 앱 밖 브라우저
     assert "새 앱 1.0.2이 있어요" in client.get("/counter", headers={"user-agent": COUNTER_OLD}).text
@@ -78,3 +78,26 @@ def test_camdiag_records_and_counter_controls(client):  # noqa: F811
     assert rows[0]["webview"] and rows[0]["app"] == "1.0 counter" and rows[0]["black"] and len(rows[0]["cams"]) == 2
     assert "SM-X200" in rows[0]["android"]
     assert client.post("/counter/api/camdiag", content=b"[1,2]", headers={"content-type": "application/json"}).json()["ok"] is False
+
+
+def test_install_links_use_http_pair(client, apks, monkeypatch):  # noqa: F811
+    monkeypatch.delenv("PUBLIC_DEMO", raising=False)
+    from fastapi.testclient import TestClient
+    from app.main import app as _app
+    with TestClient(_app, base_url="https://172.30.1.22:8443", client=("172.30.1.50", 50000)) as tab:
+        r = tab.get("/install", follow_redirects=False)
+        assert r.status_code == 307 and r.headers["location"] == "http://172.30.1.22:8000/install"
+        page = tab.get("/counter", headers={"user-agent": COUNTER_OLD}).text
+        assert 'href="http://172.30.1.22:8000/install"' in page
+    with TestClient(_app, base_url="http://172.30.1.22:8000", client=("172.30.1.50", 50000)) as tab:
+        page = tab.get("/install").text
+        assert 'href="http://172.30.1.22:8000/install/customer.apk"' in page and "siso-customer://setup?server=172.30.1.22:8443" in page
+
+
+def test_install_public_keeps_relative(client, apks, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("PUBLIC_DEMO", "1")
+    from fastapi.testclient import TestClient
+    from app.main import app as _app
+    with TestClient(_app, base_url="https://siso-demo.onrender.com") as c:
+        r = c.get("/install", follow_redirects=False)
+        assert r.status_code == 200 and 'href="/install/customer.apk"' in r.text

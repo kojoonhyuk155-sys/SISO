@@ -142,6 +142,7 @@ templates.env.globals["public_demo"] = public.on
 templates.env.globals["screen_version"] = appver.SCREEN
 templates.env.globals["static_v"] = appver.STATIC_V
 templates.env.globals["app_update"] = appver.app_update
+templates.env.globals["http_url"] = lambda request, path: _http_url(request, path)
 templates.env.globals["why_numbers"] = public.why_numbers
 
 
@@ -1168,6 +1169,16 @@ def ops_print(request: Request):
 
 
 # ── 안드로이드 앱 설치(/install) ─────────────────────────────
+def _http_url(request: Request, path: str) -> str:
+    """설치·업데이트 링크: 노트북 서버면 인증서 경고가 없는 http 짝 포트 절대 주소, 공개 체험판(진짜 인증서)이면 그대로."""
+    if public.on():
+        return path
+    host = (request.url.hostname or "").lower()
+    if host != "localhost" and not inst.valid_server(f"{host}:1"):
+        host = ops.lan_ip()
+    return f"http://{host}:{inst.http_port(request.url.port, request.url.scheme)}{path}"
+
+
 def _install_url(request: Request) -> str:
     """처음 보는 휴대폰이 인증서 경고 없이 열도록 http 주소로 만든다. 포트는 요청이 들어온 서버의 짝."""
     return f"http://{ops.lan_ip()}:{inst.http_port(request.url.port, request.url.scheme)}/install"
@@ -1175,6 +1186,8 @@ def _install_url(request: Request) -> str:
 
 @app.get("/install", response_class=HTMLResponse)
 def install_page(request: Request):
+    if request.url.scheme == "https" and not public.on():  # 노트북 https(자체 인증서) → 경고 없는 http 짝으로
+        return RedirectResponse(_http_url(request, "/install"), status_code=307)
     host = (request.url.hostname or "").lower()
     if host != "localhost" and not inst.valid_server(f"{host}:1"):
         host = ops.lan_ip()
@@ -1182,6 +1195,7 @@ def install_page(request: Request):
     apps = inst.apps()
     for a in apps:
         a["link"] = inst.deep_link(a["key"], server)
+        a["apk"] = _http_url(request, f"/install/{a['key']}.apk")
     return render(request, "install.html", apps=apps, server=server,
                   ios=inst.is_ios(request.headers.get("user-agent", "")),
                   mine=appver.app_in(request.headers.get("user-agent", "")))
