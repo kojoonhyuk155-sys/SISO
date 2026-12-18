@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}핫딜 쿠폰{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<a class="text-link" href="/wallet#hotdeals">{{ icon("back", 17) }} 월렛</a>
+{% if new %}<div class="alert ok">샀어요! 가게에서 이 화면을 보여 주세요.</div>{% endif %}
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
+<section class="card voucher {{ v.status }}">
+  {% if v.status == 'used' %}<span class="voucher-stamp">사용 완료</span>{% elif v.status == 'expired' %}<span class="voucher-stamp" style="border-color:var(--muted);color:var(--muted)">기간 지남</span>{% endif %}
+  <div class="muted">SISO 핫딜 · {{ store.name if store else '' }}</div>
+  <p class="vt">{{ v.title }}</p>
+  <div class="voucher-code" aria-label="교환 번호">{{ v.code[:3] }} {{ v.code[3:] }}</div>
+  <div class="muted keep">{{ v.siso|won }}시소로 삼 · {{ v.created_at|mdhm }} · {% if v.status == 'active' %}{{ v.expires_at|mdhm }}까지{% elif v.used_at %}{{ v.used_at|mdhm }} 사용{% endif %}</div>
+  {% if v.status == 'active' %}
+  <form method="post" action="/wallet/hotdeal/{{ v.id }}/use" style="margin-top:14px" onsubmit="return confirm('가게 직원이 확인했나요? 누르면 쿠폰이 사용 처리돼요.')">
+    <button class="btn">직원 확인 · 사용 처리</button>
+  </form>
+  <div class="muted" style="font-size:12px;margin-top:6px">직원이 직접 누르거나, 사장님 화면에서 번호로 처리해요.</div>
+  {% endif %}
+</section>
+<div class="card">
+  <div class="kv">
+    <dt>가게</dt><dd>{% if store %}<a href="/store/{{ store.id }}">{{ store.name }}</a> · {{ store.alley }}{% endif %}</dd>
+    <dt>메뉴 가격</dt><dd>{{ v.list_price|won }}원</dd>
+    <dt>쓰는 법</dt><dd>{{ rule }}</dd>
+  </div>
+</div>
+{% endblock %}

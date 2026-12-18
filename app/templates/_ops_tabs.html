@@ -79,6 +79,26 @@
   </div>
 </div>
 
+<div class="cols">
+  <div class="card">
+    <div class="row"><h2 style="margin:0">SISO 수익 (12/18 v7)</h2><span class="muted">서울시 홍보비·광고 단가는 가정</span></div>
+    {% set rv = revenue %}
+    <table>
+      <tr><td>시소 핫딜 판매 ({{ rv.deal_count }}장)</td><td class="num">{{ rv.deal_siso|won }}원</td></tr>
+      <tr><td>홈 배너 · 서울시 협찬 ({{ rv.sponsor_n }}칸 × 하루 {{ (rv.sponsor_daily // (rv.sponsor_n or 1))|won }}원)</td><td class="num">하루 {{ rv.sponsor_daily|won }}원</td></tr>
+      <tr><td>홈 배너 · 가게 광고 ({{ rv.store_ads }}칸)</td><td class="num">하루 {{ (rv.store_ads * rv.store_ad_daily)|won }}원</td></tr>
+      <tr><td>요금제 월 이용료 ({% for k, n in rv.by_plan.items() %}{{ plans[k].name }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %})</td><td class="num">월 {{ rv.monthly|won }}원</td></tr>
+      <tr><td>성과 수수료(승인 결제 기준)</td><td class="num">{{ totals.fee|won }}원{{ ' (면제 중)' if fee_waived }}</td></tr>
+    </table>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">홈 배너 누르기</h2><span class="pill">{{ revenue.click_total }}번</span></div>
+    <table>
+      {% for b in revenue.banners %}<tr><td>{{ b.label }} · {{ b.title }}{% if b.soon %} <span class="muted">(곧 열려요)</span>{% endif %}</td><td class="num">{{ revenue.clicks.get(b.key, 0) }}</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+
 
 {% elif tab == "rules" %}
 <form class="card" id="rules" method="post" action="/admin/rules">

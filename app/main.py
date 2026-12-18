@@ -39,11 +39,13 @@ from app import pay as sp
 from app import install as inst
 from app import public
 from app import version as appver
+from app import growth as gr
 from app.barcode import code128_svg
 from app.providers import citydata
 from app.providers.places import places as live_places
 from app.db import UPLOAD_DIR, engine, get_session, init_db, set_setting
-from app.models import BikeRide, Checkin, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide, User
+from app.models import (BikeRide, Checkin, HotdealVoucher, Ledger, OpsLog, Receipt, Review, StepLog, Store, TaxiRide,
+                        User)
 from app.providers import seoul
 from app.providers.ocr import get_ocr
 from app.seed import default_event_end, reset, seed
@@ -364,7 +366,9 @@ def home(request: Request, session: Session = Depends(get_session), user: User =
                   bikes_json=json.dumps(bike["data"] or [], ensure_ascii=False),
                   trains_json=json.dumps(seoul.next_trains(2), ensure_ascii=False),
                   station=dict(name=seoul.SUBWAY_STATION, lat=seoul.SUBWAY_POS[0], lng=seoul.SUBWAY_POS[1]),
-                  bike_at=bike["at"], bike_src=bike["source"], sub_at=sub["at"], sub_src=sub["source"])
+                  bike_at=bike["at"], bike_src=bike["source"], sub_at=sub["at"], sub_src=sub["source"],
+                  banners=gr.banners(session, now), banner_href=gr.banner_href,
+                  deals=sorted(gr.hotdeals(session, user, now), key=lambda d: (d["left"] == 0, d["siso"]))[:6])
 
 
 # ── 2. 관람 QR 인증 ──────────────────────────────────────
@@ -465,8 +469,96 @@ def phone_view(request: Request, u: str = "/"):
 
 @app.get("/map")
 def map_page():
-    """예전 주소(인쇄물·대본): 홈이 지도를 겸한다."""
-    return RedirectResponse("/#now", status_code=307)
+    """예전 주소(인쇄물·대본): 아래 탭 '지도'(12/18 v7)."""
+    return RedirectResponse("/app/map", status_code=307)
+
+
+@app.get("/app/map", response_class=HTMLResponse)
+def app_map(request: Request, region: str = "", session: Session = Depends(get_session),
+            user: User = Depends(current_user)):
+    """페이백 지도 탭: 지도 + 끌어올리는 '지역별 페이백' 시트(지역을 고르면 그 지역 가게만)."""
+    now = datetime.now()
+    checkin = sv.active_checkin(session, user.id, now)
+    event = sv.event_of(session, checkin)
+    map_event = event if not (event.demo and sv.venue_stores(session, event)[1]) else sv.get_event(session)
+    rows = sorted(_store_rows(session, user, now), key=lambda r: -r["rate_bp"])
+    regs = gr.regions(rows)
+    sv.log_step(session, user.id, "map_view", "지도 탭")
+    level, source = sv.congestion(session)
+    return render(request, "map.html", user=user, rows=rows, regions=regs, region=region if region in
+                  {r["name"] for r in regs} else "", rows_json=json.dumps(rows, ensure_ascii=False),
+                  regions_json=json.dumps(regs, ensure_ascii=False), map_event=map_event, level=level, source=source,
+                  after_left=sv.after_remaining(checkin, now), deal_stores={d["store_id"] for d in gr.HOTDEALS})
+
+
+# ── 시소 핫딜(12/18 v7): 모은 시소로 가게 음료·안주·사이드 ─────────────
+@app.get("/app/hotdeal", response_class=HTMLResponse)
+def app_hotdeal(request: Request, kind: str = "", msg: str = "", err: str = "",
+                session: Session = Depends(get_session), user: User = Depends(current_user)):
+    now = datetime.now()
+    deals = gr.hotdeals(session, user, now)
+    if kind in gr.HOTDEAL_KINDS:
+        deals = [d for d in deals if d["kind"] == kind]
+    return render(request, "hotdeal.html", user=user, deals=deals, kind=kind, kinds=gr.HOTDEAL_KINDS,
+                  avail=sp.available(session, user), rule=gr.HOTDEAL_RULE, msg=msg, err=err,
+                  ends=next(iter(gr.hotdeals(session, user, now)), {}).get("ends"))
+
+
+@app.post("/app/hotdeal/{key}/buy")
+def app_hotdeal_buy(key: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    try:
+        v = gr.buy_hotdeal(session, user, key)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/app/hotdeal?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/wallet/hotdeal/{v.id}?new=1", status_code=303)
+
+
+def _my_voucher(session: Session, user: User, vid: int) -> HotdealVoucher:
+    v = session.get(HotdealVoucher, vid)
+    if not v or v.user_id != user.id:
+        raise HTTPException(404, "핫딜 쿠폰을 찾을 수 없어요.")
+    return v
+
+
+@app.get("/wallet/hotdeal/{vid}", response_class=HTMLResponse)
+def wallet_hotdeal(vid: int, request: Request, new: int = 0, msg: str = "", err: str = "",
+                   session: Session = Depends(get_session), user: User = Depends(current_user)):
+    gr.vouchers(session, user.id)  # 기간 지난 것 정리
+    v = _my_voucher(session, user, vid)
+    return render(request, "hotdeal_voucher.html", user=user, v=v, store=session.get(Store, v.store_id), new=new,
+                  msg=msg, err=err, rule=gr.HOTDEAL_RULE)
+
+
+@app.post("/wallet/hotdeal/{vid}/use")
+def wallet_hotdeal_use(vid: int, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    """가게 직원이 손님 휴대폰에서 '직원 확인'을 누른다(카운터·사장님 화면에서도 번호로 처리 가능)."""
+    v = _my_voucher(session, user, vid)
+    try:
+        gr.use_voucher(session, v)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/wallet/hotdeal/{vid}?err={quote(str(e))}", status_code=303)
+    return RedirectResponse(f"/wallet/hotdeal/{vid}?msg={quote('사용 완료! 맛있게 드세요.')}", status_code=303)
+
+
+# ── 홈 배너(12/18 v7): 서울시 협찬 행사 · 가게 광고 · 핫딜 ─────────────
+@app.get("/go/banner/{key}")
+def go_banner(key: str, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    b = gr.banner(key)
+    if not b:
+        return RedirectResponse("/customer", status_code=303)
+    gr.log_banner(session, user.id, key)
+    return RedirectResponse(gr.banner_target(b), status_code=303)
+
+
+@app.get("/app/promo/{key}", response_class=HTMLResponse)
+def app_promo(key: str, request: Request, session: Session = Depends(get_session), user: User = Depends(current_user)):
+    b = gr.banner(key)
+    if not b or b["kind"] != "seoul":
+        raise HTTPException(404, "행사를 찾을 수 없어요.")
+    now = datetime.now()
+    stores = ua.stores_near(session, b["lat"], b["lng"], 1500, user.id, now, n=4)
+    return render(request, "promo.html", user=user, b=dict(b, label=gr.BANNER_LABEL[b["kind"]]), stores=stores,
+                  festival=gr.FESTIVAL, live=b["start"] <= now.date() <= b["end"])
 
 
 # ── 4. 점포 상세 ─────────────────────────────────────────
@@ -610,7 +702,9 @@ def wallet(request: Request, msg: str = "", err: str = "", session: Session = De
                   transit_used=-sum(l.amount for l in ledger if l.memo.startswith(tr.MEMO_PREFIX)),
                   coupons=sp.coupons(session, user.id), avail=sp.available(session, user), held=sp.held(session, user.id),
                   store_names={s.id: s.name for s in stores}, coupon_amounts=sp.COUPON_AMOUNTS, demo_note=sp.DEMO_NOTE,
-                  pay_cards=sp.cards(session, user.id), companies=sp.CARD_COMPANIES)
+                  pay_cards=sp.cards(session, user.id), companies=sp.CARD_COMPANIES,
+                  vouchers=gr.vouchers(session, user.id, now),
+                  hotdeal_used=-sum(l.amount for l in ledger if l.kind == "hotdeal"))
 
 
 @app.post("/wallet/card")
@@ -853,7 +947,8 @@ def app_events(request: Request, session: Session = Depends(get_session), user: 
     return render(request, "events.html", user=user, event=my_event, now=now, today=today, after=after,
                   progress=progress, event_ended=now >= my_event.end_at,
                   spots_today=ua.spot_visits_today(session, user.id, now), ddp=ddp, near=near[:15],
-                  ev_src=ev["source"], ev_at=ev["at"], pb=pb)
+                  ev_src=ev["source"], ev_at=ev["at"], pb=pb,
+                  deals=sorted((d for d in gr.hotdeals(session, user, now) if d["left"]), key=lambda d: d["siso"]))
 
 
 @app.get("/app/spots", response_class=HTMLResponse)
@@ -1013,6 +1108,7 @@ def _owner_dashboard(session: Session, store: Store) -> dict:
         promo_max=max(0, min(pb.PROMO_MAX_BP, pb.STORE_BURDEN_MAX_BP - base - pb.ACTION_BP * len(enabled))),
         users_all={u.id: u.name for u in session.exec(select(User)).all()},
         store_reviews=_store_review_summary(session, store),
+        hotdeal=gr.store_hotdeals(session, store, now), plan=gr.plan_of(store),
     )
 
 
@@ -1080,6 +1176,46 @@ def owner_store(store_id: int, vacancy: str = Form(...), reservations: str = For
     session.commit()
     return _back(store_id, f"{s.name} 설정을 저장했어요{note}")
 
+
+
+# ── 8-1. 입점·요금 안내(12/18 v7): 시장 조사 근거와 요금제 ─────────────
+@app.get("/owner/plans", response_class=HTMLResponse, dependencies=[Depends(require_staff)])
+def owner_plans(request: Request, store: str = "", msg: str = "", session: Session = Depends(get_session)):
+    current = session.get(Store, int(store)) if store.isdigit() else None
+    return render(request, "owner_plans.html", stores=session.exec(select(Store).order_by(Store.id)).all(),
+                  current=current, plan=gr.plan_of(current) if current else None, plans=gr.PLANS,
+                  basis=gr.PLAN_BASIS, market=gr.MARKET, restaurant=gr.RESTAURANT, fees=gr.fee_rows(),
+                  appeals=gr.APPEALS, monthly_profit=gr.MONTHLY_PROFIT, ticket=gr.TICKET, contrib=gr.CONTRIB,
+                  card_merchants=gr.CARD_MERCHANTS, sponsor_daily=gr.SPONSOR_DAILY, store_ad_daily=gr.STORE_AD_DAILY,
+                  msg=msg)
+
+
+@app.post("/owner/plan/{store_id}", dependencies=[Depends(require_staff)])
+def owner_plan(store_id: int, plan: str = Form(...), session: Session = Depends(get_session)):
+    st = _store_or_404(session, store_id)
+    try:
+        gr.set_plan(session, st, plan)
+    except sv.SisoError as e:
+        return RedirectResponse(f"/owner/plans?store={store_id}&msg={quote(str(e))}", status_code=303)
+    done = f"{st.name} 요금제를 {gr.plan_of(st)['name']}(으)로 바꿨어요."
+    return RedirectResponse(f"/owner/plans?store={store_id}&msg={quote(done)}", status_code=303)
+
+
+@app.post("/owner/hotdeal/use", dependencies=[Depends(require_staff)])
+def owner_hotdeal_use(store_id: int = Form(...), code: str = Form(...), session: Session = Depends(get_session)):
+    """사장님 화면: 손님이 불러 준 6자리 핫딜 번호로 사용 처리."""
+    st = _store_or_404(session, store_id)
+    code = "".join(ch for ch in code if ch.isdigit())
+    v = session.exec(select(HotdealVoucher).where(HotdealVoucher.store_id == st.id, HotdealVoucher.code == code)
+                     .order_by(HotdealVoucher.created_at.desc())).first()
+    try:
+        if not v:
+            raise sv.SisoError(f"우리 가게 핫딜 번호 {code or '(빈 값)'}를 찾지 못했어요.")
+        gr.use_voucher(session, v, st.id)
+        msg = f"핫딜 {v.title} 사용 처리(번호 {v.code})"
+    except sv.SisoError as e:
+        msg = str(e)
+    return RedirectResponse(f"/owner?store={st.id}&msg={quote(msg)}#hotdeal", status_code=303)
 
 
 # ── 9. 시연 운영 보조(/ops): 노트북에서만 ────────────────────
@@ -1167,7 +1303,8 @@ def _ops_data(request: Request, session: Session) -> dict:
                   funders=fin.FUNDERS, settle=fin.settlement(session, now), fee_waived=fin.fee_waived(session),
                   rules_vals=rules.load(session), rule_fields=rules.FIELDS, fraud=fin.fraud(session),
                   rule_err=request.query_params.get("rule_err", ""),
-                  break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session), bike_total=bike.total_used(session))
+                  break_even=fin.BREAK_EVEN_NEW_SHARE, taxi_total=taxi.total_used(session), bike_total=bike.total_used(session),
+                  revenue=gr.revenue(session, now), plans=gr.PLANS)
 
 
 @app.get("/owner/layers/areas.geojson", dependencies=[Depends(require_staff)])

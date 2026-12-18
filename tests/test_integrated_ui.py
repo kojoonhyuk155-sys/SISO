@@ -1,4 +1,4 @@
-"""통합 UI: 아래 탭(홈·이벤트·인증·월렛·마이), 휴대폰 전환 버튼 숨김, 마이 화면의 점주·운영 링크."""
+"""통합 UI: 아래 탭(홈·지도·이벤트·인증·월렛·마이, 12/18 v7 지도 탭 다시 추가), 휴대폰 전환 버튼 숨김, 마이 화면의 점주·운영 링크."""
 import re
 from pathlib import Path
 
@@ -11,7 +11,7 @@ def _tabs(page: str) -> list[str]:
 
 
 def test_bottom_tabs_have_events(client):  # noqa: F811
-    assert _tabs(client.get("/").text) == ["홈", "이벤트", "인증", "월렛", "마이"]
+    assert _tabs(client.get("/").text) == ["홈", "지도", "이벤트", "인증", "월렛", "마이"]
     ev = client.get("/app/events").text.split('aria-label="이용자 메뉴"', 1)[1].split("</nav>", 1)[0]
     assert re.search(r'href="/app/events" class="on"', ev)
 

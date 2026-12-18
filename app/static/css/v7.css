@@ -1,0 +1,141 @@
+/* 12/18 v7: 홈 배너(서울시 협찬·광고·핫딜) · 시소 핫딜 · 지도 탭(지역별 페이백 시트) · 사장님 요금제 */
+
+/* ── 홈 배너 슬라이드 ── */
+.home-banners { position: relative; min-width: 0; }
+.banner-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: var(--radius); overscroll-behavior-x: contain; }
+.banner-track::-webkit-scrollbar { display: none; }
+.banner-track > .banner-slide { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; margin: 0; border-radius: var(--radius); }
+.home-banners .home-event { min-height: 300px; }
+.banner-ad { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 300px; padding: 20px 20px 46px; color: #fff; border: 0; text-decoration: none; }
+.banner-ad:hover { color: #fff; }
+.banner-ad.tone-ember { background: radial-gradient(120% 90% at 85% 10%, #ffb347 0, #e8590c 45%, #4a1b06 100%); }
+.banner-ad.tone-navy { background: radial-gradient(120% 90% at 85% 10%, #5b7cff 0, #24346e 50%, #0b1026 100%); }
+.banner-ad.tone-green { background: radial-gradient(120% 90% at 85% 10%, #63e6be 0, #0b7285 50%, #062a33 100%); }
+.banner-ad.tone-violet { background: radial-gradient(120% 90% at 85% 10%, #da77f2 0, #6741d9 50%, #1c0f44 100%); }
+.banner-ad.tone-brand { background: radial-gradient(120% 90% at 85% 10%, #ffd589 0, #ffad38 40%, #18234a 100%); }
+.banner-art { position: absolute; z-index: -1; right: -18px; top: -10px; opacity: .22; color: #fff; }
+.banner-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+.banner-tag { padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.2); border: 1px solid rgba(255,255,255,.35); font-size: 12px; font-weight: 700; backdrop-filter: blur(4px); }
+.banner-tag.soon { background: rgba(0,0,0,.28); }
+.banner-title { font-size: clamp(22px, 3.4vw, 30px); line-height: 1.25; letter-spacing: -.02em; text-shadow: 0 1px 10px rgba(0,0,0,.35); }
+.banner-sub { color: rgba(255,255,255,.88); font-size: 14px; }
+.banner-cta { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 9px 14px; border-radius: 10px; background: #fff; color: var(--navy); font-weight: 800; font-size: 14px; }
+.banner-nav { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: space-between; align-items: center; padding: 0 16px; pointer-events: none; }
+.banner-dots { display: flex; gap: 5px; pointer-events: auto; }
+.banner-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 99px; background: rgba(255,255,255,.45); cursor: pointer; transition: width .2s; }
+.banner-dots button.on { width: 20px; background: #fff; }
+.banner-count { padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.42); color: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@media (min-width: 600px) { .home-banners .home-event, .banner-ad { min-height: 260px; } }
+
+/* ── 홈 핫딜 띠 · 핫딜 목록 ── */
+.pill.deal-pill { background: #fff0e6; color: #c2410c; font-size: 12px; vertical-align: 3px; }
+.deal-row { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: thin; }
+.deal-mini { flex: 0 0 148px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 3px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); text-decoration: none; }
+.deal-mini:hover { border-color: var(--accent); }
+.deal-mini.sold { opacity: .55; }
+.deal-kind { align-self: flex-start; padding: 2px 7px; border-radius: 6px; background: var(--accent-soft); color: var(--siso); font-size: 11px; font-weight: 800; }
+.deal-store { font-size: 12px; }
+.deal-price { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.deal-price s { color: var(--muted); font-size: 12px; }
+.deal-price b { color: #c2410c; font-size: 17px; }
+.deal-price small { font-size: 11px; margin-left: 1px; }
+.deal-left { font-size: 12px; color: var(--muted); }
+.home-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .home-links { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.hd-hero { position: relative; overflow: hidden; color: #fff; border: 0; background: radial-gradient(120% 100% at 90% 0, #ffb347 0, #e8590c 45%, #3b1405 100%); }
+.hd-hero .muted { color: rgba(255,255,255,.85); }
+.hd-hero h1 { margin: 4px 0 6px; color: #fff; }
+.hd-timer { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border-radius: 99px; background: rgba(0,0,0,.28); font-weight: 800; font-variant-numeric: tabular-nums; }
+.hd-list { display: grid; gap: 10px; }
+@media (min-width: 700px) { .hd-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hd-card { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; margin: 0; scroll-margin-top: 80px; }
+.hd-card:target { outline: 2px solid var(--accent); }
+.hd-thumb { width: 64px; height: 64px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--siso); font-weight: 900; font-size: 13px; }
+.hd-thumb.k-안주 { background: #ffe8de; color: #b4380b; }
+.hd-thumb.k-사이드 { background: #e7f5ff; color: #1864ab; }
+.hd-card h3 { margin: 0 0 2px; font-size: 17px; }
+.hd-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0; }
+.hd-price .off { color: #e8590c; font-weight: 900; font-size: 18px; }
+.hd-price b { font-size: 20px; }
+.hd-price s { color: var(--muted); }
+.hd-stock { height: 6px; border-radius: 99px; background: #eef0f4; overflow: hidden; margin: 4px 0 8px; }
+.hd-stock i { display: block; height: 100%; background: linear-gradient(90deg, #ffad38, #e8590c); }
+.hd-card form, .hd-card .btn { margin: 0; }
+.hd-card .btn { width: 100%; }
+
+/* 핫딜 쿠폰(교환권) */
+.voucher { position: relative; text-align: center; padding: 22px 18px; border: 2px dashed var(--accent); background: #fffaf0; }
+.voucher.used, .voucher.expired { border-color: var(--line); background: #f6f7f9; filter: grayscale(.6); }
+.voucher-code { font-size: 44px; font-weight: 900; letter-spacing: .18em; font-variant-numeric: tabular-nums; margin: 8px 0; color: var(--navy); }
+.voucher-stamp { position: absolute; top: 14px; right: 14px; transform: rotate(12deg); padding: 4px 10px; border: 2px solid var(--ok, #2f9e44); color: var(--ok, #2f9e44); border-radius: 8px; font-weight: 900; }
+.voucher .vt { font-size: 22px; font-weight: 900; margin: 0; }
+.hd-vlist .item { align-items: center; }
+
+/* ── 지도 탭: 화면 가득 지도 + 끌어올리는 지역별 페이백 시트 ── */
+body.mapx-page .wrap { padding-bottom: 0; }
+body.mapx-page .foot { display: none; }
+.mapx { position: fixed; left: 0; right: 0; top: 64px; bottom: 58px; z-index: 5; background: #e9edf3; }
+.mapx > .smap { position: absolute; inset: 0; margin: 0; border-radius: 0; }
+.mapx #payMap { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+.mapx-top { position: absolute; z-index: 600; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.mapx-top > * { pointer-events: auto; }
+.mapx-title { padding: 7px 12px; border-radius: 10px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.12); font-weight: 800; }
+.rsheet { position: absolute; z-index: 1001; left: 0; right: 0; bottom: 0; height: 88%; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(16,24,40,.16); display: flex; flex-direction: column; transform: translateY(calc(100% - var(--peek, 168px))); transition: transform .28s cubic-bezier(.2,.8,.2,1); touch-action: none; }
+.rsheet.dragging { transition: none; }
+.rsheet-grip { flex: none; padding: 8px 16px 6px; cursor: grab; user-select: none; }
+.rsheet-grip i { display: block; width: 40px; height: 5px; margin: 0 auto 8px; border-radius: 99px; background: #cfd5df; }
+.rsheet-grip .row { margin: 0; }
+.rsheet-grip h2 { margin: 0; font-size: 18px; }
+.rsheet-body { flex: 1; overflow-y: auto; padding: 0 16px 16px; touch-action: pan-y; overscroll-behavior: contain; }
+.reg-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; touch-action: pan-x; }
+.reg-strip::-webkit-scrollbar { display: none; }
+.reg-chip { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 92px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
+.reg-chip b { font-size: 13px; }
+.reg-chip .rv { font-size: 17px; font-weight: 900; }
+.reg-chip.on { border-color: var(--navy); box-shadow: inset 0 0 0 1px var(--navy); background: var(--brand-soft); }
+.reg-list { display: grid; gap: 8px; margin: 6px 0 12px; }
+.reg-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.reg-row.on { border-color: var(--navy); background: var(--brand-soft); }
+.reg-row .rbar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: #eef0f4; overflow: hidden; }
+.reg-row .rbar i { display: block; height: 100%; border-radius: 99px; }
+.reg-row .rate { font-weight: 900; font-size: 18px; }
+.reg-stores .item { padding: 10px 0; gap: 10px; }
+.reg-stores .item[hidden] { display: none; }
+.reg-stores .item > div:nth-child(2) { flex: 1; min-width: 0; text-align: left; }
+.reg-stores .deal-dot { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #fff0e6; color: #c2410c; font-size: 11px; font-weight: 800; }
+.reg-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 6px; }
+@media (min-width: 768px) {
+  .mapx { top: 113px; bottom: 0; }
+  .rsheet { left: 16px; right: auto; width: 380px; top: 16px; bottom: 16px; height: auto; border-radius: 16px; transform: none !important; }
+  .rsheet-grip i { display: none; }
+  .mapx-top { left: 412px; }
+}
+
+/* ── 사장님 요금제 ── */
+.plan-grid { display: grid; gap: 12px; }
+@media (min-width: 900px) { .plan-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plan { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.plan.cur { outline: 2px solid var(--accent); }
+.plan h3 { margin: 0; }
+.plan .price { font-size: 26px; font-weight: 900; letter-spacing: -.02em; }
+.plan .price small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.plan ul { margin: 0; padding-left: 18px; }
+.plan .basis { font-size: 13px; color: var(--muted); background: #f7f8fa; border-radius: 10px; padding: 8px 10px; }
+.plan .basis li { margin: 3px 0; }
+.mk-bar { display: grid; grid-template-columns: 9.5em 1fr 4.2em; gap: 8px; align-items: center; margin: 8px 0; font-size: 14px; }
+.mk-bar .bar { height: 12px; border-radius: 99px; background: #eef0f4; overflow: hidden; margin: 0; }
+.mk-bar .bar i { display: block; height: 100%; background: var(--navy); }
+.mk-bar.siso .bar i { background: var(--accent); }
+.appeal-grid { display: grid; gap: 10px; }
+@media (min-width: 700px) { .appeal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.appeal { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.appeal b { display: block; margin-bottom: 3px; }
+.src { font-size: 12px; color: var(--muted); }
+.own-hd-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.own-hd-form input { max-width: 160px; letter-spacing: .15em; font-weight: 800; }
+.mapx .smap-legend { bottom: auto; top: 52px; left: 10px; }
+.mapx .smap-fold { bottom: auto; top: 52px; left: auto; right: 10px; }
+.mapx .leaflet-top.leaflet-left { top: 48px; }
+.mapx .leaflet-top.leaflet-right, .mapx .leaflet-control-zoom { margin-top: 6px; }
+@media (min-width: 768px) { #rHint { display: none; } .mapx .smap-legend { left: 456px; } .mapx .smap-fold { right: 10px; } .mapx .leaflet-top.leaflet-left { left: 396px; } }

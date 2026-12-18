@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}요금제 · 입점 안내{% endblock %}
+{% block wrapclass %}wide{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="/static/css/dashboards.css?v={{ static_v }}">{% endblock %}
+{% block content %}
+{% from "components/_icons.html" import icon %}
+<div class="own-head">
+  <div><h1 style="margin:0">SISO 요금제 · 입점 안내</h1><span class="muted">사장님께 · 시장 조사 근거와 함께</span></div>
+  <a class="btn ghost" style="width:auto" href="/owner{% if current %}?store={{ current.id }}{% endif %}">{{ icon("back", 17) }} 사장님 대시보드</a>
+  <form method="get" action="/owner/plans" class="own-pick">
+    <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
+    <select name="store" id="st" onchange="this.form.submit()">
+      <option value="">가게 고르기</option>
+      {% for s in stores %}<option value="{{ s.id }}" {{ 'selected' if current and current.id == s.id }}>{{ s.name }} · {{ plans[s.plan or 'basic'].name }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+<div data-keep>
+
+<section class="card own-sec">
+  <div class="sec-h"><h2>왜 시소인가요</h2><span class="muted">토스·네이버 단말기와 같이 쓰는 '손님 데려오기' 도구</span></div>
+  <div class="appeal-grid">
+    {% for t, d in appeals %}<div class="appeal"><b>{{ loop.index }}. {{ t }}</b><span class="muted">{{ d }}</span></div>{% endfor %}
+  </div>
+</section>
+
+<div class="own-grid">
+  <section class="card own-sec">
+    <div class="sec-h"><h2>사장님들이 지금 쓰는 결제 단말기</h2><span class="muted">신용카드 가맹점 {{ (card_merchants / 10000)|round|int }}만 곳 중</span></div>
+    {% for m in market %}
+    <div class="mk-bar"><span>{{ m.name }}</span><span class="bar"><i style="width:{{ (m.share * 100)|round(1) }}%"></i></span><b>{{ (m.share * 100)|round(1) }}%</b></div>
+    <div class="src" style="margin:-4px 0 8px">{{ (m.stores / 10000)|round(1) }}만 곳 · {{ m.at }} · {{ m.note }} · {{ m.src }}</div>
+    {% endfor %}
+    <div class="muted" style="font-size:13px">시점이 서로 달라(2025 상반기 가맹점 수 · 2026 설치 수) 대략의 비중이에요. 토스는 2년 반 만에 전체의 약 6곳 중 1곳까지 늘었고, 포스 월 이용료 0원·약정 없음이 기준선이 됐어요.</div>
+    <h3 style="margin:14px 0 6px;font-size:15px">외식업 사장님 한 곳의 1년</h3>
+    <table class="own-tbl">
+      <tr><td>연평균 매출</td><td class="num">{{ restaurant.sales|won }}원</td></tr>
+      <tr><td>영업이익률 (→ 월 영업이익)</td><td class="num">{{ (restaurant.op_margin * 100)|round(1) }}% (약 {{ (monthly_profit / 10000)|round|int }}만 원)</td></tr>
+      <tr><td>하루 손님 · 객단가(추정)</td><td class="num">{{ restaurant.visitors_per_day }}명 · 약 {{ ticket|won }}원</td></tr>
+      <tr><td>식재료비 비중</td><td class="num">{{ (restaurant.food_cost * 100)|round(1) }}%</td></tr>
+      <tr><td>배달앱 이용 · 키오스크 도입</td><td class="num">{{ (restaurant.delivery_app * 100)|round|int }}% · {{ (restaurant.kiosk * 100)|round|int }}%</td></tr>
+    </table>
+    <div class="src">{{ restaurant.src }}</div>
+  </section>
+
+  <section class="card own-sec">
+    <div class="sec-h"><h2>3만 원 결제 1건에 사장님이 내는 돈</h2><span class="muted">수수료만 비교</span></div>
+    {% set top = fees|map(attribute='won')|max %}
+    {% for f in fees %}
+    <div class="mk-bar{{ ' siso' if f.siso }}"><span>{{ f.name }}</span><span class="bar"><i style="width:{{ (f.won / top * 100)|round|int }}%"></i></span><b>{{ f.won|won }}원</b></div>
+    <div class="src" style="margin:-4px 0 8px">{{ (f.bp / 100)|round(2) }}% · {{ f.src }}</div>
+    {% endfor %}
+    <div class="muted" style="font-size:13px">시소는 SISO로 온 결제에만 수수료가 붙어요. 손님 페이백 중 가게 몫(기본 1.5~2% + 켠 행동 가산)은 손님 할인과 같은 성격이고, 저수요 가산은 공공·행사 재원이 내요. 가게 부담은 합쳐서 5%를 넘지 않아요.</div>
+  </section>
+</div>
+
+<section class="card own-sec">
+  <div class="sec-h"><h2>요금제</h2>{% if current %}<span class="muted">{{ current.name }} · 지금 <b>{{ plan.name }}</b></span>{% else %}<span class="muted">가게를 고르면 바로 바꿀 수 있어요</span>{% endif %}</div>
+  <div class="plan-grid">
+    {% for key, p in plans.items() %}
+    <div class="card plan{{ ' cur' if current and plan.key == key }}">
+      <div class="row"><h3>{{ p.name }}</h3>{% if current and plan.key == key %}<span class="pill siso">지금 요금제</span>{% endif %}</div>
+      <div class="price">월 {{ p.monthly|won }}원 <small>· 등록비 {{ p.join|won }}원 · 수수료 {{ p.fee_bp|pct }}</small></div>
+      <div class="muted">{{ p.for_ }}</div>
+      <ul>{% for x in p.perks %}<li>{{ x }}</li>{% endfor %}</ul>
+      <div class="basis"><b>이 값의 근거</b><ul>{% for b in basis[key] %}<li>{{ b }}</li>{% endfor %}</ul></div>
+      {% if current %}
+      <form method="post" action="/owner/plan/{{ current.id }}"><input type="hidden" name="plan" value="{{ key }}">
+        <button class="btn {{ 'secondary' if plan.key == key else 'accent-btn' }}" {{ 'disabled' if plan.key == key }}>{{ '지금 쓰는 중' if plan.key == key else p.name ~ '(으)로 바꾸기' }}</button></form>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="muted" style="font-size:13px;margin-top:10px">연매출 3억 이하 영세 가게는 스탠다드 등록비 면제 · 모든 요금제 첫 4주 수수료 면제 · 약정 없음. 결제·정산은 월 1회(1시소 = 1원).</div>
+</section>
+
+<section class="card own-sec">
+  <div class="sec-h"><h2>SISO는 이렇게 벌어요</h2><span class="muted">사장님 부담을 낮게 두고 여러 곳에서 나눠서</span></div>
+  <table class="own-tbl">
+    <tr><td>성과 수수료</td><td>SISO로 온 결제에만 1.0~1.5%</td></tr>
+    <tr><td>월 이용료</td><td>스탠다드 9,900원 · 프로 29,000원</td></tr>
+    <tr><td>시소 핫딜</td><td>손님이 핫딜을 살 때 낸 시소(가게는 메뉴 하나를 내주고 새 손님을 얻어요)</td></tr>
+    <tr><td>홈 배너 · 서울시 협찬</td><td>서울시 행사 홍보 슬라이드 하루 {{ sponsor_daily|won }}원(가정)</td></tr>
+    <tr><td>홈 배너 · 가게 광고</td><td>하루 {{ store_ad_daily|won }}원 · 프로는 월 7일 포함</td></tr>
+  </table>
+</section>
+
+<div class="muted src">출처: 금융위원회 2025 영세·중소가맹점 우대수수료(2025.2) · 토스피드 토스플레이스(2026.9) · MTN 네이버페이 커넥트 설치 현황(2026.10) · 농림축산식품부 2025 외식업체 경영실태조사(2026.3) · 배달플랫폼-입점업체 상생협의체 상생안 · 네이버파이낸셜 주문관리 수수료 · 국세청 리뷰 대가 주류 제공 안내(데일리안 2026.9). 서울시 홍보비·광고 단가는 가정이에요.</div>
+</div>
+{% endblock %}

@@ -51,7 +51,7 @@
   .home-event-copy { max-width: 62%; padding: 24px; }
   .home-event-image { left: auto; right: 0; width: 64%; height: 100%; object-position: center;
     -webkit-mask-image: linear-gradient(to right, transparent 0, #000 45%); mask-image: linear-gradient(to right, transparent 0, #000 45%); }
-  .home-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-links { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 768px) {
   .home-overview { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }

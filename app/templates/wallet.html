@@ -9,7 +9,7 @@
   <div>
     <h2 class="heading-meta">{{ icon("wallet", 18) }} 사용 가능한 시소</h2>
     <div class="balance-amount">{{ avail|won }} <span>시소</span></div>
-    <div class="muted">{% if held %}쿠폰에 예약 {{ held|won }} · {% endif %}누적 적립 {{ earned|won }} · 사용 {{ used|won }} · 환불로 회수 {{ clawed|won }}</div>
+    <div class="muted">{% if held %}쿠폰에 예약 {{ held|won }} · {% endif %}누적 적립 {{ earned|won }} · 사용 {{ used|won }}{% if hotdeal_used %} · 핫딜 {{ hotdeal_used|won }}{% endif %} · 환불로 회수 {{ clawed|won }}</div>
   </div>
   <div class="wallet-actions">
     <a class="btn accent-btn" href="/pay">{{ icon("scan", 17) }} 시소 페이</a>
@@ -89,6 +89,25 @@
   kind.addEventListener('change', sync); sync();
 })();
 </script>
+
+<section class="card" id="hotdeals">
+  <div class="row"><h2 style="margin:0">핫딜 쿠폰</h2><a class="text-link" href="/app/hotdeal">핫딜 보러 가기 {{ icon("chevron", 16) }}</a></div>
+  <div class="muted" style="margin:4px 0 8px">시소로 산 가게 음료·안주·사이드 교환권이에요. 가게에서 열어 6자리 번호를 보여 주세요.</div>
+  {% set act = vouchers|selectattr('status', 'equalto', 'active')|list %}
+  <div class="list hd-vlist">
+  {% for v in act %}
+    <a class="item" href="/wallet/hotdeal/{{ v.id }}"><span class="quick-icon">{{ icon("receipt", 19) }}</span>
+      <div><b>{{ v.title }}</b><div class="muted">{{ store_names.get(v.store_id, '') }} · {{ v.expires_at|mdhm }}까지</div></div>
+      <span class="btn accent-btn small" style="width:auto">열기</span></a>
+  {% else %}
+    <div class="empty muted">쓸 수 있는 핫딜 쿠폰이 없어요.</div>
+  {% endfor %}
+  </div>
+  {% set past_v = vouchers|rejectattr('status', 'equalto', 'active')|list %}
+  {% if past_v %}<details style="margin-top:8px"><summary class="muted">지난 핫딜 {{ past_v|length }}장</summary>
+    <div class="list">{% for v in past_v %}<a class="item" href="/wallet/hotdeal/{{ v.id }}"><span class="muted">{{ v.title }} · {{ store_names.get(v.store_id, '') }}</span><span class="muted">{{ '사용' if v.status == 'used' else '기간 지남' }}</span></a>{% endfor %}</div>
+  </details>{% endif %}
+</section>
 
 <section class="card" id="coupons">
   <div class="row"><h2 style="margin:0">내 쿠폰</h2></div>

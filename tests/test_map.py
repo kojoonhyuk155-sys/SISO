@@ -36,11 +36,12 @@ def test_adapter_has_fallback_and_https_mode(client):  # noqa: F811
 
 def test_home_is_the_map(client):  # noqa: F811
     r = client.get("/map", follow_redirects=False)
-    assert r.status_code == 307 and r.headers["location"] == "/#now"
+    assert r.status_code == 307 and r.headers["location"] == "/app/map"  # 12/18 v7: 아래 탭 '지도'
+
     html = client.get("/").text
     for part in ('id="homeMap"', 'class="fchip', 'data-dist="500"', 'id="sheet"', "/verify", "/app/spots", "따릉이"):
         assert part in html, part
-    assert 'href="/map"' not in html  # 아래 탭에서 지도 탭이 빠졌다
+    assert 'href="/app/map"' in html  # 12/18 v7: 아래 탭 '지도'(지역별 페이백)
 
 
 def test_owner_demand_map(client):  # noqa: F811

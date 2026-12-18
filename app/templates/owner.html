@@ -10,6 +10,7 @@
 <div class="own-head">
   <div><h1 style="margin:0">사장님 대시보드</h1><span class="muted">{{ now|mdhm if now is defined else '' }} 기준</span>{% if sample_count(request) %} <span class="tag sample">예시 데이터 포함</span>{% endif %}</div>
   <a class="btn secondary own-counter" href="/counter{% if current %}?store={{ current.id }}{% endif %}">{{ icon("receipt", 18) }} 카운터 열기</a>
+  <a class="btn ghost own-rv-link" href="/owner/plans{% if current %}?store={{ current.id }}{% endif %}">요금제 · 입점 안내{% if current %} ({{ plan.name }}){% endif %}</a>
   {% if current %}<a class="btn ghost own-rv-link" href="#reviews">★ 우리 가게 리뷰 {{ store_reviews.count }}{% if store_reviews.avg %} · {{ store_reviews.avg }}{% endif %}</a>{% endif %}
   <form method="get" action="/owner" class="own-pick">
     <label for="st" class="heading-meta">{{ icon("shop", 17) }} 내 가게</label>
@@ -50,7 +51,7 @@
     <details class="kpi-calc"><summary>계산 보기</summary>
       <div>시소 결제 보전 예정 <b>+{{ month.redeemed|won }}</b></div>
       <div>이 가게 지급 부담(기본·행동·직접 가산) <b>−{{ month.burden|won }}</b></div>
-      <div>SISO 수수료 1.5%{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
+      <div>SISO 수수료 {{ month.plan.fee_bp|pct }}{{ ' (면제)' if month.fee_waived }} <b>−{{ month.fee|won }}</b></div>
       <div class="kpi-calc-sum">= {{ '받을 돈 ' ~ month.net|won if month.net >= 0 else '낼 돈 ' ~ (-month.net)|won }}원 · 월 1회 정산</div>
     </details>
   </div>
@@ -207,7 +208,7 @@
       <tr><td class="sub">점포 부담분 (기본·행동·직접)</td><td class="num">{{ month.split.store|won }}</td></tr>
       <tr><td class="sub">공공·스폰서 (저수요 가산)</td><td class="num">{{ month.split.public|won }}</td></tr>
       <tr><td class="sub">행사 주최·자치구 (애프터·보너스)</td><td class="num">{{ month.split.event|won }}</td></tr>
-      <tr><td>SISO 수수료 1.5%{{ ' (시범 4주 면제)' if month.fee_waived }}</td><td class="num">{{ month.fee|won }}</td></tr>
+      <tr><td>SISO 수수료 {{ month.plan.fee_bp|pct }} · {{ month.plan.name }}{{ ' (시범 4주 면제)' if month.fee_waived }}</td><td class="num">{{ month.fee|won }}</td></tr>
       <tr><td>시소 결제 보전 예정</td><td class="num plus">+{{ month.redeemed|won }}</td></tr>
       <tr class="total"><td>월 정산 차액</td><td class="num">{{ month.net|won }}</td></tr>
     </table>
@@ -216,6 +217,23 @@
     <details class="own-more"><summary>계산 방법</summary>
       <div class="muted">신규 고객 결제 {{ month.new_sales|won }}원 · {{ month.new_count }}건. 비용 대비 이익 = 공헌이익(신규 고객 결제액 × (1 − 변동비 60%)) ÷ 점포 부담(기본·행동·직접 가산 + 수수료). 증가분은 이 가게에 SISO로 처음 온 방문자의 첫 결제만 센 값이에요. 기획안 7-1: 앱 결제 중 신규 고객이 9~13%면 본전. 정산 차액 = 보전 − 부담 − 수수료.</div>
     </details>
+  </section>
+  <!-- 4-0. 시소 핫딜(12/18 v7) -->
+  <section class="card own-sec" id="hotdeal">
+    {% set hd = hotdeal %}
+    <div class="sec-h"><h2>시소 핫딜 <span class="cnt{{ ' zero' if not hd.active }}">{{ hd.active|length }}</span></h2><span class="muted">오늘 판매 {{ hd.sold_today }} · 사용 누적 {{ hd.used }} · 손님 {{ hd.customers }}명</span></div>
+    {% if hd.deals %}
+    <div class="list">{% for d in hd.deals %}<div class="item"><span><b>{{ d.title }}</b> <span class="muted">{{ d.kind }} · 메뉴 {{ d.list_price|won }}원 → 손님 {{ d.siso|won }}시소 · 하루 {{ d.stock }}장</span></span></div>{% endfor %}</div>
+    {% else %}<div class="muted">아직 건 핫딜이 없어요. 요금제 {{ plan.name }}은(는) 핫딜 {{ plan.deals if plan.deals < 99 else '무제한' }}개까지 걸 수 있어요.</div>{% endif %}
+    <form method="post" action="/owner/hotdeal/use" class="own-hd-form" style="margin-top:10px">
+      <input type="hidden" name="store_id" value="{{ current.id }}">
+      <label for="hdc" class="muted">손님 번호</label><input id="hdc" name="code" inputmode="numeric" maxlength="7" placeholder="6자리" autocomplete="off">
+      <button class="btn small" style="width:auto">사용 처리</button>
+    </form>
+    {% if hd.recent %}<details class="own-more"><summary>최근 핫딜 쿠폰 {{ hd.recent|length }}장</summary>
+      <table class="own-tbl">{% for v in hd.recent %}<tr><td>{{ v.created_at|mdhm }} · {{ v.title }}</td><td>{{ v.code }}</td><td class="num">{{ {'active': '사용 전', 'used': '사용', 'expired': '기간 지남'}.get(v.status, v.status) }}</td></tr>{% endfor %}</table>
+    </details>{% endif %}
+    <div class="muted" style="font-size:12px;margin-top:8px">손님이 낸 시소는 SISO 몫(가게 보전 없음), 가게는 메뉴를 내줘요. 사용한 핫딜 원가 부담 추정 {{ hd.cost|won }}원(식재료비 비중 40.7%, 2025 외식업체 경영실태조사).</div>
   </section>
   <!-- 4-1. 우리 가게 리뷰 -->
   <section class="card own-sec own-reviews" id="reviews">

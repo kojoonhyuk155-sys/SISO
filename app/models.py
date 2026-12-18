@@ -48,6 +48,7 @@ class Store(SQLModel, table=True):
     promo_bp: int = 0  # 점포가 한산 시간대에 직접 거는 가산(점포 부담), 최대 1.5%p
     promo_from: int = 17  # 직접 가산 시작 시(포함)
     promo_to: int = 19  # 직접 가산 끝 시(제외)
+    plan: str = "basic"  # SISO 요금제(12/18 v7): basic·standard·pro (app/growth.py PLANS)
 
 
 class Checkin(SQLModel, table=True):
@@ -306,3 +307,19 @@ class BikeRide(SQLModel, table=True):
     returned_at: Optional[NaiveDatetime] = None
     created_at: NaiveDatetime = Field(default_factory=datetime.now)
     paid_at: Optional[NaiveDatetime] = None
+
+
+class HotdealVoucher(SQLModel, table=True):
+    """시소 핫딜(12/18 v7): 마일리지(시소)로 산 가게 음료·안주·사이드 교환권. 낸 시소는 SISO 수익(가게 보전 없음)."""
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(index=True)
+    deal_key: str = Field(index=True)
+    store_id: int = Field(index=True)
+    title: str
+    siso: int  # 낸 시소
+    list_price: int = 0  # 가게 메뉴 가격(원)
+    code: str = Field(index=True)  # 6자리 교환 번호
+    status: str = "active"  # active·used·expired
+    created_at: NaiveDatetime = Field(default_factory=datetime.now)
+    expires_at: NaiveDatetime = Field(default_factory=datetime.now)
+    used_at: Optional[NaiveDatetime] = None

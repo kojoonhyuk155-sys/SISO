@@ -17,7 +17,7 @@ def _fake_trains():
 def test_pages_render_with_live_data(client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(seoul.bikes, "get", _fake_bikes)
     monkeypatch.setattr(seoul.subway, "get", _fake_trains)
-    page = client.get("/map").text
+    page = client.get("/customer").text  # 12/18 v7: /map 은 지도 탭, 따릉이·열차는 홈 지도
     assert "테스트 대여소" in page and "2분 후" in page
     w = client.get("/wallet").text
     assert "귀가 안내" in w and "테스트 대여소" in w and "2분 후" in w

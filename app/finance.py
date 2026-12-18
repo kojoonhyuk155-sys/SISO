@@ -58,7 +58,9 @@ def store_month(session: Session, store: Store, now: datetime) -> dict:
     sales = sum(r.amount for r in rs)
     split = {k: sum(split_receipt(r)[k] for r in rs) for k in FUNDERS}
     burden = split["store"]
-    fee = 0 if fee_waived(session) else sum(pb.fee_for(r.amount) for r in rs)
+    from app.growth import plan_of  # 요금제별 성과 수수료(베이직 1.5%, 스탠다드·프로 1.0%)
+    plan = plan_of(store)
+    fee = 0 if fee_waived(session) else sum(pb.siso_for(r.amount, plan["fee_bp"]) for r in rs)
     redeemed = -sum(l.amount for l in session.exec(select(Ledger).where(Ledger.store_id == store.id,
                                                                         Ledger.kind == "use")).all()
                     if start <= l.at < end)
@@ -68,7 +70,7 @@ def store_month(session: Session, store: Store, now: datetime) -> dict:
     contribution = new_sales * (1 - pb.VARIABLE_COST_RATE)
     cost = burden + fee
     bonus_used = sv.store_bonus_in_month(session, store.id, now)
-    return dict(receipts=len(rs), sales=sales, issued=sum(r.siso + r.multi_bonus for r in rs), split=split,
+    return dict(plan=plan, receipts=len(rs), sales=sales, issued=sum(r.siso + r.multi_bonus for r in rs), split=split,
                 burden=burden, fee=fee, fee_waived=fee_waived(session), redeemed=redeemed,
                 net=redeemed - burden - fee, new_sales=new_sales, new_count=sum(1 for r in rs if r.id in first_ids),
                 new_share=(new_sales / sales) if sales else None, contribution=round(contribution),

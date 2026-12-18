@@ -3,6 +3,12 @@
 {% block content %}
 {% import "_event_sheet.html" as evs with context %}
 <h1>이벤트</h1>
+{% from "components/_icons.html" import icon %}
+<a class="card hd-hero" href="/app/hotdeal" style="display:block;text-decoration:none">
+  <div class="row"><span class="pill" style="background:rgba(255,255,255,.2);color:#fff">SISO 핫딜 · 오늘만</span><span class="heading-meta" style="color:#fff">보러 가기 {{ icon("chevron", 16) }}</span></div>
+  <h2 style="margin:8px 0 4px;color:#fff">모은 시소로 음료·안주·사이드</h2>
+  <div class="muted">{% for d in deals[:3] %}{{ d.store_name }} {{ d.title }} {{ d.siso|won }}시소{{ ' · ' if not loop.last }}{% endfor %}</div>
+</a>
 
 <div class="card event-card stack">
   <div class="row"><h2 style="margin:0">애프터 이벤트 · {{ event.name }}</h2>
