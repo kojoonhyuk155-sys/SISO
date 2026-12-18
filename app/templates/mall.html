@@ -5,10 +5,17 @@
 <section class="card mall-hero">
   <span class="pill" style="background:rgba(255,255,255,.2);color:#fff">시소몰 특가 · 입점 쇼핑몰</span>
   <h1>모은 시소로 온라인 쇼핑</h1>
-  <div class="muted keep">입점한 온라인 쇼핑몰의 오늘 특가 상품을 사요. <b style="color:#fff">가격의 30%까지 시소</b>, 나머지는 등록 카드(원화)로 내요.</div>
+  <div class="muted keep">입점한 온라인 쇼핑몰의 오늘 특가 상품을 사요. <b style="color:#fff">노출 등급에 따라 가격의 최대 30%까지 시소</b>, 나머지는 등록 카드(원화)로 내요.</div>
   <div class="row" style="margin-top:12px"><span>내가 쓸 수 있는 시소 <b style="font-size:20px">{{ avail|won }}</b></span><a class="text-link" style="color:#fff" href="/wallet#mall">내 주문 {{ icon("chevron", 16) }}</a></div>
 </section>
 {% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+<section class="card mall-tiers" aria-label="노출 등급별 시소 사용 비율">
+  <div class="row"><h2 style="margin:0">등급별 시소 사용 비율</h2><span class="muted" style="font-size:12px">많이 깎을수록 위에 노출</span></div>
+  <table class="hd-bands">
+    <thead><tr><th>노출 등급</th><th>기준</th><th>시소 사용</th></tr></thead>
+    <tbody>{% for t in tiers %}<tr><td><b>{{ t.name }}</b></td><td class="muted">{{ t.rule }}<br><small>{{ t.note }}</small></td><td><b class="hl">{{ t.rate }}</b></td></tr>{% endfor %}</tbody>
+  </table>
+</section>
 {% if err %}<div class="alert bad">{{ err }}</div>{% endif %}
 <div class="chips" role="group" aria-label="상품 종류" style="margin:4px 0 10px">
   <a class="fchip{{ ' on' if not cat }}" href="/app/mall">전체</a>
@@ -20,6 +27,7 @@
     <div class="mall-thumb" aria-hidden="true">{{ m.emoji }}</div>
     <div>
       <h3>{{ m.title }}</h3>
+      <div class="mall-tier"><span class="pill tier-{{ m.tier }}">{{ m.tier_name }}</span><span class="muted">시소 {{ m.siso_pct }}%까지</span></div>
       <div class="muted mall-seller">{{ m.seller }} · {{ m.cat }}</div>
       <div class="mall-price"><span class="off">{{ m.off }}%↓</span><b>{{ m.price|won }}원</b><s>{{ m.list_price|won }}원</s></div>
       {% set use = [m.cap, avail]|min %}

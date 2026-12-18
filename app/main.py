@@ -520,7 +520,7 @@ def app_mall(request: Request, cat: str = "", msg: str = "", err: str = "",
         items = [m for m in items if m["cat"] == cat]
     sv.log_step(session, user.id, "mall_view")
     return render(request, "mall.html", user=user, items=items, cat=cat, cats=gr.MALL_CATS,
-                  avail=sp.available(session, user), rule=gr.MALL_RULE, msg=msg, err=err)
+                  avail=sp.available(session, user), rule=gr.MALL_RULE, tiers=gr.MALL_TIERS, msg=msg, err=err)
 
 
 @app.post("/app/mall/{key}/buy")

@@ -259,25 +259,35 @@ def store_hotdeals(session: Session, store: Store, now: datetime | None = None) 
 # 캐시워크 '캐시딜'처럼, 입점한 온라인 쇼핑몰의 특가 상품을 모은 시소(1시소 = 1원)로 산다.
 # 쇼핑몰은 특가로 새 손님을 얻고, SISO는 판매가의 입점 수수료를 받는다(정산 때 뗌). 수수료율은 가정 값.
 MALL_FEE_BP = 1_000  # 입점 수수료 10%(가정: 오픈마켓 판매수수료 대략 6~15% 사이)
+# 12/18 v9-2: 시소몰 노출 등급별 시소 사용 비율(기획안 '등급별 할인율' 표).
+# 입점 쇼핑몰이 기준가 대비 더 깎아 줄수록 앱 위쪽에 노출되고, 그만큼 시소로 낼 수 있는 몫이 커진다.
+# 나머지는 원화(등록 카드, 모의). 일반 등록은 표의 '0% 이상' 안에서 시연 값 5%.
+MALL_TIERS = [
+    dict(key="time", name="타임딜·메인 특가", rate="30% 이상", rule="기준가 대비 30% 이상 + 기간 동안 모든 채널 최저가",
+         note="수량·기간 제한, 행사 전후 가격 모니터링"),
+    dict(key="pick", name="추천·기획전", rate="10~20%", rule="기준가 대비 10~20% 이상", note="노출 대가로 광고비 단가를 높게"),
+    dict(key="basic", name="일반 등록", rate="0% 이상", rule="기준가 이하(0% 이상)", note="가격 경쟁력 비율 75% 이상 유지"),
+]
+MALL_TIER = {t["key"]: t for t in MALL_TIERS}
 MALL_ITEMS = [
     dict(key="m-01", title="서울 로컬 원두 드립백 10개입", cat="식품", emoji="☕", seller="골목 로스터리 온라인관",
-         list_price=15_000, price=6_900, stock=30),
-    dict(key="m-02", title="광장시장 빈대떡 밀키트 2인", cat="식품", emoji="🥞", seller="서울 전통시장관",
-         list_price=14_000, price=6_500, stock=20),
-    dict(key="m-03", title="산지직송 감귤 2kg", cat="식품", emoji="🍊", seller="산지직송관",
-         list_price=16_000, price=8_900, stock=25),
-    dict(key="m-04", title="핸드크림 3종 세트", cat="생활", emoji="🧴", seller="소상공인 뷰티관",
-         list_price=18_000, price=7_900, stock=20),
+         list_price=15_000, price=6_900, stock=30, tier="time", siso_bp=3_000),
     dict(key="m-05", title="보조배터리 10,000mAh", cat="디지털", emoji="🔋", seller="디지털 특가관",
-         list_price=29_000, price=13_900, stock=10),
+         list_price=29_000, price=13_900, stock=10, tier="time", siso_bp=3_000),
+    dict(key="m-02", title="광장시장 빈대떡 밀키트 2인", cat="식품", emoji="🥞", seller="서울 전통시장관",
+         list_price=14_000, price=6_500, stock=20, tier="pick", siso_bp=2_000),
+    dict(key="m-03", title="산지직송 감귤 2kg", cat="식품", emoji="🍊", seller="산지직송관",
+         list_price=16_000, price=8_900, stock=25, tier="pick", siso_bp=1_000),
+    dict(key="m-04", title="핸드크림 3종 세트", cat="생활", emoji="🧴", seller="소상공인 뷰티관",
+         list_price=18_000, price=7_900, stock=20, tier="basic", siso_bp=500),
     dict(key="m-06", title="서울 야경 엽서 8종", cat="굿즈", emoji="🌃", seller="서울 굿즈관",
-         list_price=8_000, price=2_900, stock=40),
+         list_price=8_000, price=2_900, stock=40, tier="basic", siso_bp=500),
 ]
 MALL_CATS = ("식품", "생활", "디지털", "굿즈")
-# 12/18 v9: 시소몰·숙박 같은 '제휴 상품'은 결제 금액의 30%까지만 시소로, 나머지는 원화(등록 카드, 모의)로 낸다.
+# 12/18 v9: 숙박 같은 '제휴 상품'은 결제 금액의 30%까지만 시소로(시소몰은 위 노출 등급별 비율), 나머지는 원화(등록 카드, 모의)로 낸다.
 # 시소는 골목 가게 페이백에서 나온 돈이라, 온라인·숙박 판매자에게 시소만 받게 하지 않고 원화 매출을 함께 보장한다.
 PARTNER_SISO_BP = 3_000
-MALL_RULE = "하루 수량 한정 · 1인 하루 1개(같은 상품) · 가격의 30%까지 시소, 나머지는 등록 카드 · 배송은 입점 쇼핑몰이 해요"
+MALL_RULE = "하루 수량 한정 · 1인 하루 1개(같은 상품) · 상품 노출 등급에 따라 가격의 5~30%까지 시소, 나머지는 등록 카드 · 배송은 입점 쇼핑몰이 해요"
 
 
 def siso_cap(price: int, bp: int = PARTNER_SISO_BP) -> int:
@@ -285,9 +295,9 @@ def siso_cap(price: int, bp: int = PARTNER_SISO_BP) -> int:
     return price * bp // 10_000 // 10 * 10
 
 
-def split_partner(session: Session, user: User, price: int, want: int | None = None) -> dict:
-    """제휴 상품 결제 나누기: 시소(상한 30%·잔액 안에서) + 카드(나머지)."""
-    cap = siso_cap(price)
+def split_partner(session: Session, user: User, price: int, want: int | None = None, bp: int = PARTNER_SISO_BP) -> dict:
+    """제휴 상품 결제 나누기: 시소(상한 bp·잔액 안에서) + 카드(나머지)."""
+    cap = siso_cap(price, bp)
     avail = sp.available(session, user)
     siso = min(cap, avail) if want is None else max(0, min(int(want), cap, avail))
     card_amt = price - siso
@@ -309,8 +319,9 @@ def mall_items(session: Session, user: User | None, now: datetime | None = None)
     for m in MALL_ITEMS:
         sold = sum(1 for o in today if o.item_key == m["key"])
         mine = next((o for o in today if o.item_key == m["key"] and user and o.user_id == user.id), None)
-        out.append(dict(m, sold=sold, left=max(0, m["stock"] - sold), mine=mine, cap=siso_cap(m["price"]),
-                        off=round((1 - m["price"] / m["list_price"]) * 100)))
+        out.append(dict(m, sold=sold, left=max(0, m["stock"] - sold), mine=mine, cap=siso_cap(m["price"], m["siso_bp"]),
+                        off=round((1 - m["price"] / m["list_price"]) * 100), tier_name=MALL_TIER[m["tier"]]["name"],
+                        siso_pct=m["siso_bp"] // 100))
     return out
 
 
@@ -324,7 +335,7 @@ def buy_mall(session: Session, user: User, key: str, now: datetime | None = None
         raise sv.SisoError("오늘 이 상품은 이미 샀어요. 월렛 '시소몰 주문'에서 볼 수 있어요.")
     if row["left"] <= 0:
         raise sv.SisoError("오늘 준비한 수량이 다 나갔어요.")
-    pay = split_partner(session, user, m["price"])
+    pay = split_partner(session, user, m["price"], bp=m["siso_bp"])
     o = MallOrder(user_id=user.id, item_key=key, title=m["title"], seller=m["seller"], price=m["price"],
                   list_price=m["list_price"], fee=m["price"] * MALL_FEE_BP // 10_000, created_at=now,
                   siso=pay["siso"], card=pay["card"], card_label=pay["card_label"])
@@ -477,9 +488,9 @@ USE_GROUPS = [
              dict(href="/wallet#coupons", icon="receipt", name="가게 쿠폰", desc="가게 이름이 적힌 시소 쿠폰을 미리 만들기", tag="시소 100%"),
          ]),
     dict(key="deal", title="할인 상품 사기", icon="tag", where="SISO가 특가를 붙인 상품",
-         rule="핫딜은 시소로 · 시소몰은 30%까지 시소", items=[
+         rule="핫딜은 시소로 · 시소몰은 등급별 5~30% 시소", items=[
              dict(href="/app/hotdeal", icon="tag", name="시소 핫딜", desc="골목 가게 메뉴 · 정가 구간별 최대 40% 할인", tag="시소 100%"),
-             dict(href="/app/mall", icon="bag", name="시소몰 특가", desc="입점 온라인몰 특가 · 집으로 배송", tag="시소 30%까지"),
+             dict(href="/app/mall", icon="bag", name="시소몰 특가", desc="입점 온라인몰 특가 · 집으로 배송", tag="시소 최대 30%"),
          ]),
     dict(key="book", title="예약하기", icon="calendar", where="날짜를 정해 두고 쓰는 곳",
          rule="숙박은 30%까지 시소 · 가게 예약은 페이백 가산", items=[

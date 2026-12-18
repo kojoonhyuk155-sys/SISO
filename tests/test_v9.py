@@ -128,3 +128,27 @@ def test_event_qr_needs_no_location(client):  # noqa: F811
     assert r["ok"] and r["reward"] == 500
     far = client.post("/api/checkin", json={"qr": "SISO-DDP-SEOULLIGHT", "lat": 35.1, "lng": 129.0}).json()  # 부산
     assert far["ok"]
+
+
+def test_mall_tier_ratios(client):  # noqa: F811
+    """12/18 v9-2: 노출 등급별 시소 사용 비율 - 타임딜·메인 특가 30%, 추천·기획전 10~20%, 일반 등록 0% 이상(시연 5%)."""
+    by = {m["key"]: m for m in gr.MALL_ITEMS}
+    assert by["m-01"]["tier"] == "time" and by["m-01"]["siso_bp"] == 3_000
+    assert {by["m-02"]["siso_bp"], by["m-03"]["siso_bp"]} == {2_000, 1_000}
+    assert by["m-04"]["tier"] == "basic" and by["m-04"]["siso_bp"] == 500
+    for m in gr.MALL_ITEMS:  # 등급 범위 안
+        lo, hi = {"time": (3_000, 10_000), "pick": (1_000, 2_000), "basic": (0, 999)}[m["tier"]]
+        assert lo <= m["siso_bp"] <= hi
+    client.get("/customer")
+    client.post("/wallet/card", data={"kind": "pay", "company": "신한카드", "last4": "1234"})
+    _give(client, 50_000)
+    page = client.get("/app/mall").text
+    assert "등급별 시소 사용 비율" in page and "추천·기획전" in page and "시소 30%까지" in page and "시소 5%까지" in page
+    assert page.index("원두 드립백") < page.index("핸드크림")  # 타임딜이 위
+    client.post("/app/mall/m-01/buy")
+    client.post("/app/mall/m-03/buy")
+    from app.models import MallOrder
+    with Session(client.engine) as s:
+        o = {x.item_key: x for x in s.exec(select(MallOrder)).all()}
+        assert (o["m-01"].siso, o["m-01"].card) == (2_070, 4_830)
+        assert (o["m-03"].siso, o["m-03"].card) == (890, 8_010)
