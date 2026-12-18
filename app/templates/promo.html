@@ -3,8 +3,9 @@
 {% block content %}
 {% from "components/_icons.html" import icon %}
 <a class="text-link" href="/customer">{{ icon("back", 17) }} 홈</a>
-<section class="card banner-ad tone-{{ b.tone }}" style="min-height:220px;margin-bottom:12px">
-  <span class="banner-art" aria-hidden="true">{{ icon("star", 150) }}</span>
+<section class="card banner-ad tone-{{ b.tone }}{{ ' has-photo' if b.photo }}" style="min-height:220px;margin-bottom:12px">
+  {% if b.photo %}<img class="banner-photo" src="{{ b.photo }}" alt="{{ b.title }} 관련 사진" width="1000" height="666"><span class="banner-credit">{{ b.credit }}</span>
+  {% else %}<span class="banner-art" aria-hidden="true">{{ icon("star", 150) }}</span>{% endif %}
   <span class="banner-tags"><span class="banner-tag">{{ b.label }}</span>{% if not live %}<span class="banner-tag soon">곧 열려요 · {{ b.start.month }}.{{ b.start.day }}</span>{% endif %}</span>
   <h1 class="banner-title" style="margin:0;color:#fff">{{ b.title }}</h1>
   <span class="banner-sub">{{ b.sub }}</span>

@@ -42,3 +42,14 @@ def test_mall_buy_and_revenue(client):  # noqa: F811
         assert rv["mall_fee"] == 290 and rv["mall_count"] == 1
     assert "서울 야경 엽서 8종" in client.get("/wallet").text
     assert "시소몰 특가" in client.get("/").text
+
+
+def test_banner_photos_with_credit(client):  # noqa: F811
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for key, (src, credit) in gr.BANNER_PHOTOS.items():
+        assert (root / "app" / src.lstrip("/")).exists(), src
+        assert "위키미디어 공용" in credit
+    home = client.get("/").text
+    assert 'class="banner-photo"' in home and 'class="banner-credit"' in home
+    assert 'class="banner-photo"' in client.get("/app/promo/sl-light").text

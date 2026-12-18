@@ -580,7 +580,8 @@ def app_promo(key: str, request: Request, session: Session = Depends(get_session
         raise HTTPException(404, "행사를 찾을 수 없어요.")
     now = datetime.now()
     stores = ua.stores_near(session, b["lat"], b["lng"], 1500, user.id, now, n=4)
-    return render(request, "promo.html", user=user, b=dict(b, label=gr.BANNER_LABEL[b["kind"]]), stores=stores,
+    return render(request, "promo.html", user=user, b=dict(b, label=gr.BANNER_LABEL[b["kind"]], photo=gr.BANNER_PHOTOS.get(key, ("", ""))[0],
+                                                       credit=gr.BANNER_PHOTOS.get(key, ("", ""))[1]), stores=stores,
                   festival=gr.FESTIVAL, live=b["start"] <= now.date() <= b["end"])
 
 

@@ -52,8 +52,9 @@
   </section>
   {% set glyphs = {'seoul': 'star', 'store': 'shop', 'deal': 'wallet', 'mall': 'wallet'} %}
   {% for b in banners %}
-  <a class="card banner-slide banner-ad tone-{{ b.tone }}" href="{{ banner_href(b) }}" data-kind="{{ b.kind }}">
-    <span class="banner-art" aria-hidden="true">{{ icon(glyphs[b.kind], 150) }}</span>
+  <a class="card banner-slide banner-ad tone-{{ b.tone }}{{ ' has-photo' if b.photo }}" href="{{ banner_href(b) }}" data-kind="{{ b.kind }}">
+    {% if b.photo %}<img class="banner-photo" src="{{ b.photo }}" alt="" loading="lazy" width="1000" height="666"><span class="banner-credit">{{ b.credit }}</span>
+    {% else %}<span class="banner-art" aria-hidden="true">{{ icon(glyphs[b.kind], 150) }}</span>{% endif %}
     <span class="banner-tags"><span class="banner-tag">{{ b.label }}</span>{% if b.soon %}<span class="banner-tag soon">곧 열려요 · {{ b.start.month }}.{{ b.start.day }}</span>{% endif %}</span>
     <b class="banner-title">{{ b.title }}</b>
     <span class="banner-sub">{{ b.sub }}</span>

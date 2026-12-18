@@ -316,6 +316,16 @@ BANNERS = [
          start=date(_Y, 1, 1), end=date(_Y + 1, 12, 31), tone="navy", href="/app/mall",
          body=""),
 ]
+# 배너 사진(12/18 v8): 위키미디어 공용의 자유 이용 사진(퍼블릭 도메인·CC0·CC BY·CC BY-SA·공공누리 제1유형). 화면에 출처를 적는다.
+BANNER_PHOTOS = {
+    "sl-light": ("/static/images/banners/sl-light.webp", "사진 Bp456x · 퍼블릭 도메인 · 위키미디어 공용(2011 서울빛초롱축제)"),
+    "sl-gwh": ("/static/images/banners/sl-gwh.webp", "사진 서울관광재단 · 공공누리 제1유형 · 위키미디어 공용"),
+    "sl-xmas": ("/static/images/banners/sl-xmas.webp", "사진 Motoko C. K. · CC BY 4.0 · 위키미디어 공용(뚝섬한강공원)"),
+    "sl-con": ("/static/images/banners/sl-con.webp", "사진 lumoplank · CC0 · 위키미디어 공용(DDP)"),
+    "ad-store": ("/static/images/banners/ad-store.webp", "사진 Bgag · CC0 · 위키미디어 공용(골목 시장 풍경)"),
+    "ad-deal": ("/static/images/banners/ad-deal.webp", "사진 Rystheguy · CC BY-SA 4.0 · 위키미디어 공용"),
+    "ad-mall": ("/static/images/banners/ad-mall.webp", "사진 Karl Fredrickson · CC0 · 위키미디어 공용"),
+}
 BANNER_LABEL = {"seoul": "서울시 협찬", "store": "광고", "deal": "SISO 핫딜", "mall": "시소몰 특가"}
 FESTIVAL = "2026 서울윈터페스티벌(12.11~2027.1.31) · 서울시"
 
@@ -331,6 +341,7 @@ def banners(session: Session, now: datetime | None = None) -> list[dict]:
     live, soon = [], []
     for b in BANNERS:
         b = dict(b, label=BANNER_LABEL[b["kind"]])
+        b["photo"], b["credit"] = BANNER_PHOTOS.get(b["key"], ("", ""))
         if b["kind"] == "store":
             st = session.get(Store, b["store_id"])
             if not st:
